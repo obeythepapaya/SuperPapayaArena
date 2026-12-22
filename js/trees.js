@@ -14,7 +14,7 @@ const TREE_POINTS = 12, ROW_NEEDS = [0, 0, 0, 6]; // points already spent in the
 // weapons, and the trees hold only the main skills. Nothing is deleted: on = false brings everything back, with everyone's old builds.
 // extras = small nodes that stay (without Throwing Grip there is no way to throw axes with the left button).
 // more = the six old weapons without a tree can be picked too. (The git branch all-weapons differs from master only in this line and the version.)
-const FOCUS = { on: true, weapons: ['gsword', 'hatchet', 'spear', 'sns'], extras: ['ha_grip'], more: false };
+const FOCUS = { on: true, weapons: ['gsword', 'hatchet', 'spear', 'sns', 'musket', 'void', 'fire', 'ice', 'gaxe', 'hammer'], extras: ['ha_grip'], more: true };
 const nodeShown = (n) => !FOCUS.on || !!n.sk || FOCUS.extras.includes(n.id);
 const CLASSES = [
   { id: 'hexshot', name: 'Hexshot', icon: '🎯', wids: ['musket', 'void'], role: 'Marksman · Void caller', color: '#b08cff', desc: 'Picks fights apart from range, then opens a rift blade when somebody gets close.' },
