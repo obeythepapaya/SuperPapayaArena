@@ -21,7 +21,7 @@ function loadSettings() {
     const ob = (x) => (x && typeof x === 'object' ? x : {}), full = { loadout: ob(s.loadout), treeSeen: ob(s.treeSeen) };
     if (FOCUS.on) { G.fullBuild = full; const b = ob(s.focusBuild || JSON.parse(JSON.stringify(full))); G.loadout = ob(b.loadout); G.treeSeen = ob(b.treeSeen); } else { G.loadout = full.loadout; G.treeSeen = full.treeSeen; } // (the full builds wait untouched until everything comes back)
     if (!FOCUS.on && s.focusBuild) G.focusBuild = s.focusBuild;
-    if (s.weapons && s.weapons.length === 2 && s.weapons.every(w => WEAPONS[w] && (!FOCUS.on || FOCUS.weapons.includes(w)))) G.playerWeapons = s.weapons;
+    if (s.weapons && s.weapons.length === 2 && s.weapons.every(w => WEAPONS[w] && (!FOCUS.on || FOCUS.more || FOCUS.weapons.includes(w)))) G.playerWeapons = s.weapons;
     if (s.name) Net.name = String(s.name).slice(0, 16); if (s.hideIp === false) Net.hideIp = false;
     if (s.diff) G.diff = s.diff; if (s.teamSize != null) G.teamSize = s.teamSize; if (s.map === 'crags') G.mapPick = 'crags';
   } catch (e) { }

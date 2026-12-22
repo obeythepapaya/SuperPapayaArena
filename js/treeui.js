@@ -62,7 +62,7 @@ const TreeUI = {
     document.querySelectorAll('#wslots .big').forEach(e => e.onclick = () => this.chooseWeaponSlot(+e.dataset.i));
     const all = CLASSES.flatMap(c => c.wids);
     $('wrow').innerHTML = all.map(w => { const i = G.playerWeapons.indexOf(w); return `<div class="wc${i >= 0 ? ' on' : ''}${i === this.tab ? ' cur' : ''}" data-w="${w}">${i >= 0 ? `<b>${i + 1}</b>` : ''}<span>${WEAPONS[w].icon}</span>${WEAPONS[w].name}</div>`; }).join('');
-    if (FOCUS.on) this.more = false; $('moreW').classList.toggle('hidden', FOCUS.on); box.classList.toggle('focus', FOCUS.on); box.classList.toggle('two', FOCUS.on && !!TREES[G.playerWeapons[this.tab]] && TREES[G.playerWeapons[this.tab]].nodes.some(n => !n.sk && nodeShown(n)));
+    const lean = FOCUS.on && !FOCUS.more; if (lean) this.more = false; $('moreW').classList.toggle('hidden', lean); box.classList.toggle('focus', FOCUS.on); box.classList.toggle('two', FOCUS.on && !!TREES[G.playerWeapons[this.tab]] && TREES[G.playerWeapons[this.tab]].nodes.some(n => !n.sk && nodeShown(n)));
     $('classGrid').classList.toggle('hidden', !this.more); $('picks').classList.toggle('hidden', !this.more); $('moreW').textContent = this.more ? 'Hide the other weapons' : 'More weapons';
     document.querySelectorAll('.cls').forEach(e => e.onclick = () => { G.playerWeapons = CLASSES.find(c => c.id === e.dataset.id).wids.slice(); G.pickSlot = 0; this.tab = 0; this.slot = 0; Sfx.init(); Sfx.play('swap', 0.8); refreshCards(); saveSettings(); });
     document.querySelectorAll('.wc').forEach(e => e.onclick = () => this.pickWeapon(e.dataset.w));

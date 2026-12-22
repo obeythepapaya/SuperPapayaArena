@@ -78,6 +78,9 @@
   #center { position:absolute; left:50%; top:30%; transform:translate(-50%,-50%); text-align:center; opacity:0; transition:opacity .25s; }
   #center.show { opacity:1; }
   #bigMsg { font-family:Cinzel,serif; font-weight:900; font-size:clamp(36px,7vw,72px); color:var(--gold); text-shadow:0 0 30px rgba(255,140,40,.6), 0 4px 0 #000; letter-spacing:.06em; }
+  #devMenu { max-width:760px; margin:10px auto 0; padding:9px 18px; border:1px solid var(--gold); border-radius:9px; background:rgba(120,90,30,.4); color:#ffe9b8; font-size:15px; text-align:center; overflow-wrap:anywhere; }
+  #devMsg { position:fixed; z-index:60; top:124px; left:50%; transform:translate(-50%,-30px); max-width:min(620px,86vw); padding:10px 22px 12px; border:1px solid var(--gold); border-radius:10px; background:rgba(20,14,9,.92); color:#fff; font-size:17px; text-align:center; overflow-wrap:anywhere; pointer-events:none; opacity:0; transition:opacity .4s, transform .4s; }
+  #devMsg.show { opacity:1; transform:translate(-50%,0); } #devMsg b { display:block; font-size:11px; letter-spacing:.12em; text-transform:uppercase; color:var(--gold); margin-bottom:3px; }
   #bigMsg.win { color:#8fd0ff; } #bigMsg.lose { color:#ff8a70; }
   #subMsg { font-size:16px; color:var(--ink); text-shadow:0 2px 4px #000; margin-top:4px; letter-spacing:.08em; }
   #bottom { position:absolute; bottom:18px; left:50%; transform:translateX(-50%); display:flex; flex-direction:column; align-items:center; gap:8px; }
@@ -305,7 +308,8 @@
 
 <div id="menu">
   <h1>PAPAYA WORLD</h1>
-  <div class="tag">Arena · Ruins of Hollowmere · first to 3 rounds · <span id="ver">v56</span></div>
+  <div class="tag">Arena · Ruins of Hollowmere · first to 3 rounds · <span id="ver">v57</span></div>
+  <div id="devMenu" style="display:none"></div>
   <button class="btn" id="newVer" type="button" style="display:none;margin:8px auto 0">New version is out: click to update</button>
   <!-- 1. start screen -->
   <div class="page" id="pgHome">
@@ -399,6 +403,7 @@
   </div>
 </div>
 
+<div id="devMsg"><b>Message from the dev</b><span></span></div>
 <div id="hud" class="hidden">
   <div id="vignette"></div>
   <canvas id="blood" width="960" height="540"></canvas>
@@ -454,37 +459,37 @@
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="js/util.js?v=185"></script>
-<script src="js/sound.js?v=185"></script>
-<script src="js/music.js?v=185"></script>
-<script src="js/map.js?v=185"></script>
-<script src="js/arenas.js?v=185"></script>
-<script src="js/crags.js?v=185"></script>
-<script src="js/swing.js?v=185"></script>
-<script src="js/weapons.js?v=185"></script>
-<script src="js/weapons2.js?v=185"></script>
-<script src="js/weapons3.js?v=185"></script>
-<script src="js/trees.js?v=185"></script>
-<script src="js/fighter.js?v=185"></script>
-<script src="js/models2.js?v=185"></script>
-<script src="js/outfit.js?v=185"></script>
-<script src="js/ai.js?v=185"></script>
-<script src="js/skillfx.js?v=185"></script>
-<script src="js/power.js?v=185"></script>
-<script src="js/poise.js?v=185"></script>
-<script src="js/effects.js?v=185"></script>
-<script src="js/throws.js?v=185"></script>
-<script src="js/voidfx.js?v=185"></script>
-<script src="js/greatarms.js?v=185"></script>
-<script src="js/pylon.js?v=185"></script>
-<script src="js/terrain.js?v=185"></script>
-<script src="js/icefx.js?v=185"></script>
-<script src="js/net.js?v=185"></script>
-<script src="js/perf.js?v=185"></script>
-<script src="js/game.js?v=185"></script>
-<script src="js/musket.js?v=185"></script>
-<script src="js/treeui.js?v=185"></script>
-<script src="js/hudedit.js?v=185"></script>
-<script src="js/version.js?v=185"></script>
+<script src="js/util.js?v=187"></script>
+<script src="js/sound.js?v=187"></script>
+<script src="js/music.js?v=187"></script>
+<script src="js/map.js?v=187"></script>
+<script src="js/arenas.js?v=187"></script>
+<script src="js/crags.js?v=187"></script>
+<script src="js/swing.js?v=187"></script>
+<script src="js/weapons.js?v=187"></script>
+<script src="js/weapons2.js?v=187"></script>
+<script src="js/weapons3.js?v=187"></script>
+<script src="js/trees.js?v=187"></script>
+<script src="js/fighter.js?v=187"></script>
+<script src="js/models2.js?v=187"></script>
+<script src="js/outfit.js?v=187"></script>
+<script src="js/ai.js?v=187"></script>
+<script src="js/skillfx.js?v=187"></script>
+<script src="js/power.js?v=187"></script>
+<script src="js/poise.js?v=187"></script>
+<script src="js/effects.js?v=187"></script>
+<script src="js/throws.js?v=187"></script>
+<script src="js/voidfx.js?v=187"></script>
+<script src="js/greatarms.js?v=187"></script>
+<script src="js/pylon.js?v=187"></script>
+<script src="js/terrain.js?v=187"></script>
+<script src="js/icefx.js?v=187"></script>
+<script src="js/net.js?v=187"></script>
+<script src="js/perf.js?v=187"></script>
+<script src="js/game.js?v=187"></script>
+<script src="js/musket.js?v=187"></script>
+<script src="js/treeui.js?v=187"></script>
+<script src="js/hudedit.js?v=187"></script>
+<script src="js/version.js?v=187"></script>
 </body>
 </html>
