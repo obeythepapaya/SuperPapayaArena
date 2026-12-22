@@ -453,7 +453,7 @@ function showPage(id) {
   const online = Net.active || id === 'pgOnline';
   $(id === 'pgOnline' ? 'modeSlotOnline' : 'modeSlotGear').appendChild($('modeRow'));
   $('modeRow').style.display = id === 'pgOnline' ? (Net.isHost ? '' : 'none') : (Net.active ? 'none' : '');
-  $('startBtn').style.display = Net.active || G.world || G.warPick ? 'none' : ''; $('warGo').style.display = id === 'pgGear' && (G.world || G.warPick) ? '' : 'none'; $('warGo').textContent = G.world ? 'BACK TO THE WAR' : 'JOIN THE WAR'; $('warNote').style.display = $('warGo').style.display; if (G.world || G.warPick) $('modeRow').style.display = 'none';
+  $('startBtn').style.display = Net.active || G.world || G.warPick ? 'none' : ''; $('warGo').style.display = id === 'pgGear' && (G.world || G.warPick) ? '' : 'none'; $('warGo').textContent = G.world ? 'BACK TO THE WAR' : G.empty ? 'JOIN THE EMPTY WAR' : 'JOIN THE WAR'; $('warNote').style.display = $('warGo').style.display; if (G.world || G.warPick) $('modeRow').style.display = 'none';
   $('gearBack').innerHTML = G.world ? '&larr; Back to the war' : Net.active ? '&larr; Back to lobby' : '&larr; Back';
   document.querySelectorAll('.modeBtn[data-n="0"]').forEach(b => b.style.display = online ? 'none' : '');
   G.menuPage = id; $('menu').scrollTop = 0;
@@ -497,7 +497,8 @@ function setupMenu() {
   $('fov').value = G.fov; $('fov').oninput = (e) => { G.fov = parseFloat(e.target.value); saveSettings(); };
   $('startBtn').onclick = () => { Sfx.init(); if (Net.active) return; startMatch(); };
   $('goBots').onclick = () => { Sfx.init(); G.warPick = false; showPage('pgGear'); };
-  $('goWar').onclick = () => { Sfx.init(); G.warPick = true; showPage('pgGear'); };
+  $('goWar').onclick = () => { Sfx.init(); G.warPick = true; G.empty = false; showPage('pgGear'); };
+  $('goEmpty').onclick = () => { Sfx.init(); G.warPick = true; G.empty = true; showPage('pgGear'); };
   $('warGo').onclick = () => { Sfx.init(); if (G.world) resume(); else Net.joinWar(); };
   $('warGear').onclick = () => { $('pause').classList.add('hidden'); $('menu').classList.remove('hidden'); showPage('pgGear'); }; // (the war goes on meanwhile)
   $('goOnline').onclick = () => { Sfx.init(); showPage('pgOnline'); };
@@ -513,7 +514,7 @@ function setupMenu() {
   showPage('pgHome');
 }
 function toMenu() {
-  const w = G.world; G.world = G.warPick = false; showBoard(false);
+  const w = G.world; G.world = G.warPick = G.empty = false; showBoard(false);
   showPage(w ? 'pgHome' : Net.active ? 'pgOnline' : 'pgGear');
   G.netPaused = false; if (Net.isHost && G.state !== 'menu') Net.backToLobby();
   clearArena(); for (const f of G.fighters) { scene.remove(f.group); if (f.trail) scene.remove(f.trail.mesh); if (f.hbox) scene.remove(f.hbox); } G.fighters = []; G.player = null;
@@ -527,8 +528,12 @@ const BOT_NAMES = ['Aldric', 'Mira', 'Thorne', 'Isolde', 'Garrick', 'Sable', 'Ro
 const WAR = { size: 10, kills: 75, time: 720, respawn: 5, safe: 3 };
 // The open war (online, always on): the first team to 100 kills wins, 15 seconds of score board, then the next one starts by itself.
 const WORLD = { kills: 100, time: 1800, pause: 15 };
-const warGoal = () => G.world ? WORLD.kills : WAR.kills, warTime = () => G.world ? WORLD.time : WAR.time;
-const warRules = () => `First team to ${warGoal()} kills · you come back ${WAR.respawn} s after you fall`;
+// The empty war (user, 2026-12-22): the same, but without bots, kill goal or clock. Vacant places are fighters that are `gone`: never alive, drawn, listed or revived.
+const EMPTY = { kills: 1e9, time: 3.6e6 }, emptyWar = () => !!(G.world && G.empty);
+const vacant = (team) => { const f = new Fighter(team, ['gsword', 'hatchet'], '', false); f.gone = true; return f; };
+const warName = () => emptyWar() ? 'THE EMPTY WAR' : G.world ? 'THE OPEN WAR' : 'TEAM WAR';
+const warGoal = () => emptyWar() ? EMPTY.kills : G.world ? WORLD.kills : WAR.kills, warTime = () => emptyWar() ? EMPTY.time : G.world ? WORLD.time : WAR.time;
+const warRules = () => emptyWar() ? `No bots, no end: players come and go · you come back ${WAR.respawn} s after you fall` : `First team to ${warGoal()} kills · you come back ${WAR.respawn} s after you fall`;
 const campOf = (t) => G.flip ? 1 - t : t; // (whoever took the war over from a red host sees the camps the other way round)
 // Put another fighter in someone's place: a player for a bot, a bot for a player, or the same player with new weapons
 function replaceFighter(i, f, keep) {
@@ -575,9 +580,11 @@ function startMatch() {
     allies.push(...fr.filter(f => f.team === 0)); enemies.push(...fr.filter(f => f.team === 1));
     const size = Math.max(n || 1, allies.length + 1, enemies.length);
     const used = new Set([G.playerWeapons[0], ...allies.map(f => f.wids[0])]);
-    while (allies.length + 1 < size) allies.push(new Fighter(0, botLoadout(used), names.pop(), false));
+    while (allies.length + 1 < size) allies.push(emptyWar() ? vacant(0) : new Fighter(0, botLoadout(used), names.pop(), false));
     const used2 = new Set(enemies.map(f => f.wids[0]));
-    while (enemies.length < size) enemies.push(new Fighter(1, botLoadout(used2), names.pop(), false));
+    while (enemies.length < size) enemies.push(emptyWar() ? vacant(1) : new Fighter(1, botLoadout(used2), names.pop(), false));
+  } else if (emptyWar()) { // (no connection: alone on the field)
+    for (let i = 1; i < n; i++) allies.push(vacant(0)); for (let i = 0; i < n; i++) enemies.push(vacant(1));
   } else if (G.practice) {
     enemies.push(new Fighter(1, ['sns'], 'Training Dummy', false));
   } else {
@@ -587,7 +594,7 @@ function startMatch() {
     for (let i = 0; i < n; i++) enemies.push(new Fighter(1, botLoadout(used2), names.pop(), false));
   }
   G.fighters = [p, ...allies, ...enemies];
-  for (const f of G.fighters) { scene.add(f.group); if (!f.isPlayer && !f.ctrl) { if (G.practice) new Dummy(f); else new Bot(f, G.world ? 'normal' : G.diff); } }
+  for (const f of G.fighters) { scene.add(f.group); if (!f.isPlayer && !f.ctrl && !f.gone) { if (G.practice) new Dummy(f); else new Bot(f, G.world ? 'normal' : G.diff); } }
   $('dps').classList.toggle('hidden', !G.practice);
   G.scores = G.ffa ? new Array(8).fill(0) : [0, 0]; G.round = 1; Music.stop();
   $('menu').classList.add('hidden'); $('endScreen').classList.add('hidden'); $('hud').classList.remove('hidden');
@@ -638,7 +645,7 @@ function startRound() {
   G.camYaw = G.player.yaw; G.camPitch = 0.22; G.playerTarget = null;
   G.roundTime = G.war ? warTime() : G.ROUND_LEN; G.state = 'countdown'; G.stateT = 3.5; G.lastTick = 4;
   if (G.practice) { G.camYaw = 0; G.msg('PRACTICE', 'The dummy never fights back · potions refill · Esc to leave', 3.4); }
-  else if (G.war) G.msg(G.world ? 'THE OPEN WAR' : 'TEAM WAR', warRules(), 3.4);
+  else if (G.war) G.msg(warName(), warRules(), 3.4);
   else G.msg('ROUND ' + G.round, G.ffa ? `Free for all · last one standing · first to ${G.WIN_ROUNDS}` : `${G.scores[0]} - ${G.scores[1]}  ·  first to ${G.WIN_ROUNDS}`, 3.4);
   if (Net.isHost) Net.roundStart();
 }
@@ -697,7 +704,7 @@ function scoreTable() {
   const max = Math.max(1, ...G.fighters.map(f => f.stats.dmg)), mine = G.player ? G.player.team : 0;
   const row = (f) => { const s = f.stats; return `<tr class="${f === G.player ? 'me' : ''}${f.alive ? '' : ' dead'}"><td class="sbW">${f.wids.map((w, i) => wIc(w, i === f.wi ? '' : 'off')).join('')}</td><td class="sbN">${f.name}</td><td class="sbK">${s.kills}</td><td>${s.deaths}</td><td>${s.assists}</td><td class="sbD"><i style="width:${s.dmg / max * 100}%"></i><b>${Math.round(s.dmg).toLocaleString('en-US')}</b></td><td>${Math.round(s.heal).toLocaleString('en-US')}</td></tr>`; };
   const head = (name, team, list) => `<tbody style="--t:${TEAM_CSS[team]}"><tr class="sbT"><th colspan="2">${name}</th><th>Kills</th><th>Deaths</th><th>Assists</th><th>Damage</th><th>Healing</th></tr>${list.map(row).join('')}</tbody>`;
-  const best = (a, b) => b.stats.kills - a.stats.kills || b.stats.dmg - a.stats.dmg, all = G.fighters.slice().sort(best);
+  const best = (a, b) => b.stats.kills - a.stats.kills || b.stats.dmg - a.stats.dmg, all = G.fighters.filter(f => !f.gone).sort(best);
   if (G.ffa) return head('Free for all', mine, all);
   return [0, 1].map(t => head(t === mine ? 'Your team' : 'Enemy team', t, all.filter(f => f.team === t))).join('');
 }
@@ -1017,7 +1024,7 @@ function buildHud() {
   buildSlots();
   const mk = (team, el) => {
     el.innerHTML = '';
-    for (const f of G.fighters.filter(x => G.ffa ? (team === 0 ? x === G.player : x !== G.player) : x.team === team)) {
+    for (const f of G.fighters.filter(x => !x.gone && (G.ffa ? (team === 0 ? x === G.player : x !== G.player) : x.team === team))) {
       const r = document.createElement('div'); r.className = 'tm'; r.id = 'tm_' + f.id;
       r.innerHTML = `<div class="tmName"><span class="tmIcon"></span> ${f.name}</div><div class="tmBar"><div class="tmFill" style="background:${TEAM_CSS[f.team]}"></div></div>`;
       el.appendChild(r);
@@ -1026,7 +1033,7 @@ function buildHud() {
   mk(0, $('teamL')); mk(1, $('teamR')); $('hud').classList.toggle('war', !!G.war);
   const plates = $('plates'); plates.innerHTML = '';
   for (const f of G.fighters) {
-    if (f === G.player) continue;
+    if (f === G.player || f.gone) continue;
     const p = document.createElement('div'); p.className = 'plate'; p.id = 'pl_' + f.id;
     const mana = f.wids.some(w => WEAPONS[w].mana);
     p.innerHTML = `<div class="plTop"><span class="plIcon"></span><div class="plCol"><div class="plName" style="color:${TEAM_CSS[f.team]}">${f.name}</div><div class="plBar"><div class="plHeal"></div><div class="plChip"></div><div class="plFill" style="background:${TEAM_CSS[f.team]}"></div></div><div class="plMini st"><i></i></div>${mana ? '<div class="plMini mp"><i></i></div>' : ''}</div></div><div class="plPots"><i></i><i></i><i></i></div><div class="plSt"></div>`;
@@ -1081,15 +1088,15 @@ function updateHud(dt) {
   updateTargetFrame(f);
   // timer & score
   const t = Math.max(0, Math.ceil(G.roundTime));
-  $('timer').textContent = G.practice ? '∞' : `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
+  $('timer').textContent = G.practice || emptyWar() ? '∞' : `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
   if (G.practice) { const now = G.time; G.dpsLog = G.dpsLog.filter(x => now - x.t < 5); const s = G.dpsLog.reduce((a, x) => a + x.d, 0); const span = G.dpsLog.length ? Math.max(1, now - G.dpsLog[0].t) : 1; $('dps').innerHTML = `<b>DPS</b> ${Math.round(s / span)} · <b>last hit</b> ${G.lastHitDmg || 0} · <b>total</b> ${Math.round(G.dpsTotal)} <span class="rs">(T resets)</span>`; }
   $('timer').classList.toggle('low', t <= 20 && G.state === 'fight');
   if (G.ffa) { const mine = f.team; $('sBlue').textContent = G.scores[mine] || 0; $('sRed').textContent = Math.max(0, ...G.scores.filter((s, t) => t !== mine)); }
   else { $('sBlue').textContent = G.scores[0]; $('sRed').textContent = G.scores[1]; }
-  $('roundNum').textContent = G.world && G.state === 'roundEnd' ? `NEXT WAR IN ${Math.max(0, Math.ceil(G.stateT))}` : G.war ? 'FIRST TO ' + warGoal() : 'ROUND ' + G.round; if (G.world && G.state === 'roundEnd' && $('bdT')) $('bdT').textContent = Math.max(0, Math.ceil(G.stateT));
+  $('roundNum').textContent = G.world && G.state === 'roundEnd' ? `NEXT WAR IN ${Math.max(0, Math.ceil(G.stateT))}` : emptyWar() ? (n => n > 1 ? n + ' PLAYERS HERE' : 'NOBODY ELSE HERE YET')(G.fighters.filter(x => !x.gone).length) : G.war ? 'FIRST TO ' + warGoal() : 'ROUND ' + G.round; if (G.world && G.state === 'roundEnd' && $('bdT')) $('bdT').textContent = Math.max(0, Math.ceil(G.stateT));
   // nameplates
   for (const e of G.fighters) {
-    if (e === G.player) continue;
+    if (e === G.player || e.gone) continue;
     const el = $('pl_' + e.id);
     const hidden = !e.alive || (G.war && d2(e.pos, camera.position) > 48) || (e.has('vanish') && e.team !== G.player.team);
     const s = hidden ? null : screenOf(new V3(e.pos.x, e.pos.y + 2.35 * MODEL_S, e.pos.z));
@@ -1116,7 +1123,7 @@ function updateHud(dt) {
   }
   hudSlow -= dt; if (hudSlow > 0) return; hudSlow = 0.1;
   for (const e of G.fighters) {
-    const r = $('tm_' + e.id);
+    if (e.gone) continue; const r = $('tm_' + e.id);
     r.querySelector('.tmFill').style.width = (e.hp / e.maxHp * 100) + '%'; if (r._w !== e.wid) { r._w = e.wid; r.querySelector('.tmIcon').innerHTML = wIc(e.wid); }
     r.classList.toggle('dead', !e.alive);
   }
@@ -1183,13 +1190,13 @@ function update(dt) {
     if (!G.practice) G.roundTime -= dt;
     else { const pl = G.player; if (pl.potions < 3 && pl.potionCd <= 0) pl.potions = 3; if (pl.hp < pl.maxHp * 0.3) pl.hp = pl.maxHp; }
   } else if (G.player) { G.player.moveDir.set(0, 0, 0); for (const f of G.fighters) { f.moveDir.set(0, 0, 0); f.rmb = false; } }
-  for (const f of G.fighters) f.update(dt);
+  for (const f of G.fighters) if (!f.gone) f.update(dt);
   updateProjectiles(dt); updateHazards(dt);
   for (let i = G.timers.length - 1; i >= 0; i--) { const t = G.timers[i]; if (t.round !== G.roundId) { G.timers.splice(i, 1); continue; } if (G.time >= t.t) { G.timers.splice(i, 1); t.fn(); } }
   G.fx.update(dt);
   if (G.state === 'fight') {
     if (G.war) {
-      for (const f of G.fighters) if (!f.alive && f.deathT >= WAR.respawn) respawn(f);
+      for (const f of G.fighters) if (!f.alive && !f.gone && f.deathT >= WAR.respawn) respawn(f);
       if (G.world) Net.worldTick(); if (G.scores[0] >= warGoal() || G.scores[1] >= warGoal() || G.roundTime <= 0) endWar();
     } else if (G.ffa) {
       const left = G.fighters.filter(f => f.alive);
@@ -1289,7 +1296,7 @@ window.addEventListener('load', init);
 // H: show every fighter's real hit capsule as a wireframe (the exact shape attacks are tested against)
 function drawHitboxes() {
   for (const f of G.fighters) {
-    if (!f.hbox) {
+    if (f.gone) continue; if (!f.hbox) {
       f.hbox = new THREE.Mesh(new THREE.CapsuleGeometry(HIT_R, 1, 4, 12), new THREE.MeshBasicMaterial({ color: TEAM_COLORS[f.team], wireframe: true, transparent: true, opacity: 0.6, depthTest: false }));
       f.hbox.renderOrder = 10; scene.add(f.hbox);
     }

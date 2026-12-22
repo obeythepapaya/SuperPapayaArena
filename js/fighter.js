@@ -86,6 +86,7 @@ class Fighter {
     Tree.start(this);
     this.group.visible = true; this.group.rotation.set(0, yaw, 0); this.group.position.copy(this.pos); if (this.blob) this.blob.visible = true;
     this.setOpacity(1);
+    if (this.gone) { this.alive = false; this.hp = 0; this.group.visible = false; } // (a vacant place in the empty war)
   }
 
   // ---------------- model ----------------

@@ -241,7 +241,7 @@ const Net = (() => {
   // each friend sees their own team as team 0 (blue): their team and team 0 trade places on their screen
   const flipT = (fr, t) => { const m = fr.f ? fr.f.team : fr.team; return t < 0 ? t : t === m ? 0 : t === 0 ? m : t; };
   const flipSc = (fr) => G.scores.map((s, t) => G.scores[flipT(fr, t)]);
-  const rosterOf = (fr, f) => ({ name: f.name, team: flipT(fr, f.team), wids: f.wids, human: !!f.human, picks: Object.fromEntries(f.wids.map(w => [w, f.nodes[w] || ['q', 'r', 'f'].map(k => f.kit[w][k].id)])) });
+  const rosterOf = (fr, f) => ({ name: f.name, team: flipT(fr, f.team), wids: f.wids, human: !!f.human, gone: f.gone ? 1 : 0, picks: Object.fromEntries(f.wids.map(w => [w, f.nodes[w] || ['q', 'r', 'f'].map(k => f.kit[w][k].id)])) });
   N.sendStart = () => {
     evs = [];
     friends.forEach(fr => {
@@ -258,6 +258,7 @@ const Net = (() => {
   function bcast(mk) { for (const fr of friends) if (fr.conn.open && fr.f) fr.conn.send(mk(fr)); }
 
   function fState(f) {
+    if (f.gone) return 0;
     const a = f.act;
     const act = a ? [a.n || 0, a.anim || '', a.kind || '', r2(a.t), r2(a.dur), a.events ? a.events.map(e => r2(e.at)) : [], a.dash && a.dash.dir ? r2(a.dash.dir.x) : 0, a.dash && a.dash.dir ? r2(a.dash.dir.z) : 0] : 0;
     const st = {};
@@ -430,7 +431,7 @@ const Net = (() => {
       case 'seat': seatClient(m); break;
       case 'rank': rank = m.r | 0; break;
       case 'say': G.msg('', String(m.x || '').slice(0, 60), 2); break;
-      case 'afk': leave(); toMenu(); warNews('You were away for a while, so a bot took your place in the war.'); break;
+      case 'afk': leave(); toMenu(); warNews('You were away for a while, so you left the war.'); break;
       case 'round': roundClient(m); break;
       case 'rend': G.scores = m.sc; G.state = 'roundEnd'; showRoundEnd(m.w, m.why); break;
       case 's': snap(m); break;
@@ -446,7 +447,7 @@ const Net = (() => {
     for (const f of G.fighters) { scene.remove(f.group); if (f.trail) scene.remove(f.trail.mesh); if (f.hbox) scene.remove(f.hbox); }
     if (G.world) clearArena(); clearClient();
     G.world = !!m.world; G.flip = !!m.flip; G.war = !!m.war; G.map = useMap(scene, G.war ? 'war' : m.map === 'crags' ? 'crags' : 'temple');
-    G.fighters = m.roster.map((r, i) => { const f = new Fighter(r.team, r.wids, esc(r.name), i === m.you, r.picks); f.human = r.human; return f; });
+    G.fighters = m.roster.map((r, i) => { const f = new Fighter(r.team, r.wids, esc(r.name), i === m.you, r.picks); f.human = r.human; f.gone = !!r.gone; return f; });
     me = G.player = G.fighters[m.you];
     takeMe();
     for (const f of G.fighters) scene.add(f.group);
@@ -458,14 +459,14 @@ const Net = (() => {
     if (L) { // the war is already on: straight into it
       G.fighters.forEach((f, i) => { const p = L.p[i]; f.reset(new V3(p[0], p[1], p[2]), p[3]); f.net = null; });
       G.state = L.st; G.stateT = L.sT; G.roundTime = L.rt; G.scores = m.sc; G.camYaw = me.yaw; G.camPitch = 0.22; G.playerTarget = null; showBoard(false);
-      if (L.st === 'fight') G.msg('THE OPEN WAR', warRules(), 3.4); else if (L.st === 'roundEnd') { G.lastWin = 'Last war:'; showBoard(true); }
+      if (L.st === 'fight') G.msg(warName(), warRules(), 3.4); else if (L.st === 'roundEnd') { G.lastWin = 'Last war:'; showBoard(true); }
     }
     if (!keep) lockPointer();
   }
   // someone's place in the war changed hands (a player came or left, or has new weapons)
   function seatClient(m) {
     if (!G.fighters[m.i] || !Array.isArray(m.p)) return;
-    const mine = G.fighters[m.i] === me, f = new Fighter(m.r.team, m.r.wids, esc(m.r.name), mine, m.r.picks); f.human = m.r.human;
+    const mine = G.fighters[m.i] === me, f = new Fighter(m.r.team, m.r.wids, esc(m.r.name), mine, m.r.picks); f.human = m.r.human; f.gone = !!m.r.gone;
     replaceFighter(m.i, f, true); f.reset(new V3(m.p[0], m.p[1], m.p[2]), m.p[3]); f.net = null;
     if (mine) { me = f; takeMe(); G.camYaw = f.yaw; G.camPitch = 0.22; pending = []; }
   }
@@ -483,7 +484,7 @@ const Net = (() => {
     G.round = m.rd; G.scores = m.sc; G.state = 'countdown'; G.stateT = 3.5; G.lastTick = 4; G.roundTime = G.war ? warTime() : G.ROUND_LEN; showBoard(false);
     if (me) { G.camYaw = me.yaw; } G.camPitch = 0.22; G.playerTarget = null;
     $$('bigMsg').className = '';
-    if (G.war) G.msg(G.world ? 'THE OPEN WAR' : 'TEAM WAR', warRules(), 3.4);
+    if (G.war) G.msg(warName(), warRules(), 3.4);
     else G.msg('ROUND ' + G.round, `${G.scores[0]} - ${G.scores[1]}  ·  first to ${G.WIN_ROUNDS}`, 3.4);
   }
   function sendPress(k, a) { send({ t: 'p', k, a: a ?? null }); }
@@ -503,7 +504,7 @@ const Net = (() => {
     G.state = m.st; G.stateT = m.sT; G.roundTime = m.rt; G.scores = m.sc; G.round = m.rd; ack = m.a || 0;
     const now = performance.now();
     m.f.forEach((s, i) => {
-      const f = G.fighters[i]; if (!f) return;
+      const f = G.fighters[i]; if (!f || !s || f.gone) return;
       if (s[5] && !f.alive) { f.reset(new V3(s[0], s[1], s[2]), s[3]); f.deathT = 0; f.group.rotation.x = 0; if (f === me && G.war) { G.camYaw = s[3]; G.camPitch = 0.22; pending = []; } }
       if (!s[5] && f.alive) { f.alive = false; f.deathT = 0; f.act = null; f.healing = null; }
       f.net = { x: s[0], y: s[1], z: s[2], yaw: s[3], vx: s[13], vz: s[14], at: now };
@@ -642,7 +643,7 @@ const Net = (() => {
     }
     if (G.state === 'fight') { playerControl(dt); G.roundTime -= dt; }
     else if (me) { me.moveDir.set(0, 0, 0); if (me.alive) N.sendInput(me, false); }
-    for (const f of G.fighters) puppet(f, dt, now);
+    for (const f of G.fighters) if (!f.gone) puppet(f, dt, now);
     for (const c of cProj.values()) {
       c.vel.y -= c.grav * dt; c.pos.addScaledVector(c.vel, dt); c.mesh.position.copy(c.pos);
       if (!isBall(c.o.model)) { if (c.vel.lengthSq() > 1e-6) flyTurn(c.mesh, c.vel); }
@@ -656,10 +657,11 @@ const Net = (() => {
   };
 
   // ---------- the open war: always on ----------
-  // One well-known place on the introducer (WAR_ID + number). Whoever finds nobody there opens it and their browser runs the war,
+  // One well-known place on the introducer (warId). Whoever finds nobody there opens it and their browser runs the war,
   // everyone after that walks straight in and takes a bot's place. When the one running it leaves, the next player in line carries
   // on from what is on their screen (places, score, numbers) and the others come back to their own fighter.
-  const WAR_ID = PREFIX + 'open-war-';
+  // The empty war is a second place of the same kind, where nobody's seat is filled by a bot.
+  const warId = () => PREFIX + (G.empty ? 'empty-war-' : 'open-war-') + room;
   let wTok = 0, rank = 0, lastWord = 0, room = 1, gearSent = '';
   const sleep = (ms) => new Promise(r => setTimeout(r, ms));
   const gearNow = () => JSON.stringify([G.playerWeapons, pickMap()]);
@@ -671,17 +673,26 @@ const Net = (() => {
   function say(x) { G.msg('', x, 2); for (const fr of friends) if (fr.live && fr.conn.open) fr.conn.send({ t: 'say', x }); }
   function sitDown(i, f, keep) { flush(); replaceFighter(i, f, keep); const s = G.map.spawns(campOf(f.team), Math.floor(Math.random() * 10)); f.reset(s.p, s.yaw); f.safeT = G.time + WAR.safe; }
   function botSeat(i) {
+    if (emptyWar()) { const f = vacant(G.fighters[i].team); sitDown(i, f); sendSeat(f); return; }
     const o = G.fighters[i], used = new Set(G.fighters.map(f => f.name)), f = new Fighter(o.team, botLoadout(new Set(G.fighters.filter(x => x.team === o.team).map(x => x.wids[0]).slice(0, 5))), BOT_NAMES.find(n => !used.has(n)) || 'Soldier', false);
     new Bot(f, 'normal'); sitDown(i, f); sendSeat(f);
   }
-  function seatFriend(fr, want) {
+  // The empty war has no bots to even things out: when one side has two players more, the last one to join it changes sides,
+  // at once if there is nobody to fight, otherwise with the next life. (Never the one running the war.)
+  function evenTeams() {
+    if (G.fighters.some(f => f.back)) return;
+    const n = [0, 1].map(t => G.fighters.filter(f => f.human && f.team === t).length), t = n[0] > n[1] ? 0 : 1; if (n[t] - n[1 - t] < 2) return;
+    const fr = friends.filter(x => x.live && x.f && x.f.team === t && (n[1 - t] === 0 || (!x.f.alive && x.f.deathT > WAR.respawn - 0.2))).pop(); if (!fr) return;
+    const old = fr.f, stats = old.stats; fr.f = null; botSeat(G.fighters.indexOf(old)); seatFriend(fr, -1, stats);
+  }
+  function seatFriend(fr, want, stats) {
     let f = G.fighters[want];
     if (f && f.back && f.name === fr.name && f.wids.join() === fr.wids.join()) { f.back = 0; f.isPlayer = f.human = true; f.dmgMul = 1; } // back in their own place after a change of host
     else {
       const humans = [0, 1].map(t => G.fighters.filter(x => x.human && x.team === t).length), team = humans[0] <= humans[1] ? 0 : 1;
       const o = G.fighters.filter(x => x.team === team && !x.human && !x.back).sort((a, b) => a.alive - b.alive || a.stats.kills - b.stats.kills)[0];
       if (!o) { fr.conn.send({ t: 'full' }); dropFriend(fr); return; }
-      f = new Fighter(team, fr.wids.slice(), fr.name, true, fr.picks); f.human = true; sitDown(G.fighters.indexOf(o), f); sendSeat(f); say(`${fr.name} joined the war`);
+      f = new Fighter(team, fr.wids.slice(), fr.name, true, fr.picks); f.human = true; sitDown(G.fighters.indexOf(o), f); if (stats) f.stats = stats; sendSeat(f); say(stats ? `${fr.name} changed sides to even the teams` : `${fr.name} joined the war`);
     }
     fr.f = f; fr.team = f.team; fr.inp = null; fr.inpAt = performance.now(); fr.q = []; fr.gearNew = false; new RemoteCtrl(f, fr); flush();
     fr.live = true;
@@ -702,7 +713,7 @@ const Net = (() => {
     else { G.gearNew = true; if (inCamp(G.player)) respawn(G.player); }
   };
   N.worldTick = () => {
-    const now = performance.now();
+    const now = performance.now(); if (emptyWar() && N.isHost) evenTeams();
     for (let i = 0; i < G.fighters.length; i++) { const f = G.fighters[i]; if (f.back && G.time > f.back) botSeat(i); } // did not come back
     for (const fr of friends.slice()) if (fr.live && now - fr.inpAt > 60000) { try { fr.conn.send({ t: 'afk' }); } catch (e) { } dropFriend(fr); setTimeout(() => { try { fr.conn.close(); } catch (e) { } }, 500); }
   };
@@ -712,7 +723,7 @@ const Net = (() => {
     for (const f of G.fighters) {
       f.net = null; f.act = null; f.buffer = null; f.st = {}; f.healing = null; f.hurtBy = {}; f.netLock = f.netGrit = false; f.moveDir.set(0, 0, 0); f.dmgMul = 1; f.ctrl = null;
       if (f === me) { for (const k of OWN) delete f[k]; f.isPlayer = f.human = true; }
-      else { if (f.human) f.back = G.time + 15; f.human = f.isPlayer = false; new Bot(f, 'normal'); }
+      else { if (f.human) f.back = G.time + 15; f.human = f.isPlayer = false; if (!emptyWar()) new Bot(f, 'normal'); }
     }
     G.player = me;
   }
@@ -727,7 +738,7 @@ const Net = (() => {
       const fin = (r) => { if (done) return; done = true; clearTimeout(tm); if (r !== 'ok') try { p.destroy(); } catch (e) { } res(r); }, tm = setTimeout(() => fin('dead'), 7000);
       p.on('error', (e) => fin(e.type === 'peer-unavailable' ? 'none' : 'net'));
       p.on('open', () => {
-        const c = p.connect(WAR_ID + room, { reliable: true }); gearSent = gearNow();
+        const c = p.connect(warId(), { reliable: true }); gearSent = gearNow();
         c.on('open', () => c.send({ t: 'hello', name: N.name, wids: G.playerWeapons, picks: pickMap(), seat }));
         c.on('data', (d) => {
           if (done) { if (hostConn === c) { lastWord = performance.now(); fromHost(d); } return; }
@@ -740,7 +751,7 @@ const Net = (() => {
   }
   function tryHostWar(tok) {
     return new Promise((res) => {
-      const p = new Peer(WAR_ID + room, peerOpts()); let done = false;
+      const p = new Peer(warId(), peerOpts()); let done = false;
       const fin = (r) => { if (done) return; done = true; clearTimeout(tm); if (r !== 'ok') try { p.destroy(); } catch (e) { } res(r); }, tm = setTimeout(() => fin('net'), 8000);
       p.on('error', (e) => fin(e.type === 'unavailable-id' ? 'taken' : 'net'));
       p.on('open', () => {
@@ -762,7 +773,7 @@ const Net = (() => {
       await sleep(500 + Math.random() * 500);
     }
     if (tok !== wTok) return;
-    if (N.isClient) takeOver(); N.active = N.isHost = false; openWar(); G.msg('NO CONNECTION', 'You are playing with bots only', 4);
+    if (N.isClient) takeOver(); N.active = N.isHost = false; openWar(); G.msg('NO CONNECTION', emptyWar() ? 'Nobody can join you right now' : 'You are playing with bots only', 4);
   }
   function openWar() { if (inMatch()) return; G.world = true; gearSent = gearNow(); G.gearNew = false; startMatch(); G.player.name = N.name || 'You'; }
   let joining = false;
