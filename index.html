@@ -122,6 +122,10 @@
   .feedItem { background:var(--panel); padding:4px 10px; border-radius:5px; font-size:13px; font-weight:600; animation:fin .2s ease-out; }
   .wi { opacity:.85; }
   @keyframes fin { from { transform:translateX(20px); opacity:0; } to { transform:none; opacity:1; } }
+  #gchat { position:absolute; left:14px; bottom:210px; width:min(340px,30vw); font-family:Inter,sans-serif; font-size:15px; line-height:1.4; }
+  #gLog { max-height:170px; overflow:hidden; display:flex; flex-direction:column; } #gLog div { flex:none; padding:2px 8px; background:rgba(0,0,0,.45); color:#fff; overflow-wrap:anywhere; text-shadow:0 1px 2px #000; transition:opacity .8s; } #gLog div.old { opacity:0; }
+  #gIn { display:none; box-sizing:border-box; width:100%; margin-top:4px; padding:7px 9px; font:inherit; color:#fff; background:rgba(10,8,6,.88); border:1px solid var(--gold); border-radius:6px; outline:none; user-select:text; }
+  #gchat.open #gLog { overflow-y:auto; } #gchat.open #gLog div { opacity:1; } #gchat.open #gIn { display:block; }
   #minimap { position:absolute; right:14px; bottom:14px; width:170px; height:170px; }
   #plates, #floats { position:absolute; inset:0; }
   .plate { position:absolute; left:0; top:0; text-align:center; will-change:transform; }
@@ -260,7 +264,7 @@
   .sb tr.me td, #endTable tr.me td { background:rgba(255,255,255,.07); } .sb tr.dead td { opacity:.5; } #board.low { top:62%; }
   #board.big, #board.big.low { top:max(54%, 330px); } #board.big .sb { font-size:13px; } #board.big .sb td, #board.big .sb th { padding:2px 13px; } #board.big .bdH { padding:0 0 4px; }
   /* HUD layout editor */
-  .hudEditing #tgt.hidden { display:block !important; } .hudEditing #feed { min-width:170px; min-height:60px; }
+  .hudEditing #tgt.hidden { display:block !important; } .hudEditing #feed, .hudEditing #gchat { min-width:170px; min-height:60px; }
   .hudEditing #tgt { min-height:40px; } .hudEditing #center { opacity:1; min-width:200px; min-height:60px; }
   #hudEdit { position:fixed; inset:0; z-index:50; cursor:default; }
   #heBar { position:fixed; top:50%; left:50%; transform:translate(-50%,-50%); display:flex; gap:12px; align-items:center; background:var(--panel); border:1px solid var(--gold); border-radius:8px; padding:10px 16px; z-index:52; }
@@ -309,7 +313,7 @@
 
 <div id="menu">
   <h1>PAPAYA WORLD</h1>
-  <div class="tag">Arena · Ruins of Hollowmere · first to 3 rounds · <span id="ver">v58-all</span></div>
+  <div class="tag">Arena · Ruins of Hollowmere · first to 3 rounds · <span id="ver">v59-all</span></div>
   <div id="devMenu" style="display:none"></div>
   <button class="btn" id="newVer" type="button" style="display:none;margin:8px auto 0">New version is out: click to update</button>
   <!-- 1. start screen -->
@@ -333,7 +337,7 @@
   <div class="controls">
     <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move &nbsp;·&nbsp; <kbd>Mouse</kbd> look &nbsp;·&nbsp; <kbd>Left click</kbd> light attack (hold for a charged heavy) &nbsp;·&nbsp;
     <kbd>Right click</kbd> block / aim / flamethrower &nbsp;·&nbsp; <kbd>Shift</kbd> dodge roll (stamina) &nbsp;·&nbsp; <kbd>Space</kbd> jump &nbsp;·&nbsp;
-    <kbd>Q</kbd><kbd>R</kbd><kbd>F</kbd> abilities &nbsp;·&nbsp; <kbd>1</kbd> / <kbd>Wheel</kbd> swap weapon &nbsp;·&nbsp; <kbd>E</kbd> health potion (3 per round) &nbsp;·&nbsp; <kbd>Tab</kbd> scoreboard &nbsp;·&nbsp; <kbd>H</kbd> show hitboxes &nbsp;·&nbsp; <kbd>Esc</kbd> pause
+    <kbd>Q</kbd><kbd>R</kbd><kbd>F</kbd> abilities &nbsp;·&nbsp; <kbd>1</kbd> / <kbd>Wheel</kbd> swap weapon &nbsp;·&nbsp; <kbd>E</kbd> health potion (3 per round) &nbsp;·&nbsp; <kbd>Tab</kbd> scoreboard &nbsp;·&nbsp; <kbd>Enter</kbd> chat (online) &nbsp;·&nbsp; <kbd>H</kbd> show hitboxes &nbsp;·&nbsp; <kbd>Esc</kbd> pause
     <div class="note">Dodging gives a moment of invulnerability. Blocking from the front drains stamina; heavy attacks drain it faster. Run out and your guard breaks, and you are exhausted (slower, no dodge or block) until it recovers.
     Light hits make you flinch and stop light attacks and casts; heavy attacks and some skills stagger you for half a second. A fighter with <b>grit</b> (grey-white waves running over the body) cannot be flinched or staggered: melee heavies have it until the blow lands, and so do many skills. Blocking cuts the damage and costs stamina; how much depends on the weapon, shields are best. A hatchet with Throwing Grip on aims with right click instead of blocking. Repeated stuns and roots get shorter, then the target is briefly immune. Daggers deal extra damage from behind.</div>
   </div>
@@ -432,6 +436,7 @@
     </div>
     <div id="slotRow"><div id="weapName"></div><div id="slots"></div></div>
   </div>
+  <div id="gchat"><div id="gLog"></div><input id="gIn" maxlength="140" placeholder="Say something… (Enter sends)" autocomplete="off" spellcheck="false"></div>
   <canvas id="minimap" width="170" height="170"></canvas>
   <div id="board" class="hidden"></div>
   <div id="dps" class="hidden"></div>
@@ -460,37 +465,37 @@
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="js/util.js?v=189a"></script>
-<script src="js/sound.js?v=189a"></script>
-<script src="js/music.js?v=189a"></script>
-<script src="js/map.js?v=189a"></script>
-<script src="js/arenas.js?v=189a"></script>
-<script src="js/crags.js?v=189a"></script>
-<script src="js/swing.js?v=189a"></script>
-<script src="js/weapons.js?v=189a"></script>
-<script src="js/weapons2.js?v=189a"></script>
-<script src="js/weapons3.js?v=189a"></script>
-<script src="js/trees.js?v=189a"></script>
-<script src="js/fighter.js?v=189a"></script>
-<script src="js/models2.js?v=189a"></script>
-<script src="js/outfit.js?v=189a"></script>
-<script src="js/ai.js?v=189a"></script>
-<script src="js/skillfx.js?v=189a"></script>
-<script src="js/power.js?v=189a"></script>
-<script src="js/poise.js?v=189a"></script>
-<script src="js/effects.js?v=189a"></script>
-<script src="js/throws.js?v=189a"></script>
-<script src="js/voidfx.js?v=189a"></script>
-<script src="js/greatarms.js?v=189a"></script>
-<script src="js/pylon.js?v=189a"></script>
-<script src="js/terrain.js?v=189a"></script>
-<script src="js/icefx.js?v=189a"></script>
-<script src="js/net.js?v=189a"></script>
-<script src="js/perf.js?v=189a"></script>
-<script src="js/game.js?v=189a"></script>
-<script src="js/musket.js?v=189a"></script>
-<script src="js/treeui.js?v=189a"></script>
-<script src="js/hudedit.js?v=189a"></script>
-<script src="js/version.js?v=189a"></script>
+<script src="js/util.js?v=192a"></script>
+<script src="js/sound.js?v=192a"></script>
+<script src="js/music.js?v=192a"></script>
+<script src="js/map.js?v=192a"></script>
+<script src="js/arenas.js?v=192a"></script>
+<script src="js/crags.js?v=192a"></script>
+<script src="js/swing.js?v=192a"></script>
+<script src="js/weapons.js?v=192a"></script>
+<script src="js/weapons2.js?v=192a"></script>
+<script src="js/weapons3.js?v=192a"></script>
+<script src="js/trees.js?v=192a"></script>
+<script src="js/fighter.js?v=192a"></script>
+<script src="js/models2.js?v=192a"></script>
+<script src="js/outfit.js?v=192a"></script>
+<script src="js/ai.js?v=192a"></script>
+<script src="js/skillfx.js?v=192a"></script>
+<script src="js/power.js?v=192a"></script>
+<script src="js/poise.js?v=192a"></script>
+<script src="js/effects.js?v=192a"></script>
+<script src="js/throws.js?v=192a"></script>
+<script src="js/voidfx.js?v=192a"></script>
+<script src="js/greatarms.js?v=192a"></script>
+<script src="js/pylon.js?v=192a"></script>
+<script src="js/terrain.js?v=192a"></script>
+<script src="js/icefx.js?v=192a"></script>
+<script src="js/net.js?v=192a"></script>
+<script src="js/perf.js?v=192a"></script>
+<script src="js/game.js?v=192a"></script>
+<script src="js/musket.js?v=192a"></script>
+<script src="js/treeui.js?v=192a"></script>
+<script src="js/hudedit.js?v=192a"></script>
+<script src="js/version.js?v=192a"></script>
 </body>
 </html>

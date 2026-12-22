@@ -514,7 +514,7 @@ function setupMenu() {
   showPage('pgHome');
 }
 function toMenu() {
-  const w = G.world; G.world = G.warPick = G.empty = false; showBoard(false);
+  GameChat.close(); const w = G.world; G.world = G.warPick = G.empty = false; showBoard(false);
   showPage(w ? 'pgHome' : Net.active ? 'pgOnline' : 'pgGear');
   G.netPaused = false; if (Net.isHost && G.state !== 'menu') Net.backToLobby();
   clearArena(); for (const f of G.fighters) { scene.remove(f.group); if (f.trail) scene.remove(f.trail.mesh); if (f.hbox) scene.remove(f.hbox); } G.fighters = []; G.player = null;
@@ -686,7 +686,7 @@ function showRoundEnd(winner, why) {
   setTimeout(() => { if (G.state === 'roundEnd') { $('board').classList.add('low'); showBoard(true); } }, 900); // the numbers so far, until the next round
 }
 function endMatch() {
-  G.state = 'matchEnd'; G.netPaused = false; showBoard(false); $('pause').classList.add('hidden');
+  GameChat.close(); G.state = 'matchEnd'; G.netPaused = false; showBoard(false); $('pause').classList.add('hidden');
   if (Net.isHost) Net.matchEnd();
   $('rematchBtn').style.display = Net.isClient ? 'none' : ''; $('endWait').style.display = Net.isClient ? '' : 'none';
   if (document.pointerLockElement) document.exitPointerLock();
@@ -716,7 +716,35 @@ function lockPointer() { const c = renderer.domElement; if (c.requestPointerLock
 function playing() { return G.state === 'fight' || G.state === 'countdown' || G.state === 'roundEnd'; }
 function pause() { if (!playing() || G.netPaused) return; if (Net.active || G.world) { G.netPaused = true; $('warGear').style.display = G.world ? '' : 'none'; $('pause').classList.remove('hidden'); mouse.l = mouse.r = false; for (const k in keys) keys[k] = false; return; } G.prevState = G.state; G.state = 'paused'; $('warGear').style.display = 'none'; $('pause').classList.remove('hidden'); mouse.l = mouse.r = false; for (const k in keys) keys[k] = false; }
 function resume() { if (G.netPaused) { G.netPaused = false; if (G.world) { $('menu').classList.add('hidden'); Net.applyGear(); } $('pause').classList.add('hidden'); lockPointer(); return; } if (G.state !== 'paused') return; G.state = G.prevState; $('pause').classList.add('hidden'); lockPointer(); }
+// Chat during an online match: Enter opens the box, Enter sends (or closes it when empty), Esc or a click goes back to the fight.
+// You can still look around while typing; your keys only write. Lines fade after a while and come back when the box is open.
+const GameChat = {
+  on: false, esc: -1e9,
+  add(from, text) {
+    const f = G.fighters.find(x => x.name === from), d = document.createElement('div'), b = document.createElement('b'), log = $('gLog');
+    b.textContent = from + ': '; if (f) b.style.color = TEAM_CSS[f.team]; d.append(b, text); // (as plain text: nobody can slip code in)
+    log.appendChild(d); while (log.children.length > 30) log.firstChild.remove(); log.scrollTop = log.scrollHeight;
+    setTimeout(() => d.classList.add('old'), 12000); if (f !== G.player) Sfx.play('tick', 0.6);
+  },
+  clear() { $('gLog').innerHTML = ''; this.close(); },
+  open() {
+    if (this.on) return; if (!Net.active) { G.msg('', 'Chat works in online matches', 1.6); return; }
+    this.on = true; for (const k in keys) keys[k] = false; mouse.l = mouse.r = false; if (G.player) G.player.charging = false; showBoard(false);
+    $('gchat').classList.add('open'); $('gIn').value = ''; $('gIn').focus(); $('gLog').scrollTop = $('gLog').scrollHeight;
+  },
+  close() { if (!this.on) return; this.on = false; $('gchat').classList.remove('open'); $('gIn').blur(); },
+  setup() {
+    const i = $('gIn');
+    i.addEventListener('keydown', (e) => {
+      e.stopPropagation(); if (e.isComposing) return;
+      if (e.key === 'Enter') { e.preventDefault(); Net.chat(i.value); this.close(); } else if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); this.esc = performance.now(); this.close(); }
+    });
+    i.addEventListener('keyup', (e) => e.stopPropagation());
+    i.addEventListener('blur', () => this.close());
+  }
+};
 function setupInput() {
+  GameChat.setup();
   document.addEventListener('keydown', (e) => {
     if (e.code === 'Tab') { e.preventDefault(); if (G.player && playing()) { keys.Tab = true; $('board').classList.remove('low'); showBoard(true); } }
     if (e.code === 'Space') e.preventDefault();
@@ -725,6 +753,7 @@ function setupInput() {
     const f = G.player;
     if (e.code === 'Escape') { if (G.state === 'paused' || G.netPaused) resume(); return; }
     if (G.netPaused) return;
+    if ((e.code === 'Enter' || e.code === 'NumpadEnter') && playing()) { e.preventDefault(); keys[e.code] = false; GameChat.open(); return; }
     if (e.code === 'KeyH' && G.player) { G.showHitboxes = !G.showHitboxes; G.msg('', G.showHitboxes ? 'Hitboxes shown (H to hide)' : 'Hitboxes hidden', 1.2); return; }
     if (!f || G.state !== 'fight') return;
     if (e.code === 'KeyQ') f.press('ability', 'q');
@@ -740,6 +769,7 @@ function setupInput() {
   document.addEventListener('wheel', (e) => { if (G.player && G.state === 'fight' && Math.abs(e.deltaY) > 2) G.player.trySwap(); }, { passive: true });
   const c = renderer.domElement;
   c.addEventListener('mousedown', (e) => {
+    GameChat.close();
     if (!document.pointerLockElement) { if (playing()) lockPointer(); return; }
     if (e.button === 0) { mouse.l = true; mouse.lDown = G.time; if (G.player && G.player.alive && G.player.W.autoFire) G.player.tryLight(); }
     if (e.button === 2) mouse.r = true;
@@ -763,7 +793,7 @@ function setupInput() {
     G.camYaw -= e.movementX * sens;
     G.camPitch = clamp(G.camPitch + e.movementY * sens, -0.55, 1.15);
   });
-  document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && playing()) pause(); });
+  document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement) return; if (GameChat.on) GameChat.close(); else if (playing() && !(performance.now() - GameChat.esc < 400)) pause(); }); // (Esc while typing only closes the chat; a click takes the mouse back)
 }
 
 function playerControl(dt) {

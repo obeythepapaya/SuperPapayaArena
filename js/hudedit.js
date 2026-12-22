@@ -4,7 +4,7 @@
 const HudEdit = (() => {
   const PARTS = [
     ['topbar', 'Score & timer'], ['tgt', 'Target frame'], ['teamL', 'Your team'], ['teamR', 'Enemy team'],
-    ['feed', 'Kill feed'], ['myFx', 'Your buffs / debuffs'], ['bottom', 'Health, potions & skills'],
+    ['feed', 'Kill feed'], ['gchat', 'Chat'], ['myFx', 'Your buffs / debuffs'], ['bottom', 'Health, potions & skills'],
     ['minimap', 'Minimap'], ['dps', 'Damage meter'], ['center', 'Big messages'],
   ];
   const KEY = 'emberfall.hud';

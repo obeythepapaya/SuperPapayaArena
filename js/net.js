@@ -60,6 +60,7 @@ const Net = (() => {
   // ---------- lobby chat (text only, shown with textContent so nobody can inject anything) ----------
   const cleanChat = (t) => String(t || '').replace(/\s+/g, ' ').trim().slice(0, 140);
   function chatAdd(from, text, sys) {
+    if (from && !sys && text && inMatch()) GameChat.add(from, text);
     const log = document.getElementById('chatLog'); if (!log || !text) return;
     const d = document.createElement('div'); d.className = 'chatL' + (sys ? ' sys' : '');
     if (from && !sys) { const b = document.createElement('b'); b.textContent = from + ': '; d.appendChild(b); }
@@ -69,11 +70,12 @@ const Net = (() => {
     if (!sys && G.state === 'menu' && from !== N.name) Sfx.play('tick', 0.4);
   }
   function bcastChat(from, text, sys) { for (const fr of friends) if (fr.hello && fr.conn.open) { try { fr.conn.send({ t: 'chat', from, text, sys: sys ? 1 : 0 }); } catch (e) { } } }
-  function chatSend() {
-    const inp = document.getElementById('chatText'); const t = cleanChat(inp.value); if (!t || !N.active) return;
-    inp.value = '';
+  function chatSend() { const inp = document.getElementById('chatText'); if (N.chat(inp.value)) inp.value = ''; }
+  N.chat = (text) => {
+    const t = cleanChat(text); if (!t || !N.active) return false;
     if (N.isHost) { chatAdd(N.name, t); bcastChat(N.name, t); } else send({ t: 'chat', text: t });
-  }
+    return true;
+  };
 
   // ---------- lobby UI ----------
   const $$ = (id) => document.getElementById(id);
@@ -337,7 +339,7 @@ const Net = (() => {
   function leave() {
     if (N.isHost) for (const fr of friends) { try { fr.conn.send({ t: 'bye' }); } catch (e) { } }
     if (N.isHost) dirUnreg();
-    const cl = $$('chatLog'); if (cl) cl.innerHTML = '';
+    const cl = $$('chatLog'); if (cl) cl.innerHTML = ''; GameChat.clear();
     const p = peer, w = N.world; peer = null; hostConn = null; friends = []; hostPass = ''; wTok++;
     N.active = N.isHost = N.isClient = N.world = false; lobby = null; warMsg('');
     if (p) setTimeout(() => { try { p.destroy(); } catch (e) { } }, 200);
