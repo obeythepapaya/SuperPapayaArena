@@ -145,7 +145,12 @@ const Net = (() => {
     me0.on('connection', (conn) => {
       if (peer !== me0) return conn.close();
       const fr = { conn, name: 'Friend', team: 0, wids: ['sns', 'musket'], picks: {}, f: null, inp: null, inpAt: 0, q: [], ack: 0, hello: false };
+      let came = false; setTimeout(() => { // (only in a war: there the other one is told the same thing on their side)
+        if (came || peer !== me0 || !N.world || performance.now() - (wireHost.told || -1e9) < 60000) return; wireHost.told = performance.now();
+        G.msg('', 'Someone tried to join, but your connections could not reach each other (a VPN on either side often causes this)', 8);
+      }, 12000);
       conn.on('open', () => {
+        came = true;
         if (friends.length >= (N.world ? WAR_FRIENDS : MAX_FRIENDS)) { conn.send({ t: 'full' }); setTimeout(() => conn.close(), 500); return; }
         friends.push(fr);
       });
@@ -761,23 +766,35 @@ const Net = (() => {
     });
   }
   async function enterWar(o, wait) {
-    const tok = ++wTok; let stuck = 0; if (wait) await sleep(wait);
+    const tok = ++wTok; let stuck = 0, apart = false; if (wait) await sleep(wait);
     if (typeof Peer !== 'undefined') for (let k = 0; k < 14; k++) {
       if (tok !== wTok) return;
       if (!(o.hostFirst && k < 4)) {
         const r = await tryJoinWar(tok, o.seat); if (tok !== wTok || r === 'ok' || r === 'stop') return;
-        if (r === 'full') { room++; continue; } if (r === 'net') break; if (r === 'dead' && ++stuck >= 3) { room++; stuck = 0; }
+        if (r === 'full') { room++; continue; } if (r === 'net') break; if (r === 'dead' && ++stuck >= 2) { // it is there, but no link to it comes about
+          if (!o.apart && !inMatch()) return cantReach();
+          room++; stuck = 0; apart = true;
+        }
       }
       const h = await tryHostWar(tok); if (tok !== wTok || h === 'stop') return;
-      if (h === 'ok') return openWar(); if (h === 'net') break;
+      if (h === 'ok') { openWar(); if (apart) setTimeout(() => { if (N.world) G.msg('A SEPARATE WAR', 'The one your friends may be in could not be reached', 7); }, 5500); return; } if (h === 'net') break;
       await sleep(500 + Math.random() * 500);
     }
     if (tok !== wTok) return;
     if (N.isClient) takeOver(); N.active = N.isHost = false; openWar(); G.msg('NO CONNECTION', emptyWar() ? 'Nobody can join you right now' : 'You are playing with bots only', 4);
   }
   function openWar() { if (inMatch()) return; G.world = true; gearSent = gearNow(); G.gearNew = false; startMatch(); G.player.name = N.name || 'You'; }
+  // Two browsers sometimes cannot reach each other (strict networks, VPNs; there is no relay server to help out). Say so instead of quietly opening a second war.
+  function cantReach() {
+    const el = $$('warMsg'); if (!el) return;
+    el.innerHTML = '<div class="warNo"><b>The war is running, but your connection cannot reach it.</b><br>A VPN or a strict network, on your side or on the side of the player running it, is the usual cause. Try with the VPN off or on another network, or ask that player to do the same.<br><button class="btn sm" id="warRetry">Try again</button> <button class="btn sm" id="warApart">Play in a separate war</button></div>';
+    $$('warRetry').onclick = () => N.joinWar(); $$('warApart').onclick = () => N.joinWar(true); el.scrollIntoView({ block: 'nearest' });
+  }
   let joining = false;
-  N.joinWar = async () => { if (joining || N.active) return; joining = true; room = 1; warMsg('Looking for the war…'); try { await enterWar({}); } finally { joining = false; warMsg(''); } };
+  N.joinWar = async (apart) => {
+    if (joining || N.active) return; joining = true; room = 1; warMsg('Looking for the war…'); const slow = setTimeout(() => { if (joining) warMsg('The war is there, still trying to connect…'); }, 6000);
+    try { await enterWar({ apart: apart === true }); } finally { joining = false; clearTimeout(slow); if (!$$('warRetry')) warMsg(''); }
+  };
   N.warInfo = () => ({ room, rank, host: N.isHost, friends: friends.length });
 
   // ---------- menu wiring ----------
