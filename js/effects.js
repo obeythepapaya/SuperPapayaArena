@@ -1,0 +1,394 @@
+'use strict';
+// Short-lived visual effects. Everything fades and is removed by update().
+const GLOW = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <premultiplied_alpha_fragment>', 'gl_FragColor = vec4(gl_FragColor.rgb * gl_FragColor.a, gl_FragColor.a * 0.7);'); };
+const GLOWKEY = () => 'glow';
+class Effects {
+  constructor(scene) {
+    this.scene = scene; this.list = [];
+    this.sph = new THREE.SphereGeometry(1, 10, 8);
+    this.flameAcc = 0;
+  }
+  mat(color, op, additive) {
+    const m = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: op ?? 1, depthWrite: false, side: THREE.DoubleSide });
+    if (additive === false) return m;
+    // a glow that keeps its color on a bright floor: it adds light, but also covers most of what is behind it (plain adding turned every spell white)
+    m.color.convertSRGBToLinear(); // (so orange stays orange on screen)
+    m.toneMapped = false; m.premultipliedAlpha = true; m.blending = THREE.CustomBlending; m.blendSrc = THREE.OneFactor; m.blendDst = THREE.OneMinusSrcAlphaFactor;
+    m.onBeforeCompile = GLOW; m.customProgramCacheKey = GLOWKEY;
+    return m;
+  }
+  // soft light maps: 'wave' = a ring that glows at its edge and fades inward, 'fan' = the same but broader, 'wall' = bright at the ground, gone at the top
+  // a standing wall of light: fades out toward its sides, so it reads as a round glow and not as a box
+  wall(m) {
+    m.map = this.soft('wall'); const glow = m.onBeforeCompile;
+    m.onBeforeCompile = (s) => {
+      glow(s);
+      s.vertexShader = s.vertexShader.replace('void main() {', 'varying float vSide;\nvoid main() {').replace('#include <project_vertex>', '#include <project_vertex>\n vSide = abs(dot(normalize(normalMatrix * normal), normalize(mvPosition.xyz)));');
+      s.fragmentShader = s.fragmentShader.replace('void main() {', 'varying float vSide;\nvoid main() {').replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.a *= smoothstep(0.02, 0.9, vSide);');
+    };
+    m.customProgramCacheKey = () => 'glowwall'; return m;
+  }
+  soft(kind) {
+    const T = this._soft || (this._soft = {}); if (T[kind]) return T[kind];
+    const c = document.createElement('canvas'); c.width = kind === 'wall' ? 256 : 256; c.height = kind === 'wall' ? 64 : 256; const g = c.getContext('2d');
+    if (kind === 'wall') {
+      const l = g.createLinearGradient(0, 64, 0, 0); l.addColorStop(0, 'rgba(255,255,255,.95)'); l.addColorStop(0.25, 'rgba(255,255,255,.4)'); l.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = l; g.fillRect(0, 0, 256, 64);
+      g.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 46; i++) { const x = Math.random() * 256, h = 20 + Math.random() * 44; g.fillStyle = `rgba(0,0,0,${0.15 + Math.random() * 0.35})`; g.beginPath(); g.moveTo(x - 5, 0); g.lineTo(x + 5, 0); g.lineTo(x, h); g.fill(); }
+    } else if (kind === 'swirl') { // slow smoke-like arms for ground zones
+      for (let k = 0; k < 260; k++) {
+        const q = Math.random(), r0 = 122 * Math.sqrt(q), an = Math.random() * 6.283 + r0 * 0.02, x = 128 + Math.cos(an) * r0, y = 128 + Math.sin(an) * r0, z = 8 + Math.random() * 22;
+        const l = g.createRadialGradient(x, y, 0, x, y, z); l.addColorStop(0, `rgba(255,255,255,${0.05 + 0.16 * Math.pow(q, 1.5)})`); l.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = l; g.fillRect(x - z, y - z, z * 2, z * 2);
+      }
+      g.globalCompositeOperation = 'destination-in'; const l = g.createRadialGradient(128, 128, 0, 128, 128, 127); l.addColorStop(0, 'rgba(0,0,0,.55)'); l.addColorStop(0.9, 'rgba(0,0,0,1)'); l.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = l; g.fillRect(0, 0, 256, 256);
+    } else if (kind === 'blast') { // a ragged fireball
+      for (let k = 0; k < 90; k++) {
+        const r0 = 78 * Math.sqrt(Math.random()), an = Math.random() * 6.283, x = 128 + Math.cos(an) * r0, y = 128 + Math.sin(an) * r0, z = 16 + Math.random() * 30;
+        const l = g.createRadialGradient(x, y, 0, x, y, z); l.addColorStop(0, 'rgba(255,255,255,.3)'); l.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = l; g.fillRect(x - z, y - z, z * 2, z * 2);
+      }
+    } else if (kind === 'blade' || kind === 'edge') { // swing trails: nothing at the inside, brightest just before the tip, soft at the very rim
+      const l = g.createRadialGradient(128, 128, 0, 128, 128, 127), st = kind === 'blade' ? [[0, 0], [0.5, 0], [0.75, 0.22], [0.93, 0.7], [1, 0]] : [[0, 0], [0.86, 0], [0.95, 1], [1, 0]];
+      st.forEach(([p, a]) => l.addColorStop(p, `rgba(255,255,255,${a})`)); g.fillStyle = l; g.fillRect(0, 0, 256, 256);
+    } else if (kind === 'ball') {
+      const l = g.createRadialGradient(128, 128, 0, 128, 128, 127); [[0, 1], [0.22, 0.85], [0.5, 0.28], [1, 0]].forEach(([p, a]) => l.addColorStop(p, `rgba(255,255,255,${a})`)); g.fillStyle = l; g.fillRect(0, 0, 256, 256);
+    } else {
+      const l = g.createRadialGradient(128, 128, 0, 128, 128, 127), st = kind === 'fan' ? [[0, 0], [0.35, 0.08], [0.8, 0.6], [0.95, 0.85], [1, 0]] : [[0, 0], [0.55, 0.02], [0.82, 0.22], [0.94, 0.95], [1, 0]];
+      st.forEach(([p, a]) => l.addColorStop(p, `rgba(255,255,255,${a})`)); g.fillStyle = l; g.fillRect(0, 0, 256, 256);
+    }
+    const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; return (T[kind] = t);
+  }
+  // grit takes a blow: the waves on the armor flare up for a moment (poise.js), a few grey sparks
+  gritHit(f) { f.gritPulse = 1; this.burst(f.chest(), 0xdbe3ec, 5, 2.5); }
+  // a soft round light that always faces the camera (kind 'ball' or 'blast'); scale 1 = 1 m radius
+  puff(color, op, kind, additive) {
+    const mt = this.mat(color, op, additive); mt.map = this.soft(kind || 'ball');
+    const m = new THREE.Mesh(this.quad || (this.quad = new THREE.PlaneGeometry(2, 2)), mt), turn = kind === 'blast' ? rand(0, 6) : 0;
+    m.onBeforeRender = (r, sc, cam) => { m.quaternion.copy(cam.quaternion); if (turn) m.rotateZ(turn); m.updateMatrixWorld(true); };
+    return m;
+  }
+  add(m, life, upd, ownGeo) { this.scene.add(m); this.list.push({ m, life, max: life, upd, own: ownGeo }); return m; }
+  kill(e) { this.scene.remove(e.m); e.m.traverse(o => { if (o.material) o.material.dispose(); if (e.own && o.geometry) o.geometry.dispose(); }); }
+  update(dt) {
+    for (let i = this.list.length - 1; i >= 0; i--) {
+      const e = this.list[i]; e.life -= dt;
+      const p = 1 - Math.max(0, e.life) / e.max;
+      if (e.upd) e.upd(e, p, dt);
+      if (e.life <= 0) { this.kill(e); this.list.splice(i, 1); }
+    }
+    if (this.list.length > 600) { const ex = this.list.splice(0, this.list.length - 600); ex.forEach(e => this.kill(e)); }
+  }
+  clear() { this.list.forEach(e => this.kill(e)); this.list = []; }
+
+  particle(pos, vel, color, size, life, grav, additive) {
+    // dust and debris are soft puffs, sparks and embers small bright beads
+    if (additive === false) size *= 2.2;
+    const m = additive === false ? this.puff(color, 0.8, 'ball', false) : new THREE.Mesh(this.sph, this.mat(color, 1, additive)); const o0 = m.material.opacity;
+    m.position.copy(pos); m.scale.setScalar(size); const v = vel.clone();
+    this.add(m, life, (e, p, dt) => { v.y -= (grav || 0) * dt; m.position.addScaledVector(v, dt); m.material.opacity = o0 * (1 - p); m.scale.setScalar(size * (additive === false ? 1 + p * 0.6 : 1 - p * 0.5)); });
+  }
+  // a thin streak flying along its own path, stretched by its speed
+  spark(pos, v, color, size, life) {
+    const mt = this.mat(color, 1, false); mt.toneMapped = false;
+    const m = new THREE.Mesh(this.sph, mt), z = this._z || (this._z = new V3(0, 0, 1)), d = new V3(); m.position.copy(pos);
+    const put = () => { const sp = v.length(); m.quaternion.setFromUnitVectors(z, d.copy(v).divideScalar(Math.max(sp, 1e-3))); return sp; };
+    const s0 = put(); m.scale.set(size, size, size + s0 * 0.018);
+    this.add(m, life, (e, p, dt) => { v.y -= 14 * dt; v.multiplyScalar(Math.exp(-2.5 * dt)); m.position.addScaledVector(v, dt); const sp = put(), k = 1 - p; m.scale.set(size * k, size * k, size * k + sp * 0.018); m.material.opacity = Math.min(1, k * 2); });
+  }
+  burst(pos, color, n, speed) {
+    for (let i = 0; i < (n || 10); i++) {
+      const v = new V3(rand(-1, 1), rand(0.2, 1.2), rand(-1, 1)).normalize().multiplyScalar((speed || 4) * rand(0.4, 1));
+      this.spark(pos, v.multiplyScalar(1.35), color, rand(0.014, 0.03), rand(0.18, 0.42));
+    }
+  }
+  // A melee hit's shape follows the move: a crescent that sweeps the way the weapon swings (diagonal slashes,
+  // a vertical arc for overhead chops, a low arc for sweeps, a full circle for spins) or a piercing streak for stabs.
+  slash(f, range, arc, color) {
+    range *= (typeof MELEE_REACH === "number" ? MELEE_REACH : 1);
+    const a = f.act, an = a && ({ wheel: 'spin', lowspin: 'spin', dashspin: 'spin' }[a.anim] || a.anim), heavy = !!(a && a.kind === 'heavy');
+    // which hit of a multi-hit move this is (alternates the side)
+    const hi = a && a.events ? Math.max(0, a.events.filter(e => e.at <= a.t + 1e-4).length - 1) : 0;
+    const alt = hi % 2 === 1;
+    if (['thrust', 'poke', 'pokes', 'stabR', 'stabL', 'stabX'].includes(an) && arc <= 60) return this.thrust(f, range, color, heavy, an === 'stabX' ? 0 : an === 'stabL' || (an === 'pokes' && alt) ? 1 : an === 'stabR' ? -1 : 0);
+    if (an === 'stabX') { this.thrust(f, range, color, heavy, 1); return this.thrust(f, range, color, heavy, -1); }
+    let tilt = 0, dir = 1, y = 1.05, r = range;
+    if (arc >= 300 || an === 'spin') { tilt = 0; y = 0.85; dir = alt ? -1 : 1; arc = 360; }
+    else if (an === 'slash') { tilt = alt ? -0.45 : 0.45; dir = alt ? -1 : 1; }
+    else if (an === 'slash2') { tilt = alt ? 0.4 : -0.4; dir = alt ? 1 : -1; }
+    else if (an === 'chop' || an === 'leap' || an === 'drop' || an === 'cast2') { tilt = Math.PI / 2; dir = 1; y = 1.25; r = Math.min(range, 2.4); arc = Math.max(arc, 110); }
+    else if (an === 'sweep') { tilt = 0.08; y = 0.5; dir = alt ? 1 : -1; }
+    else if (an === 'parry' || an === 'bash') { tilt = 0.2; dir = -1; }
+    this.arcSweep(f, r, arc, color || 0xffffff, tilt, dir, y, heavy);
+  }
+  arcSweep(f, range, arcDeg, color, tilt, dir, y, heavy) {
+    const a = clamp(arcDeg, 12, 360) * Math.PI / 180, SEG = 40;
+    const outer = new THREE.Group(); outer.position.set(f.pos.x, f.pos.y + y * MODEL_S, f.pos.z); outer.rotation.y = f.yaw - Math.PI / 2;
+    const tg = new THREE.Group(); tg.rotation.x = tilt; outer.add(tg);
+    const flat = new THREE.Group(); flat.rotation.x = -Math.PI / 2; flat.scale.y = dir; tg.add(flat);
+    // a comet: bright where the blade is now, thinning out behind it
+    const geo = new THREE.RingGeometry(range * 0.5, range * 1.03, SEG, 1, -a / 2, a), NV = geo.attributes.position.count, col4 = new Float32Array(NV * 4).fill(1);
+    geo.setAttribute('color', new THREE.BufferAttribute(col4, 4));
+    const mk = (kind, op, col) => { const mt = this.mat(col, op); mt.map = this.soft(kind); mt.vertexColors = true; const m = new THREE.Mesh(geo, mt); flat.add(m); return m; };
+    const o1 = heavy ? 0.75 : 0.5, o2 = heavy ? 0.8 : 0.6, body = mk('blade', o1, color), edge = mk('edge', o2, 0xffffff), dur = heavy ? 0.3 : 0.22;
+    this.add(outer, dur, (e, p) => {
+      const head = Math.min(1, p / 0.42) * SEG, len = SEG * 0.7, fade = p < 0.42 ? 1 : 1 - (p - 0.42) / 0.58; // the swing travels across the arc, then fades
+      for (let v = 0; v < NV; v++) { const back = head - v % (SEG + 1); col4[v * 4 + 3] = back < 0 ? 0 : Math.pow(Math.max(0, 1 - back / len), 1.4) * Math.min(1, back / 1.5 + 0.2); }
+      geo.attributes.color.needsUpdate = true;
+      body.material.opacity = o1 * fade; edge.material.opacity = o2 * fade;
+      outer.scale.setScalar(0.94 + p * 0.08);
+    }, true);
+    if (heavy) this.burst(new V3(f.pos.x, f.pos.y + 1, f.pos.z).addScaledVector(fwd(f.yaw), range * 0.7), color, 8, 4);
+  }
+  // A stab: a bright streak that shoots forward to the tip, with a small shock ring where it ends. side: -1 right hand, 1 left, 0 middle
+  thrust(f, range, color, heavy, side) {
+    const fw = fwd(f.yaw), rt = new V3(-Math.cos(f.yaw), 0, Math.sin(f.yaw));
+    const from = f.chest().addScaledVector(rt, -(side || 0) * 0.22); from.y -= 0.1;
+    const len = range * 0.95, w = heavy ? 0.16 : 0.1;
+    const streak = new THREE.Mesh(new THREE.ConeGeometry(w, len, 8, 1, true), this.mat(color || 0xffffff, 0.8));
+    streak.quaternion.setFromUnitVectors(UP, fw.clone().negate()); // the wide end at the tip
+    const core = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, len, 5, 1, true), this.mat(0xffffff, 1));
+    core.quaternion.copy(streak.quaternion);
+    const tip = from.clone().addScaledVector(fw, len);
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.12, 0.2, 20), this.mat(color || 0xffffff, 0.9));
+    ring.position.copy(tip); ring.quaternion.setFromUnitVectors(new V3(0, 0, 1), fw);
+    const dur = heavy ? 0.26 : 0.18;
+    const place = (m, k) => { m.scale.y = Math.max(0.01, k); m.position.copy(from).addScaledVector(fw, len * k / 2); };
+    this.add(streak, dur, (e, p) => { const k = Math.min(1, p / 0.35); place(streak, k); streak.material.opacity = 0.8 * (p < 0.35 ? 1 : 1 - (p - 0.35) / 0.65); }, true);
+    this.add(core, dur, (e, p) => { const k = Math.min(1, p / 0.35); place(core, k); core.material.opacity = p < 0.35 ? 1 : 1 - (p - 0.35) / 0.65; }, true);
+    this.add(ring, dur + 0.05, (e, p) => { ring.visible = p > 0.3; ring.scale.setScalar(1 + p * (heavy ? 5 : 3)); ring.material.opacity = 0.9 * (1 - p); }, true);
+  }
+  // Under a fighter starting an ability: a turning circle of runes in the weapon's color, so you see it coming
+  sigil(f, color, dur) {
+    const g = new THREE.Group(); g.position.set(f.pos.x, groundH(f.pos.x, f.pos.z) + 0.05, f.pos.z);
+    const flat = new THREE.Group(); flat.rotation.x = -Math.PI / 2; g.add(flat);
+    const r = 1.1;
+    flat.add(new THREE.Mesh(new THREE.RingGeometry(r - 0.06, r, 40), this.mat(color, 0.9)));
+    flat.add(new THREE.Mesh(new THREE.RingGeometry(r * 0.62, r * 0.66, 40), this.mat(color, 0.7)));
+    const star = new THREE.Mesh(new THREE.RingGeometry(r * 0.5, r * 0.94, 6, 1), this.mat(color, 0.25)); flat.add(star);
+    for (let i = 0; i < 6; i++) { const t = new THREE.Mesh(new THREE.PlaneGeometry(0.1, 0.22), this.mat(color, 0.9)); const an = i / 6 * TAU; t.position.set(Math.cos(an) * r * 0.8, Math.sin(an) * r * 0.8, 0); t.rotation.z = an; flat.add(t); }
+    const life = clamp(dur || 0.6, 0.4, 1.2);
+    this.add(g, life, (e, p) => {
+      g.position.set(f.pos.x, groundH(f.pos.x, f.pos.z) + 0.05, f.pos.z);
+      groundLean(f.pos.x, f.pos.z, g.quaternion); flat.rotation.z += 0.05; star.rotation.z -= 0.08;
+      g.scale.setScalar(p < 0.15 ? 0.4 + p / 0.15 * 0.6 : 1 + (p - 0.15) * 0.15);
+      g.traverse(o => { if (o.material) o.material.opacity = (o === star ? 0.25 : 0.85) * (p < 0.7 ? 1 : (1 - p) / 0.3); });
+    }, true);
+  }
+  // a ball of light growing between the hands while casting
+  // a skill starting: a glint in the skill's color on the weapon, and the gesture of a skill that works at once
+  tell(f, pose, dur, color) {
+    if (pose) f.flo = { pose, t: 0, dur };
+    const core = this.puff(0xffffff, 0.95), halo = this.puff(color, 0.95), g = new THREE.Group(), v = new V3(); g.add(core, halo);
+    const rays = [0, 1].map(i => { const m = new THREE.Mesh(this.ray1 || (this.ray1 = new THREE.PlaneGeometry(1, 0.05)), this.mat(color, 0.9)); m.userData.a = i * Math.PI / 2 + 0.4; g.add(m); return m; });
+    this.add(g, Math.max(0.24, dur * 0.7), (e, p) => {
+      if (f.wid === 'void' || f.wid === 'ice') { f.armR.userData.anchor.getWorldPosition(v); } else if (f.tipMark && MELEE[f.wid]) f.tipMark.getWorldPosition(v); else v.copy(f.tipPos());
+      g.position.copy(v); const s = Math.sin(Math.PI * Math.min(1, p * 1.05)); core.scale.setScalar(0.05 + 0.22 * s); halo.scale.setScalar(0.1 + 0.75 * s);
+      for (const m of rays) { m.quaternion.copy(camera.quaternion); m.rotateZ(m.userData.a + p * 0.8); m.scale.set(0.2 + 1.15 * s, 1, 1); m.material.opacity = 0.9 * s; }
+    });
+  }
+  handOrb(f, color, dur) {
+    const m = this.puff(0xffffff, 0.75), halo = this.puff(color, 0.8);
+    const g = new THREE.Group(); g.add(m, halo);
+    const life = clamp(dur || 0.5, 0.25, 1);
+    this.add(g, life, (e, p) => {
+      const at = f.hold ? f.hold.getWorldPosition(new V3()) : f.chest(); at.addScaledVector(fwd(f.yaw), 0.35);
+      g.position.copy(at);
+      const s = p < 0.6 ? p / 0.6 : 1 - (p - 0.6) / 0.4;
+      m.scale.setScalar(0.06 + 0.1 * s); halo.scale.setScalar(0.16 + 0.34 * s);
+    });
+  }
+  cone(f, range, arc, color) {
+    const a = arc * Math.PI / 180;
+    const g = new THREE.CircleGeometry(range, 24, f.yaw - Math.PI / 2 - a / 2, a), mt = this.mat(color, 0.5); mt.map = this.soft('fan');
+    const m = new THREE.Mesh(g, mt);
+    m.rotation.x = -Math.PI / 2; m.position.set(f.pos.x, f.pos.y + 1.1, f.pos.z);
+    this.add(m, 0.25, (e, p) => { m.material.opacity = 0.5 * (1 - p); m.scale.setScalar(0.5 + 0.5 * Math.sqrt(p)); }, true);
+    for (let i = 0; i < 16; i++) {
+      const v = fwd(f.yaw + rand(-a / 2, a / 2)).multiplyScalar(rand(8, 16)); v.y = rand(-0.5, 1.5);
+      this.particle(f.chest().addScaledVector(fwd(f.yaw), 0.8), v, Math.random() < 0.75 ? color : 0xb0a898, 0.06, 0.35, 2);
+    }
+  }
+  ring(pos, r, color) {
+    const mt = this.mat(color, 0.6); mt.map = this.soft('wave');
+    const gy = groundH(pos.x, pos.z), turn = rand(0, 6);
+    if (pos.y - gy > 0.7) { // in the air
+      const m = new THREE.Mesh(new THREE.CircleGeometry(r * 1.06, 48), mt); m.rotation.x = -Math.PI / 2; m.rotation.z = turn; m.position.set(pos.x, pos.y + 0.08, pos.z);
+      this.add(m, 0.42, (e, p) => { m.scale.setScalar(0.25 + 0.75 * (1 - Math.pow(1 - p, 3))); mt.opacity = 0.6 * (1 - p) * (1 - p * 0.4); }, true);
+    } else {
+      const m = landMesh(pos, 0.01, r * 1.06, mt, 0.08); m.lay(0.25, turn);
+      this.add(m, 0.42, (e, p) => { m.lay(0.25 + 0.75 * (1 - Math.pow(1 - p, 3)), turn); mt.opacity = 0.6 * (1 - p) * (1 - p * 0.4); }, true);
+    }
+    if (r >= 2.2) {
+      // a shockwave: a low, torn wall of force rolling outward with dust, and cracks in the ground
+      const wm = this.mat(color, 0.4); this.wall(wm);
+      const wall = landFence(pos, r, 0.55, wm), wt = rand(0, 1); wall.lay(0.1, 1, wt);
+      this.add(wall, 0.36, (e, p) => { wall.lay(0.1 + 0.9 * (1 - Math.pow(1 - p, 2.4)), 1 - p * 0.6, wt); wm.opacity = 0.4 * (1 - p); }, true);
+      for (let i = 0; i < 9; i++) { const an = i / 9 * TAU + rand(-0.3, 0.3), v = new V3(Math.cos(an), 0.16, Math.sin(an)).multiplyScalar(r * rand(1.6, 2.4)); this.particle(new V3(pos.x + Math.cos(an) * 0.5, gy + 0.12, pos.z + Math.sin(an) * 0.5), v, 0x8d7f6c, rand(0.07, 0.15), rand(0.3, 0.5), 0.4, false); }
+      const n = Math.min(10, Math.round(r * 2));
+      for (let i = 0; i < n; i++) {
+        const an = i / n * TAU + rand(-0.2, 0.2), L = r * rand(0.45, 0.8);
+        const c = landStrip(pos, an, L, 0.09, this.mat(0x2a2018, 0.8, false), 0.04);
+        this.add(c, 1.2, (e, p) => { c.material.opacity = 0.8 * (p < 0.7 ? 1 : (1 - p) / 0.3); }, true);
+      }
+    } else {
+      // a buff: a column of light rising around the fighter
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.55, r * 0.7, 2.4, 24, 1, true), this.wall(this.mat(color, 0.55)));
+      col.position.set(pos.x, gy + 1.2, pos.z);
+      this.add(col, 0.6, (e, p) => { col.scale.set(1 - p * 0.3, 0.3 + p, 1 - p * 0.3); col.position.y = gy + 1.2 * (0.3 + p); col.material.opacity = 0.4 * (1 - p); }, true);
+      for (let i = 0; i < 10; i++) { const an = i / 10 * TAU; this.particle(new V3(pos.x + Math.cos(an) * r * 0.6, gy + 0.2, pos.z + Math.sin(an) * r * 0.6), new V3(-Math.sin(an) * 1.5, rand(2, 3.5), Math.cos(an) * 1.5), color, 0.06, 0.6, 0); }
+    }
+  }
+  explosion(pos, r, color) {
+    const m = this.puff(color, 0.95, 'blast'), m2 = this.puff(color, 0.6, 'blast'), core = this.puff(0xfff4d8, 1);
+    for (const x of [m, m2, core]) x.position.copy(pos);
+    this.add(m2, 0.55, (e, p) => { m2.scale.setScalar(0.4 + r * 1.25 * (1 - Math.pow(1 - p, 3))); m2.material.opacity = 0.6 * (1 - p) * (1 - p); });
+    this.add(m, 0.4, (e, p) => { m.scale.setScalar(0.4 + r * (1 - Math.pow(1 - p, 3))); m.material.opacity = 0.95 * (1 - p); });
+    this.add(core, 0.18, (e, p) => { core.scale.setScalar(0.3 + r * 0.7 * Math.sqrt(p)); core.material.opacity = 1 - p; });
+    this.burst(pos, color, 22, 9);
+    this.smoke(pos, 6);
+    this.ring(new V3(pos.x, groundH(pos.x, pos.z), pos.z), r, color);
+  }
+  tracer(a, b) {
+    const len = a.distanceTo(b);
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, len, 5, 1, true), this.mat(0xffe2a0, 0.9));
+    m.position.copy(a).lerp(b, 0.5);
+    m.quaternion.setFromUnitVectors(UP, b.clone().sub(a).normalize());
+    this.add(m, 0.12, (e, p) => { m.material.opacity = 0.9 * (1 - p); }, true);
+    const flash = new THREE.Mesh(this.sph, this.mat(0xffd080, 1)); flash.position.copy(a);
+    this.add(flash, 0.08, (e, p) => { flash.scale.setScalar(0.25 * (1 - p) + 0.05); flash.material.opacity = 1 - p; });
+    this.smoke(a, 3, 0.15);
+  }
+  // a gun going off: a star of flame at the barrel for two or three frames, then smoke rolling forward
+  shot(a, dir, size) {
+    size = size || 1; const d = dir.clone().normalize();
+    for (let i = 0; i < 2; i++) { const c = new THREE.Mesh(this.cone1 || (this.cone1 = new THREE.ConeGeometry(0.5, 1, 7, 1, true)), this.mat(i ? 0xfff4d0 : 0xffa040, 1)), L = (i ? 0.45 : 0.8) * size, w = (i ? 0.13 : 0.24) * size;
+      c.quaternion.setFromUnitVectors(UP, d); this.add(c, 0.07, (e, p) => { const k = 0.6 + 0.4 * Math.sqrt(p); c.scale.set(w * k, L * k, w * k); c.position.copy(a).addScaledVector(d, L * k * 0.5); c.material.opacity = 1 - p * p; }); }
+    const g = this.puff(0xffc070, 0.9); g.position.copy(a); this.add(g, 0.09, (e, p) => { g.scale.set(1.5 * size, 1.5 * size, 1); g.material.opacity = 0.9 * (1 - p); });
+    for (let i = 0; i < 6; i++) this.particle(a, d.clone().multiplyScalar(rand(5, 11)).add(new V3(rand(-1.4, 1.4), rand(-0.6, 1.6), rand(-1.4, 1.4))), 0xffc860, 0.05, rand(0.12, 0.24), 4);
+    for (let i = 0; i < 7; i++) {
+      const m = this.puff(pick([0x8a857c, 0x9a958a, 0x6a665f]), 0.4, 'blast', false), v = d.clone().multiplyScalar(rand(0.8, 3.4)).add(new V3(rand(-0.3, 0.3), rand(0.1, 0.5), rand(-0.3, 0.3))), s0 = rand(0.16, 0.3) * size;
+      m.position.copy(a).addScaledVector(d, rand(0, 0.35));
+      this.add(m, rand(0.5, 1.0), (e, p, q) => { m.position.addScaledVector(v, q); v.multiplyScalar(Math.exp(-3 * q)); m.scale.setScalar(s0 * (1 + 2.6 * Math.sqrt(p))); m.material.opacity = 0.4 * (1 - p) * (1 - p); });
+    }
+  }
+  telegraph(p, r, dur, color) {
+    const disc = landMesh(p, 0.01, r, this.mat(color, 0.2), 0.06), edge = landMesh(p, r - 0.12, r, this.mat(color, 0.9), 0.07), fill = landMesh(p, 0.01, r, this.mat(color, 0.35), 0.08);
+    this.add(disc, dur, (e, q) => { disc.material.opacity = 0.15 + 0.25 * Math.abs(Math.sin(q * 12)); }, true);
+    this.add(edge, dur, null, true);
+    fill.lay(0.02); this.add(fill, dur, (e, q) => fill.lay(Math.max(0.02, q)), true);
+  }
+  pillar(p) {
+    const y = groundH(p.x, p.z);
+    const col = new THREE.Mesh(new THREE.CylinderGeometry(2.1, 2.6, 7, 24, 1, true), this.mat(0xff5a10, 0.95)); this.wall(col.material);
+    col.position.set(p.x, y + 3.5, p.z);
+    this.add(col, 0.8, (e, q) => { col.scale.set(1 - q * 0.3, Math.min(1, q * 5), 1 - q * 0.3); col.position.y = y + 3.5 * Math.min(1, q * 5); col.material.opacity = 0.75 * (1 - q); col.rotation.y += 0.2; }, true);
+    const inner = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.6, 8, 16, 1, true), this.mat(0xffc04a, 0.95)); this.wall(inner.material); const hot = this.puff(0xffd890, 0.9); hot.position.set(p.x, y + 0.6, p.z); this.add(hot, 0.45, (e, q) => { hot.scale.set(2.6, 1.6, 1); hot.material.opacity = 0.9 * (1 - q); });
+    inner.position.set(p.x, y + 4, p.z);
+    this.add(inner, 0.6, (e, q) => { inner.scale.y = Math.min(1, q * 6); inner.material.opacity = 0.8 * (1 - q); }, true);
+    for (let i = 0; i < 30; i++) this.particle(new V3(p.x + rand(-2, 2), y + 0.3, p.z + rand(-2, 2)), new V3(rand(-1, 1), rand(6, 14), rand(-1, 1)), pick([0xff7a1a, 0xffb040, 0xff4a00]), rand(0.08, 0.2), rand(0.5, 0.9), 6);
+    this.ring(new V3(p.x, y, p.z), 2.7, 0xff6a00);
+  }
+  flame(f, dt) {
+    this.flameAcc += dt * 55;
+    const from = f.tipPos();
+    while (this.flameAcc > 1) {
+      this.flameAcc -= 1;
+      const v = fwd(f.yaw + rand(-0.32, 0.32)).multiplyScalar(rand(8, 12)); v.y = f.aimDir.y * 8 + rand(-0.6, 1.2);
+      const color = pick([0xff7a1a, 0xffb040, 0xff4a00, 0xffe08a]);
+      const m = new THREE.Mesh(this.sph, this.mat(color, 0.9)); m.position.copy(from); const s0 = rand(0.06, 0.12);
+      this.add(m, rand(0.45, 0.6), (e, p, d) => { m.position.addScaledVector(v, d); v.y += 2 * d; m.scale.setScalar(s0 + p * 0.55); m.material.opacity = 0.9 * (1 - p); });
+    }
+  }
+  smoke(pos, n, size) {
+    for (let i = 0; i < (n || 10); i++) {
+      const m = this.puff(pick([0x4a4642, 0x5a554e, 0x35312e]), 0.5, 'blast', false);
+      m.position.set(pos.x + rand(-0.4, 0.4), pos.y + rand(0.2, 1.6), pos.z + rand(-0.4, 0.4));
+      const v = new V3(rand(-1, 1), rand(0.5, 1.6), rand(-1, 1)); const s0 = (size || 0.35) * rand(1.1, 2);
+      this.add(m, rand(0.6, 1.0), (e, p, d) => { m.position.addScaledVector(v, d); m.scale.setScalar(s0 * (1 + p * 1.5)); m.material.opacity = 0.5 * (1 - p); });
+    }
+  }
+  dust(pos) {
+    this.smoke(pos, 4, 0.3);
+    for (let i = 0; i < 16; i++) {
+      const a = Math.random() * TAU;
+      this.particle(new V3(pos.x, pos.y + 0.1, pos.z), new V3(Math.cos(a) * rand(3, 6), rand(0.5, 2), Math.sin(a) * rand(3, 6)), 0x9a8a70, rand(0.1, 0.2), 0.5, 3, false);
+    }
+  }
+  heal(f) {
+    for (let i = 0; i < 18; i++) {
+      const a = Math.random() * TAU;
+      this.particle(new V3(f.pos.x + Math.cos(a) * 0.6, f.pos.y + rand(0.1, 1.5), f.pos.z + Math.sin(a) * 0.6), new V3(0, rand(1.2, 2.4), 0), pick([0x6aff7a, 0xb0ffb0, 0x2ad45a]), rand(0.05, 0.09), rand(0.7, 1.1), 0);
+    }
+  }
+  // a glowing circle on the ground for `dur` seconds (ability zones)
+  zone(p, r, dur, color, op) {
+    const o0 = Math.min(1, (op ?? 0.22) * 3.4);
+    const disc = landMesh(p, 0.01, r, this.mat(color, o0), 0.07); disc.material.map = this.soft('swirl');
+    this.add(disc, dur, (e, q) => { disc.material.opacity = o0 * (q > 0.85 ? (1 - q) / 0.15 : 1) * (0.88 + 0.12 * Math.sin(G.time * 5)); disc.lay(1, G.time * 0.35); }, true);
+    const edge = landMesh(p, r - 0.07, r, this.mat(color, 0.8), 0.08);
+    this.add(edge, dur, (e, q) => { edge.material.opacity = 0.8 * (q > 0.85 ? (1 - q) / 0.15 : 1); }, true);
+  }
+  // A blizzard: the ground freezes white, snow is driven round and down hard, mist rolls along the ground and shards of ice hit it
+  blizzard(p, r, dur) {
+    const y = groundH(p.x, p.z), fade = (q) => Math.min(1, q * dur / 0.35) * (q > 0.88 ? (1 - q) / 0.12 : 1);
+    if (!this._frost) {
+      const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d'), gr = g.createRadialGradient(256, 256, 20, 256, 256, 256);
+      gr.addColorStop(0, 'rgba(236,248,255,.92)'); gr.addColorStop(0.62, 'rgba(176,220,248,.8)'); gr.addColorStop(0.9, 'rgba(228,244,255,.86)'); gr.addColorStop(1, 'rgba(228,244,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 512, 512);
+      for (let i = 0; i < 26; i++) { let a = i / 26 * TAU + rand(-0.1, 0.1), d = rand(10, 60), x = 256 + Math.cos(a) * d, z = 256 + Math.sin(a) * d; g.beginPath(); g.moveTo(x, z); while (d < 236) { d += rand(18, 40); a += rand(-0.16, 0.16); x = 256 + Math.cos(a) * d; z = 256 + Math.sin(a) * d; g.lineTo(x, z); } g.strokeStyle = i % 3 ? 'rgba(255,255,255,.75)' : 'rgba(80,150,205,.55)'; g.lineWidth = rand(1, 3); g.stroke(); }
+      for (let i = 0; i < 260; i++) { const a = rand(0, TAU), d = Math.sqrt(Math.random()) * 244; g.fillStyle = `rgba(255,255,255,${rand(0.3, 0.9)})`; g.beginPath(); g.arc(256 + Math.cos(a) * d, 256 + Math.sin(a) * d, rand(1, 4.5), 0, TAU); g.fill(); }
+      this._frost = new THREE.CanvasTexture(c);
+    }
+    const fm = this.mat(0xffffff, 0, false); fm.map = this._frost; const disc = landMesh(p, 0.01, r * 1.04, fm, 0.06), lim = Phys.reach(p, r, 72), free = (a, d) => d < lim[Math.floor((((a % TAU) + TAU) % TAU) / TAU * 72)]; disc.lay(0.3);
+    this.add(disc, dur, (e, q) => { disc.lay(0.3 + 0.7 * Math.min(1, q * dur / 0.35)); fm.opacity = 0.5 * fade(q); }, true);
+    const edge = landMesh(p, r - 0.1, r, this.mat(0xeaf8ff, 0), 0.08);
+    this.add(edge, dur, (e, q) => { edge.material.opacity = 0.9 * fade(q); }, true);
+    // the snow: one set of streaks, each on its own way round and down
+    // (a cold grey-blue veil turning behind it, so white snow reads against a warm sky and pale stone)
+    for (const [k, h, op, sp] of [[1, 4.6, 0.15, 1.1], [0.72, 3.6, 0.1, -1.7]]) {
+      const vm = this.mat(0x6d93b4, 0, false); this.wall(vm); const veil = landFence(p, r * k, h, vm); let vt = 0;
+      this.add(veil, dur, (e, q, dt) => { vt -= sp * dt / TAU; veil.lay(1, 1, vt); vm.opacity = op * fade(q); }, true);
+    }
+    const N = 560, pos = new Float32Array(N * 6), fl = []; for (let i = 0; i < N; i++) fl.push({ a: rand(0, TAU), d: Math.sqrt(Math.random()) * r, h: rand(0, 5), v: rand(11, 19), w: rand(2.8, 5.2) });
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); const lm = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false }), snow = new THREE.LineSegments(geo, lm); snow.frustumCulled = false; snow.position.set(p.x, y, p.z);
+    this.add(snow, dur, (e, q, dt) => {
+      for (let i = 0; i < N; i++) { const s = fl[i]; s.h -= s.v * dt; s.a += s.w * dt * (1.3 - 0.6 * s.d / r); if (s.h < 0) { s.h = rand(4.2, 5.4); s.a = rand(0, TAU); s.d = Math.sqrt(Math.random()) * r; }
+        const k = i * 6, x = Math.cos(s.a) * s.d, z = Math.sin(s.a) * s.d; let l = 0.045; if (!free(s.a, s.d)) { pos.fill(0, k, k + 6); pos[k + 1] = pos[k + 4] = -50; continue; } const s_h = s.h + groundH(p.x + x, p.z + z) - y; pos[k] = x; pos[k + 1] = s_h; pos[k + 2] = z; pos[k + 3] = x + Math.sin(s.a) * s.d * s.w * l; pos[k + 4] = s_h + s.v * l; pos[k + 5] = z - Math.cos(s.a) * s.d * s.w * l; }
+      geo.attributes.position.needsUpdate = true; lm.opacity = 0.7 * fade(q);
+    }, true);
+    // flakes, mist and shards
+    let t0 = 0, t1 = 0; const drive = new THREE.Group();
+    this.add(drive, dur * 0.94, (e, q, dt) => {
+      for (t0 += dt; t0 > 0.045; t0 -= 0.045) { const a = rand(0, TAU), d = Math.sqrt(Math.random()) * r; if (!free(a, d)) continue; const y = groundH(p.x + Math.cos(a) * d, p.z + Math.sin(a) * d), tan = new V3(-Math.sin(a), 0, Math.cos(a)); this.particle(new V3(p.x + Math.cos(a) * d, y + rand(1.6, 4), p.z + Math.sin(a) * d), tan.clone().multiplyScalar(rand(4, 7)).setY(-rand(5, 8)), 0xffffff, rand(0.07, 0.14), 0.5, 0); if (Math.random() < 0.16) { const b = rand(0, TAU); this.particle(new V3(p.x + Math.cos(b) * r * 0.8, y + 0.35, p.z + Math.sin(b) * r * 0.8), new V3(-Math.sin(b) * 4, 0.25, Math.cos(b) * 4), 0xe4f3fc, rand(0.35, 0.6), 0.7, 0, false); } }
+      for (t1 += dt; t1 > 0.24; t1 -= 0.24) { const a = rand(0, TAU), d = Math.sqrt(Math.random()) * r * 0.85; if (!free(a, d + 0.3)) continue; const y = groundH(p.x + Math.cos(a) * d, p.z + Math.sin(a) * d), q2 = new V3(p.x + Math.cos(a) * d, y, p.z + Math.sin(a) * d); this.spike(q2, rand(0.35, 0.75)); this.burst(new V3(q2.x, y + 0.2, q2.z), 0xe8f8ff, 3, 2.5); }
+    });
+  }
+  // an ice spike rising out of the ground
+  spike(p, h) {
+    const sp = new THREE.Mesh(new THREE.ConeGeometry(0.45, h, 5), new THREE.MeshStandardMaterial({ color: 0x4a9fd8, emissive: 0x0a3a66, emissiveIntensity: 0.6, roughness: 0.12, metalness: 0.1, flatShading: true, transparent: true, opacity: 0.9 }));
+    sp.position.set(p.x, p.y + h / 2, p.z); sp.rotation.y = Math.random() * 3;
+    this.add(sp, 0.9, (e, q) => { sp.scale.y = Math.min(1, q * 8); sp.position.y = p.y + h / 2 * sp.scale.y; sp.material.opacity = 0.85 * (q > 0.6 ? (1 - q) / 0.4 : 1); }, true);
+  }
+  projMesh(o) {
+    const g = new THREE.Group(); const s = o.scale || 1;
+    if (o.model === 'fireball') {
+      const halo = this.puff(o.color, 0.75), glow = this.puff(o.color, 1, 'blast'), core = this.puff(0xffffff, 0.95);
+      halo.scale.setScalar(0.85 * s); glow.scale.setScalar(0.5 * s); core.scale.setScalar(0.2 * s); g.add(halo, glow, core);
+    } else if (o.model === 'bomb') { g.add(bombMesh(s)); g.userData.glow = g.children[0].userData.glow;
+    } else if (o.model === 'trap') { const tr = trapMesh(false), t0 = performance.now(); tr.scale.setScalar(0.9); g.add(tr, this.streak(0xc8d4e2, 2, 0.3)); tr.children[0].onBeforeRender = () => { tr.rotation.y = (performance.now() - t0) * 0.016; }; // spinning flat
+    } else if (BOLTS[o.model]) { g.add(this.fastBolt(o.model));
+    } else if (o.model === 'orb' || o.model === 'orbHeal') { g.add(this.voidOrb(o.model === 'orbHeal'));
+    } else if (THROWN[o.model]) { g.add(this.thrownAxe(o.model));
+    } else if (o.model === 'javelin') {
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 1.6, 6), new THREE.MeshStandardMaterial({ color: 0x6b4426 })); shaft.rotation.x = Math.PI / 2; g.add(shaft);
+      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.35, 4), new THREE.MeshStandardMaterial({ color: 0xd6dbe2, metalness: 0.8, roughness: 0.3 })); tip.rotation.x = Math.PI / 2; tip.position.z = 0.95; g.add(tip);
+    } else if (o.model === 'axe') { // end over end
+      const ax = new THREE.Group(), steel = new THREE.MeshStandardMaterial({ color: 0xd6dbe2, metalness: 0.85, roughness: 0.25 });
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.024, 0.56, 6), new THREE.MeshStandardMaterial({ color: 0x6b4426, roughness: 0.8 })); ax.add(shaft);
+      const head = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.05, 0.05, 5, 1, false, -0.9, 1.8), steel); head.rotation.x = Math.PI / 2; head.rotation.z = -Math.PI / 2; head.position.set(0, 0.2, 0.02); head.rotation.set(0, 0, Math.PI / 2); ax.add(head, axePoll(steel));
+      const t0 = performance.now(); shaft.onBeforeRender = () => { ax.rotation.x = (performance.now() - t0) * 0.017; };
+      const blur = new THREE.Mesh(new THREE.RingGeometry(0.16, 0.34, 20), this.mat(0xdfe6ee, 0.16)); blur.rotation.y = Math.PI / 2; blur.material.side = THREE.DoubleSide; g.add(blur); g.add(ax);
+    } else {
+      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.02, 0.36), new THREE.MeshStandardMaterial({ color: 0xd6dbe2, metalness: 0.9, roughness: 0.2 })); g.add(blade);
+      const glint = new THREE.Mesh(this.sph, this.mat(0xffffff, 0.4)); glint.scale.setScalar(0.08); g.add(glint);
+    }
+    return g;
+  }
+}
