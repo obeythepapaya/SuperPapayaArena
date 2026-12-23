@@ -59,7 +59,7 @@ const Net = (() => {
     evs.push([type, ...args.map(enc)]);
   };
   // every visual effect call made on the host is repeated on friends' screens (only the outer call: an explosion's own sparks come with it)
-  const FXN = ['particle', 'burst', 'slash', 'cone', 'ring', 'explosion', 'tracer', 'shot', 'tell', 'gritHit', 'telegraph', 'pillar', 'flame', 'smoke', 'dust', 'heal', 'zone', 'spike', 'blizzard', 'tether', 'rift', 'howl', 'crack', 'rocks', 'quake', 'crater', 'whirl', 'vortex', 'chain', 'shards', 'healPool', 'pylonHit', 'iceCrust', 'megaSpike', 'hail'];
+  const FXN = ['particle', 'burst', 'slash', 'cone', 'ring', 'explosion', 'tracer', 'shot', 'tell', 'gritHit', 'telegraph', 'pillar', 'flame', 'smoke', 'dust', 'heal', 'zone', 'spike', 'blizzard', 'tether', 'rift', 'howl', 'crack', 'rocks', 'quake', 'crater', 'whirl', 'vortex', 'gravPuck', 'gravBall', 'gravPop', 'reap', 'chain', 'shards', 'healPool', 'pylonHit', 'iceCrust', 'megaSpike', 'hail'];
   let depth = 0;
   for (const m of FXN) {
     const orig = Effects.prototype[m]; if (!orig) continue;

@@ -275,16 +275,17 @@ class Effects {
     this.add(edge, dur, null, true);
     fill.lay(0.02); this.add(fill, dur, (e, q) => fill.lay(Math.max(0.02, q)), true);
   }
-  pillar(p) {
+  pillar(p, k) { // (k = how much wider than 2.6 m)
+    k = k || 1;
     const y = groundH(p.x, p.z);
-    const col = new THREE.Mesh(new THREE.CylinderGeometry(2.1, 2.6, 7, 24, 1, true), this.mat(0xff5a10, 0.95)); this.wall(col.material);
+    const col = new THREE.Mesh(new THREE.CylinderGeometry(2.1 * k, 2.6 * k, 7, 24, 1, true), this.mat(0xff5a10, 0.95)); this.wall(col.material);
     col.position.set(p.x, y + 3.5, p.z);
     this.add(col, 0.8, (e, q) => { col.scale.set(1 - q * 0.3, Math.min(1, q * 5), 1 - q * 0.3); col.position.y = y + 3.5 * Math.min(1, q * 5); col.material.opacity = 0.75 * (1 - q); col.rotation.y += 0.2; }, true);
-    const inner = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.6, 8, 16, 1, true), this.mat(0xffc04a, 0.95)); this.wall(inner.material); const hot = this.puff(0xffd890, 0.9); hot.position.set(p.x, y + 0.6, p.z); this.add(hot, 0.45, (e, q) => { hot.scale.set(2.6, 1.6, 1); hot.material.opacity = 0.9 * (1 - q); });
+    const inner = new THREE.Mesh(new THREE.CylinderGeometry(1.1 * k, 1.6 * k, 8, 16, 1, true), this.mat(0xffc04a, 0.95)); this.wall(inner.material); const hot = this.puff(0xffd890, 0.9); hot.position.set(p.x, y + 0.6, p.z); this.add(hot, 0.45, (e, q) => { hot.scale.set(2.6 * k, 1.6 * k, 1); hot.material.opacity = 0.9 * (1 - q); });
     inner.position.set(p.x, y + 4, p.z);
     this.add(inner, 0.6, (e, q) => { inner.scale.y = Math.min(1, q * 6); inner.material.opacity = 0.8 * (1 - q); }, true);
-    for (let i = 0; i < 30; i++) this.particle(new V3(p.x + rand(-2, 2), y + 0.3, p.z + rand(-2, 2)), new V3(rand(-1, 1), rand(6, 14), rand(-1, 1)), pick([0xff7a1a, 0xffb040, 0xff4a00]), rand(0.08, 0.2), rand(0.5, 0.9), 6);
-    this.ring(new V3(p.x, y, p.z), 2.7, 0xff6a00);
+    for (let i = 0; i < 30; i++) this.particle(new V3(p.x + rand(-2, 2) * k, y + 0.3, p.z + rand(-2, 2) * k), new V3(rand(-1, 1), rand(6, 14), rand(-1, 1)), pick([0xff7a1a, 0xffb040, 0xff4a00]), rand(0.08, 0.2), rand(0.5, 0.9), 6);
+    this.ring(new V3(p.x, y, p.z), 2.7 * k, 0xff6a00);
   }
   flame(f, dt) {
     this.flameAcc += dt * 55;

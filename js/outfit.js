@@ -359,9 +359,9 @@ Fighter.prototype.moveSkirt = function (dt, speed) {
         muzzle(hold, 0, 0, 1.25); set.grips = [-0.1, 0.3]; set.holdTilt = -1.15; return true;
       }
       case 'ice': case 'void': {
-        // a pair of armored gauntlets from fingertip to elbow: crystals growing out of the ice ones, claws and a dark heart on the void ones
+        // an armored gauntlet on the right arm (the left hand stays bare), from fingertip to elbow: crystals growing out of the ice ones, claws and a dark heart on the void ones
         const I = w === 'ice', c = I ? 0x8fdcff : 0xa060ff, plate = mat(I ? 0xb8d4e8 : 0x33283f, { roughness: 0.28, metalness: 0.8 }), core = mat(c, { emissive: c, roughness: 0.15, metalness: 0.1 }); plate.map = Tex.metal(); core.emissiveIntensity = I ? 0.55 : 1.1; const edge = I ? m.steel : mat(0x8a6ab8, { roughness: 0.3, metalness: 0.9 });
-        for (const a of [R, L]) {
+        for (const a of [R]) {
           const g = new THREE.Group(); a.add(g); const s = a === R ? -1 : 1; g.scale.setScalar(1.12);
           put(Shape3.lathe([[0.05, 0.02], [0.06, 0.08], [0.076, 0.17], [0.1, 0.25], [0.094, 0.255], [0.07, 0.17]], 16), plate, g); for (const [r, y] of [[0.101, 0.25], [0.071, 0.14], [0.058, 0.045]]) put(new THREE.TorusGeometry(r, 0.0075, 6, 20), edge, g, 0, y, 0, { r: [Math.PI / 2, 0, 0] });
           put(new THREE.BoxGeometry(0.1, 0.085, 0.066), plate, g, 0, -0.012, 0); put(B([[0, 0.05, 0.012], [0.09, 0.042, 0.018], [0.12, 0, 0.004]]), edge, g, 0, 0.05, -0.036, { r: [Math.PI / 2, 0, 0] });

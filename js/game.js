@@ -36,6 +36,13 @@ G.curSkill = null; // the skill whose hit, shot or timer is running right now (s
 G.later = (delay, fn) => { const sk = G.curSkill; G.timers.push({ t: G.time + delay, fn: sk ? () => { G.curSkill = sk; fn(); G.curSkill = null; } : fn, round: G.roundId }); };
 G.enemiesOf = (f) => G.fighters.filter(e => e.alive && e.team !== f.team);
 G.pylons = (f) => G.hazards.filter(h => h.pylon && h.team !== f.team && h.alive);
+// Blows on Frozen Shell land on the ice. When it gives way you stand in the open, and it does not burst.
+function hurtShell(src, tgt, amt, o) {
+  const s = tgt.st.tomb, d = Math.max(1, Math.round(amt * (src.dmgMul || 1))), at = tgt.chest(); s.hp = Math.max(0, s.hp - d); s.n = Math.ceil(s.hp / SHELL_HP * 100);
+  G.float(tgt, String(d), 'blocked', src); G.fx.burst(at, 0xbfe8ff, 8, 4); if (!o.quiet) Sfx3(tgt, s.hp > 0 ? 'pylonHit' : 'pylonBreak', 0.8); if (src === G.player) { G.hitmarker(); G.playerTarget = tgt; G.playerTargetT = G.time; }
+  if (s.hp <= 0) { delete tgt.st.tomb; if (tgt.act && tgt.act.kind === 'stance') tgt.act = null; G.float(tgt, 'ICE BROKEN', 'crit'); G.fx.burst(at, 0xffffff, 22, 6); }
+  return false; // (none of the blow's other effects get through)
+}
 G.targets = (f) => G.enemiesOf(f).concat(G.pylons(f)); // everything an attack can hit
 G.shakeAt = (f, amt) => { if (camera && camera.position.distanceTo(f.pos) < 12) G.shake = Math.min(1, G.shake + amt); };
 
@@ -58,6 +65,7 @@ G.damage = (src, tgt, amt, o) => {
   if (!tgt.alive || !src || tgt.team === src.team || G.state !== 'fight') return false;
   if (src.safeT > G.time) src.safeT = 0; // (attacking ends your own protection)
   if (tgt.safeT > G.time) { G.float(tgt, 'PROTECTED', 'dodge'); return false; }
+  if (tgt.has('tomb') && tgt.st.tomb.hp > 0) return hurtShell(src, tgt, amt, o);
   if (tgt.has('tomb')) { G.float(tgt, 'IMMUNE', 'dodge'); return false; }
   const a = tgt.act;
   if (a && a.iframes && a.t >= a.iframes[0] && a.t <= a.iframes[1]) { G.float(tgt, 'DODGE', 'dodge'); return false; }
@@ -616,7 +624,7 @@ function startMatch() {
   } else if (emptyWar()) { // (no connection: alone on the field)
     for (let i = 1; i < n; i++) allies.push(vacant(0)); for (let i = 0; i < n; i++) enemies.push(vacant(1));
   } else if (G.practice) {
-    enemies.push(new Fighter(1, ['sns'], 'Training Dummy', false), new Fighter(1, ['ice'], COOL_NAME(false), false)); enemies[1].coolDummy = true;
+    enemies.push(new Fighter(1, ['sns'], 'Training Dummy', false), new Fighter(1, ['ice'], COOL_NAME(false), false)); enemies[1].coolDummy = true; G.coolBeam(enemies[1]);
   } else {
     const used = new Set([G.playerWeapons[0]]);
     for (let i = 1; i < n; i++) allies.push(new Fighter(0, botLoadout(used), names.pop(), false));
@@ -675,7 +683,7 @@ function startRound() {
   if (G.practice) { const d = G.fighters[1]; d.reset(new V3(0, 0, -10), 0); const c = G.fighters[2]; if (c) c.reset(new V3(...COOL_AT), 0); G.player.reset(new V3(0, 0, -16.2), 0); }
   G.camYaw = G.player.yaw; G.camPitch = 0.22; G.playerTarget = null;
   G.roundTime = G.war ? warTime() : G.ROUND_LEN; G.state = 'countdown'; G.stateT = 3.5; G.lastTick = 4;
-  if (G.practice) { G.camYaw = 0; G.msg('PRACTICE', 'The dummies never fight back · hit the Cooldown Dummy on your left to turn cooldowns off · Esc to leave', 3.4); }
+  if (G.practice) { G.camYaw = 0; G.msg('PRACTICE', 'The dummies never fight back · hit the Cooldown Dummy in the blue light on your right to turn cooldowns off · Esc to leave', 3.4); }
   else if (G.war) G.msg(warName(), warRules(), 3.4);
   else G.msg('ROUND ' + G.round, G.ffa ? `Free for all · last one standing · first to ${G.WIN_ROUNDS}` : `${G.scores[0]} - ${G.scores[1]}  ·  first to ${G.WIN_ROUNDS}`, 3.4);
   if (Net.isHost) Net.roundStart();
@@ -692,11 +700,16 @@ class Dummy {
   }
 }
 // The cooldown dummy: hit it and your skills have no cooldown, hit it again and they are back to normal. (A skill that hits several times counts once.)
-const COOL_AT = [9, 0, -16], COOL_NAME = (on) => 'Cooldown Dummy: ' + (on ? 'COOLDOWNS OFF' : 'hit me');
+// It stands in view from where you start, but far enough from the training dummy (21 m, off to the side) that nothing you do to one reaches the other, under a column of light: blue = normal, green = no cooldowns.
+const COOL_AT = [-14, 0, 6], COOL_COL = (on) => (on ? 0x40ff80 : 0x58a8ff), COOL_NAME = (on) => 'Cooldown Dummy: ' + (on ? 'COOLDOWNS OFF' : 'hit me');
 G.coolHit = (d) => {
   const was = d.coolT; d.coolT = G.time; if (was != null && G.time - was < 1) return;
-  G.noCds = !G.noCds; d.name = COOL_NAME(G.noCds); const el = document.querySelector('#pl_' + d.id + ' .plName'); if (el) el.textContent = d.name;
-  G.msg(G.noCds ? 'COOLDOWNS OFF' : 'COOLDOWNS ON', G.noCds ? 'Hit the dummy again for normal cooldowns' : 'Back to normal', 1.8); G.fx.ring(d.pos, 1.8, G.noCds ? 0x40ff80 : 0x60a8ff); Sfx.play('tick', 1);
+  G.noCds = !G.noCds; d.name = COOL_NAME(G.noCds); if (d.beam) d.beam.material.uniforms.c.value.setHex(COOL_COL(G.noCds)); const el = document.querySelector('#pl_' + d.id + ' .plName'); if (el) el.textContent = d.name;
+  G.msg(G.noCds ? 'COOLDOWNS OFF' : 'COOLDOWNS ON', G.noCds ? 'Hit the dummy again for normal cooldowns' : 'Back to normal', 1.8); G.fx.ring(d.pos, 1.8, COOL_COL(G.noCds)); Sfx.play('tick', 1);
+};
+G.coolBeam = (d) => {
+  const m = new THREE.ShaderMaterial({ uniforms: { c: { value: new THREE.Color(COOL_COL(false)) } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, vertexShader: 'varying float h; void main() { h = uv.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: 'varying float h; uniform vec3 c; void main() { gl_FragColor = vec4(c, 0.42 * pow(1.0 - h, 1.6)); }' });
+  const b = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, 9, 32, 1, true), m); b.position.y = 4.5; d.group.add(b); d.beam = b;
 };
 G.noCooldowns = (f) => { for (const w in f.cdsBy) for (const k in f.cdsBy[w]) f.cdsBy[w][k] = 0; };
 // practice: the dummy can't die, and the damage meter records your hits
@@ -848,6 +861,9 @@ function setupInput() {
     }
     if (e.button === 2) mouse.r = false;
   });
+  // every movement of the mouse says which buttons are really down: a release the browser swallowed (two buttons at once, a gesture) can't leave you slowed
+  document.addEventListener('mousemove', (e) => { if (mouse.r && !(e.buttons & 2)) mouse.r = false; if (mouse.l && !(e.buttons & 1)) { mouse.l = false; if (G.player) G.player.charging = false; } });
+  addEventListener('blur', () => { mouse.l = mouse.r = false; if (G.player) G.player.charging = false; });
   c.addEventListener('contextmenu', (e) => e.preventDefault());
   document.addEventListener('mousemove', (e) => {
     if (!document.pointerLockElement) return;
@@ -1001,7 +1017,7 @@ const FX = {
   stagger:   { icon: '💢', name: 'Staggered', bad: true, val: () => '-70%', tip: () => 'move speed, attack interrupted' },
   root:      { icon: '⛓', name: 'Rooted', bad: true, val: () => '-100%', tip: () => 'move speed' },
   slow:      { icon: '🐌', name: 'Slowed', bad: true, val: s => `-${Math.round((1 - s.mul) * 100)}%`, tip: s => `${Math.round((1 - s.mul) * 100)}% slower` },
-  exhaust:   { icon: '🥵', name: 'Exhausted', bad: true, val: () => '-30%', tip: () => 'speed, no dodge or block', noTimer: true },
+  exhaust:   { icon: '🥵', name: 'Exhausted', bad: true, val: () => '', tip: () => 'no dodge or block until your stamina is back to half', noTimer: true },
   burn:      { icon: '🔥', name: 'Burning', bad: true, val: s => `${Math.round(s.dps)}/s`, tip: s => `${Math.round(s.dps)} damage per second` },
   bleed:     { icon: '🩸', name: 'Bleeding', bad: true, val: s => `${Math.round(s.dps)}/s`, tip: s => `${Math.round(s.dps)} damage per second` },
   poison:    { icon: '☠️', name: 'Poisoned', bad: true, val: s => `${Math.round(s.dps)}/s`, tip: s => `${Math.round(s.dps)} damage per second` },
@@ -1016,7 +1032,7 @@ const FX = {
   vanish:    { icon: '👻', name: 'Invisible', val: () => '+30%', tip: () => 'hidden from enemies, 30% faster' },
   stance:    { icon: '◎', name: 'Deadeye', val: (s) => s.n + ' left', tip: () => 'shots without reload; roll to get out' },
   riposte:   { icon: '↺', name: 'Counter stance', val: () => 'parry', tip: () => 'the next hit is countered' },
-  tomb:      { icon: '⛄', name: WORK_NAMES['Frozen Shell'] || 'Frozen Shell', val: () => '-100%', tip: () => 'immune to all damage' },
+  tomb:      { icon: '⛄', name: WORK_NAMES['Frozen Shell'] || 'Frozen Shell', val: (s) => (s && s.n ? s.n + '%' : '-100%'), tip: () => 'nothing gets through until the ice breaks' },
   voidblade: { icon: '🗡', name: 'Rift Blade', val: () => 'leech', tip: () => 'melee attacks heal you, until your mana is gone', noTimer: true },
   fury:      { icon: '🔥', name: 'Fury', val: () => '+15%', tip: () => '15% more damage dealt, 5% more taken' },
   guard:     { icon: '🏰', name: 'Guard', val: () => '-18%', tip: () => '18% less damage taken, hits heal you' },

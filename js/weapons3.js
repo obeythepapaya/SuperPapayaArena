@@ -134,18 +134,23 @@ const EXTRA = {
   hammer: [
     { name: 'Hammer Toss', cd: 15, icon: '🔨', desc: 'Hurl your hammer up to 16 m. The enemy it hits is stunned for 0.8 s.', ai: { min: 5, max: 16 },
       use: (f) => abShoot(f, { anim: 'throw', at: 0.28, dur: 0.65, sound: 'heavySwing', range: 18, p: { speed: 24, dmg: 160, radius: 0.5, life: 0.75, gravity: 5, color: 0x8a8a90, model: 'knife', opts: { stun: 0.8, kind: 'ranged' } } }) },
-    { name: 'Whirlwind Smash', cd: 12, icon: '🌪', desc: 'Swing the hammer all the way around, throwing everyone within 3.5 m far back.', ai: { min: 0, max: 3.3 },
-      use: (f) => { G.fx.whirl(f, 3.5, 0.24, 0.52, 1, 0xffd8a0); return abNova(f, { r: 3.5, dmg: 170, at: 0.4, dur: 0.8, anim: 'axSpin', color: 0xd8c8a0, sound: 'heavySwing', opts: { knock: 6 } }); } },
+    { name: 'Whirlwind Smash', cd: 12, icon: '🌪', desc: 'One wide swing across everything in front of you: everyone it hits is thrown 4 m back and knocked down for 0.9 s.', ai: { min: 0, max: 3.3 },
+      use: (f) => abSwing(f, { anim: 'sweep', wind: 0.32, dur: 0.78, range: 3.5, arc: 200, lunge: 0.8, dmg: 170, grit: true, follow: {}, sound: 'heavySwing', opts: { knock: 7, heavy: true, stun: 0.9, knockdown: true } }) },
     { name: 'Unyielding', cd: 20, icon: '🪨', desc: 'For 3 s take half damage and ignore stuns and knockbacks. Heal 120.', ai: { min: 0, max: 99, noLos: true, cond: (f) => f.hp < f.maxHp * 0.6 },
       use: (f) => { f.addStatus('defiant', 3); G.heal(f, f, 120); G.fx.ring(f.pos, 1.6, 0xffd36b); Sfx3(f, 'ironwill'); return true; } }
   ],
   gaxe: [
-    { name: 'Twin Spin', cd: 13, icon: '🔄', desc: 'Three full spins of the axe while you keep walking. Each turn hits everyone within 3 m.', ai: { min: 0, max: 3 },
-      use: (f) => { G.fx.whirl(f, 3.4, 0.1, 0.84, 3, 0xff7a50); return abSwing(f, { anim: 'axSpin', hits: [0.24, 0.48, 0.72], dur: 0.95, moveMul: 0.8, range: 2.9, arc: 360, dmg: 85, grit: true, sound: 'heavySwing' }); } },
+    { name: 'Twin Spin', cd: 13, icon: '🔄', desc: 'Keep spinning with the axe swinging wildly for 1.5 s while you steer where you go: five turns, each one hits everyone within 3 m. You can roll out of it.', ai: { min: 0, max: 3.2 },
+      use: (f) => { G.fx.whirl(f, 3.4, 0.1, 1.2, 5, 0xff7a50); return abSwing(f, { anim: 'axSpin', hits: [0.24, 0.46, 0.68, 0.9, 1.12], dur: 1.34, moveMul: 1, free: true, range: 3, arc: 360, dmg: 58, grit: true, sound: 'heavySwing' }); } },
     { name: 'Blood Frenzy', cd: 20, icon: '😡', desc: 'For 6 s: +20% damage and +20% speed.', ai: { min: 0, max: 7 },
       use: (f) => { f.addStatus('berserk', 6); G.fx.ring(f.pos, 1.6, 0xff4030); Sfx3(f, 'ironwill'); return true; } },
-    { name: "Executioner's Chop", cd: 12, icon: '⚰️', desc: 'The axe goes up, then straight down. Against a target below 40% health it deals +50%.', ai: { min: 0, max: 3.2 },
-      use: (f) => abSwing(f, { anim: 'chop', wind: 0.38, dur: 0.82, range: 3.2, arc: 70, lunge: 1.8, dmg: 200, grit: true, sound: 'heavySwing', opts: { heavy: true, execute: { below: 0.4, mul: 1.5 } }, after: () => { G.fx.crack(ahead(f, 1.9), 1.7, 0xff4030, 1.3); G.shakeAt(f, 0.25); } }) }
+    { name: "Executioner's Chop", cd: 12, icon: '⚰️', desc: 'Jump high into the air, up to 3.5 m forward, and slam the axe down on everyone within 2.2 m of where it lands. Against a target below 40% health it deals +50%.', ai: { min: 0, max: 4.5 },
+      use: (f) => {
+        return jumpSlam(f, { dur: 0.92, up: [0.1, 9.2], fall: 0.48, at: 0.55, dist: 3.5, range: 5, hit: () => {
+          const p = ahead(f, 1.4); G.fx.crack(p, 2.3, 0xff4030, 1.5); G.fx.rocks(p, 0.4); G.fx.dust(p); Sfx3(f, 'slam', 0.8); G.shakeAt(f, 0.4);
+          G.aoe(f, p, 2.2, 200, { kind: 'melee', heavy: true, execute: { below: 0.4, mul: 1.5 } });
+        } });
+      } }
   ],
   gsword: [
     { name: 'Counter Edge', cd: 15, icon: '↩️', desc: 'Hold a counter stance for 0.8 s. If hit, you take no damage, stun the attacker and strike back.', ai: { min: 0, max: 4, reactive: true },

@@ -59,7 +59,7 @@ const SKILLFX = {
   gaxe_0: { col: 0xff9a50, map: { charge: 'sk_axRun', heavySwing: 'sk_axCleave' } },
   gaxe_3: { col: 0xff7a50, map: { heavySwing: 'sk_axTurn' } },
   gaxe_5: { col: 0xff3a30, cue: 'sk_axUp', map: { heavySwing: 'sk_axFall' } },
-  gaxe_2: { col: 0xc8d0dc, map: { hook: 'sk_chain' } },
+  gaxe_2: { col: 0xffa060, map: { heavySwing: 'sk_axCleave' } },
   gaxe_1: { col: 0x9a6aff, map: { voidcast: 'sk_pit' } },
   gaxe_6: { col: 0x7fd0ff, cue: 'sk_suck', map: { heavySwing: 'sk_axCleave' } },
   hammer_1: { col: 0xc8d4e6, map: { heavySwing: 'sk_hmBreak' } },
@@ -97,6 +97,7 @@ const skillSound = (name) => { const s = G.curSkill && SKILLFX[G.curSkill.id]; r
   const whup = (S, d, t, n, gap, f, vol) => { for (let i = 0; i < n; i++) N(S, d, t + i * gap, gap * 1.5, f * 0.7, f * 1.5, vol * (1 - i / n * 0.6), gap * 0.5, 1.6); }; // something turning in the air
   // 1st, 2nd, 3rd... time a sound comes within `win` seconds
   const nth = {}; const count = (k, t, win) => { const o = nth[k] || (nth[k] = { t: -99, n: 0 }); o.n = t >= o.t && t - o.t < win ? o.n + 1 : 0; o.t = t; return o.n; };
+  const boomAt = (S, d, t, i) => { thud(S, d, t, 96 - i * 12, 1.1 + i * 0.12); N(S, d, t, 0.6 + i * 0.12, 700 - i * 120, 60, 0.8, 0.003, 1, 'lowpass'); crackle(S, d, t + 0.04, 12, 0.5, 600, 2200, 0.2); };
   Object.assign(SOUNDS, {
     // ---- greatsword: big air and brass ----
     sk_cuts: (S, d, t) => { const n = Math.min(2, count('cuts', t, 0.7)), k = [1, 1.18, 0.72][n]; N(S, d, t, 0.32, 260 * k, 1900 * k, 0.85, 0.1, 1); O(S, d, t + 0.06, 0.22, 120 * k, 62 * k, 0.28); steel(S, d, t + 0.1, 520 * k, n === 2 ? 0.7 : 0.25, n === 2 ? 0.1 : 0.05); },
@@ -165,6 +166,7 @@ const skillSound = (name) => { const s = G.curSkill && SKILLFX[G.curSkill.id]; r
     sk_hmLand: (S, d, t) => { thud(S, d, t, 88, 1.3); thud(S, d, t + 0.09, 66, 0.6); N(S, d, t, 0.5, 900, 90, 0.8, 0.003, 1, 'lowpass'); steel(S, d, t, 270, 0.6, 0.1); },
     sk_hmQuake: (S, d, t) => { for (let i = 0; i < 3; i++) thud(S, d, t + i * 0.14, 86 - i * 12, 1.2 - i * 0.3); N(S, d, t, 1.1, 380, 50, 0.9, 0.01, 1, 'lowpass'); crackle(S, d, t + 0.05, 16, 0.7, 500, 1900, 0.2); },
     sk_hmTurn: (S, d, t) => { N(S, d, t, 0.5, 130, 900, 1.1, 0.2, 0.8); O(S, d, t + 0.1, 0.35, 84, 46, 0.45, 'sine', 0.05); },
+    sk_hmBoom0: (S, d, t) => boomAt(S, d, t, 0), sk_hmBoom1: (S, d, t) => boomAt(S, d, t, 1), sk_hmBoom2: (S, d, t) => boomAt(S, d, t, 2), // (each one deeper)
     sk_hmFault: (S, d, t) => { thud(S, d, t, 92, 1.0); for (let i = 0; i < 9; i++) { thud(S, d, t + i * 0.05, 130 - i * 6, 0.34); N(S, d, t + i * 0.05, 0.12, 900, 300, 0.4, 0.003, 1.2); } crackle(S, d, t + 0.05, 22, 0.8, 500, 2400, 0.22); },
     // ---- void: detuned, sucking inward ----
     sk_riftBlade: (S, d, t) => { N(S, d, t, 0.4, 900, 6500, 0.45, 0.3, 3); for (const f of [110, 111.5, 165]) O(S, d, t + 0.3, 0.8, f, f, 0.16, 'sawtooth', 0.03, 900); steel(S, d, t + 0.32, 870, 0.7, 0.09); },

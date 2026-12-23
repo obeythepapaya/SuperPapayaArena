@@ -198,6 +198,7 @@ function flameStart(f) {
   }, onEnd() { for (const k of ['q', 'r', 'f']) if (f.kit.fire && f.kit.fire[k].name === SK['fire:Flamethrower'].name) delete f.st['fu_' + k]; } });
   return true;
 }
+const FIRE_DROP = 7.5, GEYSER_R = 3.4; // how fast a fireball sinks (m/s2; an axe: 3.3), and how wide the pillar burns
 WEAPONS.fire = {
   id: 'fire', name: 'Fire Staff', role: 'Mage', pref: 13, atk: 30, rmb: 'block', mana: true, hpMul: 0.87, speed: 0.97, icon: '🔥', color: '#ff8a3c', projSpeed: 30,
   desc: 'Burst caster. Fireballs set targets alight, Flame Geyser erupts under enemies and Ember Dash leaves a burning trail.',
@@ -205,14 +206,14 @@ WEAPONS.fire = {
   light(f) {
     if (castWait(f, 0)) return;
     f.startAct({ kind: 'light', dur: 0.5, anim: 'cast', moveMul: 0.6, lockFace: true, range: 30, events: [{ at: 0.17, fn: () => {
-      G.projectile(f, { speed: 30, dmg: 100, radius: 0.38, life: 1.1, color: 0xff7a1a, model: 'fireball', opts: { burn: { dps: 15, t: 2 }, kind: 'magic' } });
+      G.projectile(f, { speed: 30, dmg: 100, radius: 0.38, life: 1.1, cross: true, gravity: FIRE_DROP, color: 0xff7a1a, model: 'fireball', opts: { burn: { dps: 15, t: 2 }, kind: 'magic' } });
       f.mana = Math.min(100, f.mana + 4); Sfx3(f, 'fireball', 0.8);
     } }] });
   },
   heavy(f, c) {
     if (castWait(f, 1, c)) return;
     f.startAct({ kind: 'heavy', dur: 0.6, anim: 'cast', moveMul: 0.4, lockFace: true, range: 30, events: [{ at: 0.15, fn: () => {
-      G.projectile(f, { speed: 26, dmg: 150 + 70 * c, radius: 0.55, life: 1.3, color: 0xff5a00, model: 'fireball', scale: 1.8, explode: { r: 2.2, dmg: 70 }, opts: { burn: { dps: 25, t: 3 }, kind: 'magic' } });
+      G.projectile(f, { speed: 26, dmg: 150 + 70 * c, radius: 0.55, life: 1.3, cross: true, gravity: FIRE_DROP, color: 0xff5a00, model: 'fireball', scale: 1.8, explode: { r: 2.2, dmg: 70 }, opts: { burn: { dps: 25, t: 3 }, kind: 'magic' } });
       Sfx3(f, 'fireballBig');
     } }] });
   },
@@ -221,8 +222,8 @@ WEAPONS.fire = {
       use(f) {
         const p = f.getAimGround(18);
         f.startAct({ kind: 'ability', dur: 0.5, anim: 'cast2', moveMul: 0.3, lockFace: true, range: 18, events: [{ at: 0.2, fn: () => {
-          G.fx.telegraph(p, 2.6, 0.6, 0xff6a00);
-          G.later(0.6, () => { G.fx.pillar(p); Sfx3At(p, 'geyser'); G.aoe(f, p, 2.6, 210, { stun: 1.0, knockUp: 7, knockdown: true, kind: 'magic' }); });
+          G.fx.telegraph(p, GEYSER_R, 0.6, 0xff6a00);
+          G.later(0.6, () => { G.fx.pillar(p, GEYSER_R / 2.6); Sfx3At(p, 'geyser'); G.aoe(f, p, GEYSER_R, 210, { stun: 1.0, knockUp: 7, knockdown: true, kind: 'magic' }); });
         } }] });
         return true;
       } },

@@ -50,6 +50,17 @@ function leapAct(f, o) {
     { at: 0.06, fn: () => { f.vy = 7.5; } },
     { at: 0.58, fn: () => { G.fx.ring(f.pos, o.r, o.color || 0xe0c080); G.fx.dust(f.pos); G.aoe(f, f.pos, o.r, o.dmg, Object.assign({ kind: 'melee' }, o.opts)); Sfx3(f, 'slam'); G.shakeAt(f, 0.3); } }] };
 }
+// Straight up, a moment in the air, then down hard: `hit` runs as the blow lands. up = [start (s), speed], fall = when it comes down, at = the blow
+function jumpSlam(f, o) {
+  let rose = false, fell = false;
+  f.startAct({ kind: 'ability', grit: true, dur: o.dur, anim: 'leap', moveMul: o.moveMul || 0, lockFace: true, range: o.range, dash: o.dist ? { dist: o.dist, from: o.up[0], to: o.at } : undefined, guide: { to: o.at }, snds: [swingSnd(o.at, 'heavySwing')],
+    update() {
+      const s = f.act.t; if (!rose && s >= o.up[0]) { rose = true; f.vy = o.up[1]; f.yOff = Math.max(f.yOff, 0.01); G.fx.dust(f.pos); }
+      if (!fell && s >= o.fall) { fell = true; f.vy = -16; }
+    },
+    events: [{ at: o.at, fn: o.hit }] });
+  return true;
+}
 function shot(f, o) { G.projectile(f, Object.assign({ radius: 0.36, life: 1.1, model: 'fireball', opts: { kind: 'magic' } }, o)); }
 
 // ============================== GREAT HAMMER ==============================
@@ -62,9 +73,11 @@ function dragTo(p, e, stop) {
   if (e.has('defiant') || e.has('tomb')) return; const d = d2(p, e.pos); e.knock.set(0, 0, 0);
   if (d > stop) e.knock.addScaledVector(new V3(p.x - e.pos.x, 0, p.z - e.pos.z).normalize(), (d - stop) * 5);
 }
+// Everybody within r who can be seen comes in to arm's length
+const reelIn = (f, r, stop) => { for (const e of G.enemiesOf(f)) if (d2(e.pos, f.pos) < r && Phys.los(f.pos, e.pos)) dragTo(f.pos, e, stop); };
 WEAPONS.hammer = {
   id: 'hammer', name: 'War Hammer', role: 'Juggernaut', pref: 2.2, atk: 3.0, rmb: 'block', hpMul: 1.32, speed: 0.98, icon: '🔨', color: '#c8b08a',
-  desc: 'Slow, crushing blows. Earthshaker stuns everyone around you, Sunder breaks armor and Rampage flattens whoever is in the way.',
+  desc: 'Slow, crushing blows. Earthshaker jumps and stuns everyone around you, Fault Line blows up the ground further and further out, Rampage flattens whoever is in front.',
   rmbText: 'Block',
   light(f) {
     const s = [{ dmg: 160, wind: 0.26, dur: 0.66, anim: 'sweep' }, { dmg: 178, wind: 0.28, dur: 0.7, anim: 'chop' }][f.nextCombo(2)];
@@ -72,31 +85,73 @@ WEAPONS.hammer = {
   },
   heavy(f, c) { f.startAct(meleeAct(f, { kind: 'heavy', dmg: 230 + 85 * c, wind: 0.4, dur: 0.95, anim: 'chop', range: 3.1, arc: 80, lunge: 1.5, opts: { stun: 0.6 } })); },
   abilities: {
-    q: { name: 'Earthshaker', cd: 16, icon: '🌋', desc: 'Slam the ground: three shockwaves roll out. Everyone within 4 m is stunned for 1.2 s.', ai: { min: 0, max: 3.8 },
+    q: { name: 'Earthshaker', cd: 16, icon: '🌋', desc: 'Jump up and come down on the ground with your whole weight: everyone within 4 m is stunned for 1.2 s.', ai: { min: 0, max: 3.8 },
       use(f) {
-        f.startAct({ kind: 'ability', grit: true, dur: 0.95, anim: 'chop', moveMul: 0.1, lockFace: true, range: 4, events: [{ at: 0.46, fn: () => {
-          G.fx.quake(f.pos.clone(), 4.2); Sfx3(f, 'slam'); G.shakeAt(f, 0.5);
+        return jumpSlam(f, { dur: 0.86, up: [0.08, 7.5], fall: 0.44, at: 0.5, moveMul: 0.4, range: 4, hit: () => {
+          G.fx.quake(f.pos.clone(), 4.2); G.fx.rocks(ahead(f, 1.2), 0.4); Sfx3(f, 'slam'); G.shakeAt(f, 0.55);
           G.aoe(f, f.pos, 4.2, 170, { stun: 1.2, kind: 'melee' });
-        } }] });
-        return true;
+        } });
       } },
     r: { name: 'Sunder', cd: 12, icon: '⚒', desc: 'A full swing into the ribs that breaks armor: the target takes 20% more damage for 6 s and is slowed.', ai: { min: 0, max: 3 },
       use(f) { return abSwing(f, { anim: 'sweep', wind: 0.3, dur: 0.74, range: 3.2, arc: 110, lunge: 1.8, dmg: 190, grit: true, sound: 'heavySwing', opts: { rend: 6, stagger: true, slow: { mul: 0.7, t: 2 } }, onHit: (e) => G.fx.shards(e.chest(), f.yaw) }); } },
-    f: { name: 'Rampage', cd: 15, icon: '🐂', desc: 'Leap 6.5 m and bring the hammer down: everyone within 2.6 m of the landing is knocked down.', ai: { min: 3, max: 7.5 },
-      use(f) { f.startAct(landing(leapAct(f, { dist: 6.5, r: 2.6, dmg: 140, color: 0xffb060, opts: { stun: 1, knockdown: true } }), () => G.fx.crack(ahead(f, 0.9), 2.7, 0xffa040, 1.6))); return true; } }
+    f: { name: 'Rampage', cd: 15, icon: '🐂', desc: 'Step in and drive the hammer into the ground at their feet: everyone within 2.4 m of the blow is knocked down for 1 s.', ai: { min: 0, max: 3.6 },
+      use(f) {
+        f.startAct({ kind: 'ability', grit: true, dur: 0.76, anim: 'chop', moveMul: 0.1, lockFace: true, range: 3.8, dash: { dist: 1.8, from: 0.06, to: 0.34 }, guide: { to: 0.34 }, snds: [swingSnd(0.36, 'heavySwing')], events: [{ at: 0.36, fn: () => {
+          const p = ahead(f, 1.6); G.fx.crack(p, 2.5, 0xffa040, 1.6); G.fx.ring(p, 2.4, 0xffb060); G.fx.rocks(p, 0.5); G.fx.dust(p); Sfx3(f, 'slam'); G.shakeAt(f, 0.4);
+          G.aoe(f, p, 2.4, 190, { kind: 'melee', heavy: true, stun: 1, knockdown: true });
+        } }] });
+        return true;
+      } }
   }
 };
 
 // ============================== GREAT AXE ==============================
-// The end of Lunging Cleave: a wide cut as soon as somebody is in reach (or at the end of the run)
+// The end of Lunging Cleave: a diagonal chop, down from the right shoulder, as soon as somebody is in reach (or at the end of the run)
 function cleave(f) {
   const sk = f.act && f.act.sk;
-  abSwing(f, { anim: 'sweep', wind: 0.15, dur: 0.52, range: 3.2, arc: 170, lunge: 0.8, dmg: 165, grit: true, sound: 'heavySwing', opts: { slow: { mul: 0.6, t: 2.5 }, stagger: true } });
+  abSwing(f, { anim: 'cleave', wind: 0.19, dur: 0.58, range: 3.2, arc: 130, wide: [0.7, 0.7], lunge: 0.5, dmg: 165, grit: true, sound: 'heavySwing', opts: { slow: { mul: 0.6, t: 2.5 }, stagger: true } });
   if (f.act) f.act.sk = sk;
+}
+// The gravity ball: flies to where you aimed and hangs there. p = its middle
+const GRAV = { r: 3.5, far: 16, low: 1.5, speed: 24, inside: 1.2, life: 4 };
+const puckAt = (f) => { const p = f.pos.clone().addScaledVector(fwd(f.yaw), 1.5); p.y = Math.max(f.pos.y, groundH(p.x, p.z)) + 0.36; return p; }; // (where the axe meets it)
+function gravityBall(f) {
+  const own = f.isPlayer || f.human, from = f.chest(), tg = f.ctrl && f.ctrl.target, to = own ? f.aimPoint.clone() : tg ? tg.chest() : from.clone().addScaledVector(fwd(f.yaw), 8);
+  const d = to.sub(from), L = Math.min(GRAV.far, d.length() || 1); d.normalize();
+  const go = Math.max(0.3, Math.min(L, Phys.ray3(from, d, L + 0.5).t - 0.5)), p = from.clone().addScaledVector(d, go); // (stops short of walls and of the ground)
+  const lim = Math.hypot(p.x, p.z) / (ARENA_R - 0.5); if (lim > 1) { p.x /= lim; p.z /= lim; } p.y = Math.max(p.y, groundH(p.x, p.z) + GRAV.low);
+  const fly = Math.max(0.12, go / GRAV.speed), sk = G.curSkill, held = new Map(); let over = false;
+  Sfx3(f, 'voidcast'); G.fx.gravBall(puckAt(f), p, GRAV.r, fly, GRAV.life); G.fx.burst(puckAt(f), 0xc0a0ff, 14, 7); G.shakeAt(f, 0.2);
+  const inside = () => G.enemiesOf(f).filter(e => e.alive && e.chest().distanceTo(p) < GRAV.r + e.radius && Phys.clear(p, e.chest()));
+  const pop = () => {
+    over = true; const was = G.curSkill; G.curSkill = sk; G.fx.gravPop(p, GRAV.r); Sfx3At(p, 'boom');
+    for (const e of inside()) { if (!G.damage(f, e, 150, { kind: 'magic', stagger: true, knock: 0.01 }) || !e.alive || e.has('defiant') || e.has('tomb')) continue; dragTo(p, e, 0.5); const up = p.y - e.chest().y; if (up > 0.4) { e.vy = clamp(up * 3, 2.5, 7); e.yOff = Math.max(e.yOff, 0.05); } }
+    G.curSkill = was;
+  };
+  for (let t = 0.1; t < GRAV.life + 0.05; t += 0.1) G.later(fly + t, () => {
+    if (over) return; let full = t > GRAV.life - 0.05;
+    for (const e of inside()) { if (e.has('tomb')) continue; const n = (held.get(e) || 0) + 0.1; held.set(e, n); e.addStatus('slow', Math.max(0.25, (e.has('slow') && e.st.slow.t) || 0), { mul: Math.min(0.55, (e.has('slow') && e.st.slow.mul) || 1) }); if (n >= GRAV.inside - 0.01) full = true; }
+    if (full) pop();
+  });
+}
+// Reaching out with the axe along the crosshair and raking back whoever it finds
+const REAP = { far: 5.5, back: 3.5, at: 0.26 };
+function reapPull(f) {
+  f.startAct({ kind: 'ability', grit: true, dur: 0.66, anim: 'reap', moveMul: 0.25, lockFace: true, range: REAP.far, guide: { to: REAP.at }, snds: [swingSnd(REAP.at, 'heavySwing')], events: [{ at: REAP.at, fn: () => {
+    const from = f.chest(), own = f.isPlayer || f.human, tg = f.ctrl && f.ctrl.target, d = (own ? f.aimPoint.clone() : tg ? tg.chest() : from.clone().add(fwd(f.yaw))).sub(from); if (d.lengthSq() < 1.5) d.copy(f.aimDir); d.normalize();
+    const side = fwd(f.yaw); if (d.x * side.x + d.z * side.z < 0.2) d.copy(side); G.fx.reap(f, d, REAP.far); let n = 0;
+    for (const e of G.targets(f)) {
+      const to = e.chest().sub(from), along = to.dot(d); if (along < -0.2 || along > REAP.far + e.radius) continue;
+      if (to.addScaledVector(d, -along).length() > 1 + e.radius || !Phys.los(f.pos, e.pos)) continue;
+      const near = d2(f.pos, e.pos); if (G.damage(f, e, 120, { kind: 'melee', stagger: true })) { n++; if (e.alive && !e.pylon && !e.blocking) dragTo(f.pos, e, Math.max(1.5, near - REAP.back)); }
+    }
+    if (n) G.shakeAt(f, 0.2);
+  } }] });
+  return true;
 }
 WEAPONS.gaxe = {
   id: 'gaxe', name: 'Great Axe', role: 'Reaver', pref: 2.2, atk: 3.1, rmb: 'block', hpMul: 1.22, speed: 1.03, icon: '🪓', color: '#d0a070',
-  desc: 'Wide sweeps that hit groups. Lunging Cleave closes the gap, Vortex drags enemies together and Reaping Hook pulls a target to you.',
+  desc: 'Wide sweeps that hit groups. Lunging Cleave closes the gap, Vortex holds enemies in a ball in the air and Reaping Hook rakes them back to you.',
   rmbText: 'Block',
   light(f) {
     const s = [{ dmg: 105, anim: 'sweep' }, { dmg: 110, anim: 'sweep2' }, { dmg: 135, wind: 0.23, dur: 0.6, anim: 'chop', lunge: 1.6 }][f.nextCombo(3)];
@@ -104,27 +159,21 @@ WEAPONS.gaxe = {
   },
   heavy(f, c) { f.startAct(meleeAct(f, { kind: 'heavy', dmg: 180 + 70 * c, wind: 0.3, dur: 0.8, anim: 'sweep', range: 3.2, arc: 160, opts: { knock: 2 } })); },
   abilities: {
-    q: { name: 'Lunging Cleave', cd: 13, icon: '➤', desc: 'Run up to 8 m with the axe trailing behind you, then cleave everyone in front, slowing them by 40%.', ai: { min: 3, max: 9 },
+    q: { name: 'Lunging Cleave', cd: 13, icon: '➤', desc: 'Run up to 8 m with the axe trailing behind you, then chop down diagonally through everyone in front, slowing them by 40%.', ai: { min: 3, max: 9 },
       use(f) {
         let t0 = false; const go = () => { if (t0 || !f.act) return; t0 = true; if (f.act.dash) f.act.dash.stopped = true; f.act.then = { at: 0, fn: () => cleave(f) }; };
-        f.startAct({ kind: 'ability', grit: true, dur: 0.6, anim: 'dash', moveMul: 0, lockFace: true, range: 9, dash: { dist: 8, from: 0, to: 0.46 }, update() { if (f.act.t > 0.1 && G.firstEnemyNear(f, 2.2, 110)) go(); }, events: [{ at: 0.47, fn: go }] });
+        f.startAct({ kind: 'ability', grit: true, dur: 0.6, anim: 'dash', moveMul: 0, lockFace: true, range: 9, dash: { dist: 8, from: 0, to: 0.46 }, update() { if (f.act.t > 0.03 && G.firstEnemyNear(f, 2.2, 130)) go(); }, events: [{ at: 0.47, fn: go }] });
         Sfx3(f, 'charge'); return true;
       } },
-    r: { name: 'Vortex', cd: 18, icon: '🌀', desc: 'Open a pit up to 14 m away. It drags enemies to its center for 2.5 s, then bursts.', ai: { min: 3, max: 14 },
+    r: { name: 'Vortex', cd: 18, icon: '🌀', desc: 'A black hole forms at your feet and you slap it off the ground with the axe to where you aim, up to 16 m away. It stays in the air where you threw it, never lower than chest height. It slows whoever is inside (3.5 m) by 45%; once somebody has been in it for 1.2 s it bursts and pulls everyone inside together. Without anybody in it, it bursts after 4 s.', ai: { min: 3, max: 14 },
       use(f) {
-        const p = f.getAimGround(14).clone(), sk = G.curSkill;
-        f.startAct({ kind: 'ability', dur: 0.6, anim: 'chop', moveMul: 0.3, lockFace: true, range: 14, events: [{ at: 0.3, fn: () => {
-          Sfx3At(p, 'voidcast'); G.fx.vortex(p, 4.5, 2.6);
-          for (let t = 0.1; t <= 2.6; t += 0.1) G.later(t, () => {
-            for (const e of G.enemiesOf(f)) { const d = d2(e.pos, p); if (d < 4.5 && d > 0.4 && !e.has('defiant') && !e.has('tomb')) e.knock.addScaledVector(new V3(p.x - e.pos.x, 0, p.z - e.pos.z).normalize(), 2.4); }
-          });
-          G.later(2.6, () => { const was = G.curSkill; G.curSkill = sk; G.fx.explosion(new V3(p.x, p.y + 1, p.z), 4.5, 0x8a5cff); G.fx.crack(p, 3.4, 0x9a6aff, 1.2); Sfx3At(p, 'boom'); G.aoe(f, p, 4.5, 150, { kind: 'magic' }); G.curSkill = was; });
-        } }] });
+        f.startAct({ kind: 'ability', dur: 0.78, anim: 'puck', moveMul: 0.3, lockFace: true, range: 16, guide: { to: 0.34 }, snds: [swingSnd(0.34, 'heavySwing')], events: [{ at: 0.34, fn: () => gravityBall(f) }] });
+        G.fx.gravPuck(f, 0.34 / slowOf(f.wid, 'ability'));
         return true;
       } },
-    f: { name: 'Reaping Hook', cd: 15, icon: '🪝', desc: 'Throw out a hook on a chain, up to 9 m. The first enemy it catches is yanked to you.', ai: { min: 3, max: 8 },
+    f: { name: 'Reaping Hook', cd: 15, icon: '🪝', desc: 'Reach out with the axe where you aim, up to 5.5 m, and rake everyone it catches 3.5 m back toward you. They are staggered.', ai: { min: 1.5, max: 5.2 },
       use(f) {
-        return abShoot(f, { anim: 'poke', at: 0.24, dur: 0.62, moveMul: 0.2, sound: 'hook', range: 9, p: { speed: 34, dmg: 110, radius: 0.5, life: 9 / 34, color: 0xc8d0dc, model: 'axHook', opts: { kind: 'ranged', stagger: true }, onHit: (t) => { G.fx.chain(f, t, 0.5); if (d2(f.pos, t.pos) > 1.8) dragTo(f.pos, t, 1.7); } } });
+        return reapPull(f);
       } }
   }
 };
@@ -165,11 +214,11 @@ const AXE_WAIT = { quick: 0.78, hard: 0.95 }, axeMode = (f) => f.wid === 'hatche
 const CAST_WAIT = { quick: 0.92, hard: 1.15 }, castMode = (f) => f.wid === 'fire' || f.wid === 'ice' || (f.wid === 'void' && !f.has('voidblade'));
 const shotWaits = (f) => axeMode(f) || castMode(f);
 function castWait(f, hard, c) { // true = not yet
-  if (f.axeCd > 0) { if (f.axeCd < 0.25) f.ibuf = { type: hard ? 'heavy' : 'light', arg: c, until: G.time + f.axeCd + 0.05 }; return true; }
+  if (f.axeCd > 0) { if (f.axeCd < 0.25 && (hard || !(f.isPlayer || f.human))) f.ibuf = { type: hard ? 'heavy' : 'light', arg: c, until: G.time + f.axeCd + 0.05 }; return true; }
   f.axeCd = hard ? CAST_WAIT.hard : CAST_WAIT.quick; return false;
 }
 function axeThrow(f, c) {
-  if (f.axeCd > 0) { if (f.axeCd < 0.25) f.ibuf = { type: c ? 'heavy' : 'light', arg: (c - 0.4) / 0.6, until: G.time + f.axeCd + 0.05 }; return; } // (clicked a little early: it goes as soon as it can)
+  if (f.axeCd > 0) { if (f.axeCd < 0.25 && (c || !(f.isPlayer || f.human))) f.ibuf = { type: c ? 'heavy' : 'light', arg: (c - 0.4) / 0.6, until: G.time + f.axeCd + 0.05 }; return; } // (a hard throw let go a little early goes as soon as it can)
   f.axeCd = c ? AXE_WAIT.hard : AXE_WAIT.quick;
   const at = c ? 0.1 : 0.07;
   f.startAct({ kind: c ? 'heavy' : 'light', dur: c ? 0.52 : 0.44, anim: 'thAxe', moveMul: 0.65, lockFace: true, range: 20, events: [{ at, fn: () => {
@@ -385,6 +434,7 @@ WEAPONS.life = {
 
 // ============================== ICE GAUNTLET ==============================
 const STORM = { r: 7 }; // the blizzard's radius (was 4: three characters wider all round)
+const SHELL_HP = 400; // what the block of ice holds before it breaks open
 WEAPONS.ice = {
   id: 'ice', name: 'Ice Gauntlet', role: 'Frost Mage', pref: 12, atk: 28, rmb: 'block', mana: true, hpMul: 0.92, speed: 0.98, projSpeed: 34, icon: '❄️', color: '#8fd8ff',
   desc: 'Controls space. Rime Path digs through the ground and shoots up where you want, Blizzard Field slows everyone inside, and Frozen Shell makes you untouchable.',
@@ -402,7 +452,7 @@ WEAPONS.ice = {
     } }] });
   },
   abilities: {
-    q: { name: 'Rime Path', cd: 13, mana: 25, icon: '🧊', desc: 'Kneel with your hand on the ground: ice digs forward under it, up to 13 m. Press again to pull it up wherever it is: one huge spike, 250 damage, throws enemies up and roots them. By itself it comes up at the end of the way or at a wall. Getting hit out of it stops the ice.', ai: { min: 0.5, max: 11 },
+    q: { name: 'Rime Path', cd: 13, mana: 25, icon: '🧊', desc: 'Kneel with your hand on the ground: ice digs forward under it, up to 13 m. Press again to pull it up wherever it is: one huge spike, 250 damage, throws enemies up, staggers them even through grit and roots them. You stay where you are until it stands. By itself it comes up at the end of the way or at a wall. Getting hit out of it stops the ice.', ai: { min: 0.5, max: 11 },
       use: (f) => moleStart(f),
       follow: { early: true, wait: 0.1, name: 'Pull up the spike', icon: '🗻', win: 1.6, max: 99, hold: (f) => moleNear(f), use: (f) => moleUp(f) } },
     r: { name: 'Blizzard Field', cd: 18, mana: 30, icon: '🌨', desc: 'A storm of ice for 5 s at the target spot, 7 m to every side: enemies inside are damaged and slowed by half.', ai: { min: 3, max: 16 },
@@ -415,9 +465,9 @@ WEAPONS.ice = {
         } }] });
         return true;
       } },
-    f: { name: 'Frozen Shell', cd: 22, icon: '⛄', desc: 'Encase yourself in ice for 3 s: nothing can hurt you and mana returns. It shatters, damaging and rooting enemies nearby. Dodge to break out early.', ai: { min: 0, max: 99, noLos: true, cond: (f) => f.hp < f.maxHp * 0.4 },
+    f: { name: 'Frozen Shell', cd: 22, icon: '⛄', desc: 'Encase yourself in ice for 3 s: nothing gets to you and mana returns. The ice itself can take 400 damage: enemies can hack it open, and then it does nothing to them. Left whole it bursts at the end, damaging and rooting enemies nearby. Dodge to break out early.', ai: { min: 0, max: 99, noLos: true, cond: (f) => f.hp < f.maxHp * 0.4 },
       use(f) {
-        f.addStatus('tomb', 3); for (const k of ['burn', 'bleed', 'poison']) delete f.st[k];
+        f.addStatus('tomb', 3, { hp: SHELL_HP, n: 100 }); for (const k of ['burn', 'bleed', 'poison']) delete f.st[k];
         Sfx3(f, 'ice');
         f.startAct({ kind: 'stance', dur: 3, anim: 'parry', moveMul: 0, update(dt) { f.mana = Math.min(100, f.mana + 14 * dt); },
           onEnd() { delete f.st.tomb; G.fx.explosion(f.chest(), 3, 0x8fd8ff); Sfx3(f, 'boom', 0.6); G.aoe(f, f.pos, 3, 120, { kind: 'magic', root: 1 }); } });

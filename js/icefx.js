@@ -25,9 +25,10 @@ function moleStart(f) {
 // Pressed again, or at the end of the way: the hand comes up and so does the spike
 function moleUp(f) {
   const m = f.mole; if (!m) return; f.mole = null; const sk = G.curSkill || (f.act && f.act.sk); for (const k of ['q', 'r', 'f']) if (f.kit[f.wid][k] === sk) delete f.st['fu_' + k];
-  f.startAct({ kind: 'ability', dur: 0.5, anim: 'iPull', moveMul: 0.3, lockFace: true, range: 11, events: [{ at: 0.05, fn: () => {
+  f.startAct({ kind: 'ability', dur: 0.5, anim: 'iPull', moveMul: 0, tail: { from: 0.34, mul: 0.6 }, // (you stay planted until the spike stands)
+    lockFace: true, range: 11, events: [{ at: 0.05, fn: () => {
     const p = m.p; G.fx.megaSpike(p, f.yaw); Sfx3At(p, 'iceSpike'); G.shakeAt(f, 0.15);
-    for (const e of G.targets(f)) if (d2(e.pos, p) < MOLE.r + e.radius && Math.abs(e.pos.y - p.y) < 2.6 && Phys.los(p, e.pos)) G.damage(f, e, MOLE.pop, { kind: 'magic', heavy: true, stagger: true, knockUp: 9.5, root: 1.2 });
+    for (const e of G.targets(f)) if (d2(e.pos, p) < MOLE.r + e.radius && Math.abs(e.pos.y - p.y) < 2.6 && Phys.los(p, e.pos)) G.damage(f, e, MOLE.pop, { kind: 'magic', heavy: true, stagger: true, launch: 0.8, knockUp: 9.5, root: 1.2 });
   } }] });
   f.act.sk = sk;
 }

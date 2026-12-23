@@ -85,6 +85,53 @@ Object.assign(Effects.prototype, {
       for (t0 += dt; t0 > 0.03; t0 -= 0.03) { const a = rand(0, TAU), d = r * rand(0.6, 1), v = new V3(-Math.cos(a) - Math.sin(a) * 0.9, 0.2, -Math.sin(a) + Math.cos(a) * 0.9).multiplyScalar(d / 0.55); this.particle(new V3(p.x + Math.cos(a) * d, y + rand(0.1, 0.9), p.z + Math.sin(a) * d), v, pick([0xb090ff, 0x8a5cff, 0xe8dcff]), rand(0.04, 0.09), 0.5, 0); }
     }, true);
   },
+  // A black hole: a heart no light leaves, a thin bright ring bent round it that always faces you, and a tilted disk of hot matter spinning into it.  set(size, time, opacity)
+  blackHole() {
+    const g = new THREE.Group(), quad = this.quad || (this.quad = new THREE.PlaneGeometry(2, 2)), V = 'varying vec2 u; void main() { u = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
+    const mk = (f, blend) => new THREE.ShaderMaterial({ uniforms: { t: { value: 0 }, o: { value: 0 } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: blend, vertexShader: V, fragmentShader: 'varying vec2 u; uniform float t, o;' + f });
+    const heart = new THREE.Mesh(new THREE.SphereGeometry(0.6, 28, 20), new THREE.MeshBasicMaterial({ color: 0x000000 })), dm = mk('void main() { float r = length(u), a = atan(u.y, u.x); if (r > 1.0 || r < 0.3) discard; float k = (r - 0.3) / 0.7, s = 0.5 + 0.5 * sin(a * 3.0 - 9.0 / r + t * 9.0), q = 0.5 + 0.5 * sin(a * 7.0 - 16.0 / r + t * 13.0), l = pow(1.0 - k, 1.5) * (0.45 + 0.75 * s * s + 0.35 * q); vec3 c = mix(vec3(1.0, 0.86, 0.62), mix(vec3(1.0, 0.42, 0.16), vec3(0.5, 0.2, 1.0), smoothstep(0.25, 0.8, k)), smoothstep(0.0, 0.35, k)); gl_FragColor = vec4(c * 1.35, o * min(1.0, l * 1.5) * smoothstep(1.0, 0.8, r)); }', THREE.AdditiveBlending);
+    const rm = mk('void main() { float r = length(u), e = exp(-pow((r - 0.47) / 0.035, 2.0)), h = exp(-pow((r - 0.47) / 0.17, 2.0)) * step(0.42, r); gl_FragColor = vec4(mix(vec3(0.62, 0.36, 1.0), vec3(1.0, 0.93, 0.8), e), o * (e + 0.55 * h)); }', THREE.AdditiveBlending), sm4 = mk('void main() { float r = length(u); gl_FragColor = vec4(0.02, 0.0, 0.06, o * 0.75 * smoothstep(1.0, 0.25, r)); }', THREE.NormalBlending);
+    const disk = new THREE.Mesh(quad, dm), ring = new THREE.Mesh(quad, rm), dark = new THREE.Mesh(quad, sm4); disk.scale.setScalar(2); disk.rotation.set(-1.25, 0.28, 0); ring.scale.setScalar(1.36); dark.scale.setScalar(1.9); dark.renderOrder = 1; heart.renderOrder = 2; ring.renderOrder = 3; disk.renderOrder = 4;
+    for (const q of [ring, dark]) q.onBeforeRender = (r, sc, cam) => { q.quaternion.copy(cam.quaternion); q.updateMatrixWorld(true); q.modelViewMatrix.multiplyMatrices(cam.matrixWorldInverse, q.matrixWorld); };
+    g.add(dark, heart, ring, disk); g.set = (k, t, o) => { g.scale.setScalar(k); for (const m of [dm, rm, sm4]) { m.uniforms.t.value = t; m.uniforms.o.value = o; } }; return g;
+  },
+  // It gathers on the ground in front of whoever is about to slap it away (`wait` s)
+  gravPuck(f, wait) {
+    if (!f) return; const g = this.blackHole(); let n = 0;
+    this.add(g, wait, (e, u, dt) => {
+      if (!f.alive || (u < 0.9 && !(f.act && f.act.anim === 'puck') && u > 0.25)) { e.life = 0; return; } // (interrupted)
+      const p = puckAt(f); g.position.copy(p); g.set(0.42 * Math.min(1, u * 1.6), u * wait, 1);
+      for (n += dt; n > 0.02; n -= 0.02) { const a = rand(0, TAU), v = new V3(Math.cos(a), rand(0, 0.8), Math.sin(a)); this.particle(p.clone().addScaledVector(v, 0.9), v.multiplyScalar(-0.9 / 0.2), pick([0xb090ff, 0xffb070, 0xe8dcff]), rand(0.02, 0.05), 0.2, 0); }
+    }, true);
+  },
+  // The gravity ball: a black hole in a shell of bent light as wide as it reaches, dust falling in. It flies from `from` to p, then hangs there.
+  gravBall(from, p, r, fly, stay) {
+    const g = new THREE.Group(), L = fly + stay, hole = this.blackHole(); g.userData.at = p.clone(); let t0 = 0;
+    const shell = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 24), new THREE.ShaderMaterial({ uniforms: { o: { value: 0 }, t: { value: 0 } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+      vertexShader: 'varying vec3 n, v, q; void main() { q = position; n = normalMatrix * normal; vec4 m = modelViewMatrix * vec4(position, 1.0); v = -m.xyz; gl_Position = projectionMatrix * m; }',
+      fragmentShader: 'varying vec3 n, v, q; uniform float o, t; void main() { float e = 1.0 - abs(dot(normalize(n), normalize(v))); float a = atan(q.x, q.z), w = 0.5 + 0.5 * sin(a * 3.0 + q.y * 9.0 - t * 5.0); gl_FragColor = vec4(mix(vec3(0.3, 0.12, 0.9), vec3(0.75, 0.6, 1.0), e * e), o * (0.03 + 0.4 * e * e * e * e + 0.09 * w * e)); }' }));
+    g.add(shell, hole);
+    this.add(g, L, (e, u, dt) => {
+      if (g.userData.over) { e.life = 0; return; } const t = u * L, k = clamp(t / fly, 0, 1), s = t < fly ? 0 : 1 - Math.pow(1 - Math.min(1, (t - fly) / 0.22), 3), out = Math.min(1, (L - t) / 0.15);
+      g.position.lerpVectors(from, p, k); g.position.y += Math.sin(k * Math.PI) * 0.5 + (k >= 1 ? Math.sin(t * 2.6) * 0.06 : 0);
+      shell.scale.setScalar(0.4 + (r - 0.4) * s); shell.material.uniforms.o.value = out * (0.4 + 0.6 * s); shell.material.uniforms.t.value = t; hole.set(0.42 + 0.58 * s + 0.03 * Math.sin(t * 11), t, out);
+      for (t0 += dt; t0 > 0.035; t0 -= 0.035) { const a = rand(0, TAU), b = rand(-1, 1), c = Math.sqrt(1 - b * b), v = new V3(Math.cos(a) * c, b, Math.sin(a) * c), R = s > 0.5 ? r * rand(0.6, 1) : 0.7; this.particle(g.position.clone().addScaledVector(v, R), v.multiplyScalar(-R / 0.5), pick([0xb090ff, 0x8a5cff, 0xe8dcff]), rand(0.03, 0.08), 0.45, 0); }
+    }, true);
+  },
+  // ... and its end: everything rushes into the middle, then a burst
+  gravPop(p, r) {
+    for (const e of this.list) if (e.m.userData.at && e.m.userData.at.distanceTo(p) < 0.3) e.m.userData.over = true;
+    const m = this.mat(0xb48cff, 0.9), q = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 18), m); q.position.copy(p); this.add(q, 0.16, (e, u) => { q.scale.setScalar(Math.max(0.05, r * (1 - u * u))); m.opacity = 0.15 + 0.5 * u; }, true);
+    for (let i = 0; i < 36; i++) { const a = rand(0, TAU), b = rand(-1, 1), c = Math.sqrt(1 - b * b), v = new V3(Math.cos(a) * c, b, Math.sin(a) * c); this.particle(p.clone().addScaledVector(v, r), v.multiplyScalar(-r / 0.24), pick([0xe8dcff, 0xb090ff]), rand(0.05, 0.1), 0.24, 0); }
+    this.explosion(p, r * 0.6, 0x8a5cff);
+  },
+  // The reach of the axe: a ghost of its head shoots out along the aim and is dragged back, with claws of light behind it
+  reap(f, d, len) {
+    if (!f) return; const L = 0.42, g = new THREE.Group(), m = this.mat(0xffb070, 0), w = this.mat(0xffffff, 0), k = this.mat(0xff8a40, 0), s = new THREE.Shape(); s.absarc(0, 0, 0.95, -1.15, 1.15, false); s.absarc(-0.42, 0, 0.98, 0.95, -0.95, true);
+    const geo = new THREE.ShapeGeometry(s, 20), a = new THREE.Mesh(geo, m), b = new THREE.Mesh(geo, w); for (const q of [a, b]) { q.rotation.x = -Math.PI / 2; q.rotation.z = Math.PI / 2 + Math.PI; q.position.z = -0.3; } b.scale.setScalar(0.92); b.position.y = 0.01; g.add(a, b);
+    const tail = [-0.55, 0, 0.55].map(x => { const q = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.02, 1), k); q.position.x = x; g.add(q); return q; }); const X = new THREE.Quaternion().setFromUnitVectors(new V3(0, 0, 1), d.clone().normalize());
+    this.add(g, L, (e, u) => { const o = u < 0.28 ? 1 - Math.pow(1 - u / 0.28, 2) : 1 - Math.pow((u - 0.28) / 0.72, 1.4) * 0.75, z = 1 + (len - 1.2) * o, c = f.chest(), h = Math.max(0.1, Math.min(2.4, z - 0.8) * (u < 0.28 ? 0.5 : 1)); g.position.copy(c).addScaledVector(d, z); g.quaternion.copy(X); const y = Math.min(1, u / 0.08) * (u > 0.75 ? (1 - u) / 0.25 : 1); m.opacity = 0.75 * y; w.opacity = 0.55 * y; k.opacity = 0.5 * y; for (const q of tail) { q.scale.z = h; q.position.z = u < 0.28 ? -h / 2 - 0.3 : h / 2 + 0.2; } }, true);
+  },
   // Links from the axe to the one who was caught, taut until they are here
   chain(f, t, dur) {
     if (!f || !t) return; const g = new THREE.Group(), N = 26, m = new THREE.MeshStandardMaterial({ color: 0xaab2be, metalness: 0.8, roughness: 0.35 }), geo = new THREE.TorusGeometry(0.075, 0.02, 5, 10), a = new V3(), b = new V3(), q = new THREE.Quaternion(), X = new V3(1, 0, 0), tw = new THREE.Quaternion().setFromAxisAngle(X, Math.PI / 2);

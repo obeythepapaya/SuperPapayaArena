@@ -33,7 +33,7 @@ const Samples = {
 { const init = Sfx.init; Sfx.init = function () { init.call(this); if (this.ctx) Samples.load(this.ctx); }; }
 {
   // how loud each mix is against the made sound it replaces (measured with dev/sfxlevel.js, so the balance of the game stays as it was)
-  const LV = { slash: 1.52, dagger: 0.43, rapier: 0.2, stab: 0.66, heavySwing: 1.51, lunge: 1.3, javelin: 1.42, sk_cuts: 1.29, sk_rend: 1.6, sk_counter: 1.51, sk_axCleave: 1.42, sk_axTurn: 1.43, sk_hmTurn: 1.55, sk_edge: 0.35, sk_whirl: 0.2, sk_cyclone: 0.32, sk_axe: 0.91, sk_axeFast: 0.3, sk_axeRot: 0.32, hit: 1.8, hitBlade: 1.8, hitPierce: 1.89, hitBullet: 1.84, hitBlunt: 1.81, block: 1.82, gunshot: 2.06, gunAimed: 2, gunRapid: 2.13, gunEmber: 1.79, gunHeavy: 1.83, shotgun: 1.93, slam: 1.92, sk_earth: 1.92, sk_leapHit: 1.67, sk_axFall: 1.72, sk_hmGavel: 1.85, sk_hmLand: 1.78, sk_hmQuake: 1.68, fireball: 0.62, fireballBig: 1.25, sk_comet: 1.5, sk_emberDash: 0.35, boom: 2.3, meteor: 2.03, sk_combust: 2.3, geyser: 2.04, sk_bolt: 0.71, iceSpike: 2.24, pylonBreak: 2.3, pylonHit: 1.68, sk_orb: 0.4, sk_scream: 0.6, sk_voidBoom: 2.3, swapSteel: 0.12, dodge: 0.42, land: 0.4, potion: 0.28 };
+  const LV = { slash: 1.52, dagger: 0.43, rapier: 0.2, stab: 0.66, heavySwing: 1.51, lunge: 1.3, javelin: 1.42, sk_cuts: 1.29, sk_rend: 1.6, sk_counter: 1.51, sk_axCleave: 1.42, sk_axTurn: 1.43, sk_hmTurn: 1.55, sk_edge: 0.35, sk_whirl: 0.2, sk_cyclone: 0.32, sk_axe: 0.91, sk_axeFast: 0.3, sk_axeRot: 0.32, hit: 1.8, hitBlade: 1.8, hitPierce: 1.89, hitBullet: 1.84, hitBlunt: 1.81, block: 1.82, gunshot: 2.06, gunAimed: 2, gunRapid: 2.13, gunEmber: 1.79, gunHeavy: 1.83, shotgun: 1.93, slam: 1.92, sk_earth: 1.92, sk_leapHit: 1.67, sk_axFall: 1.72, sk_hmGavel: 1.85, sk_hmLand: 1.78, sk_hmQuake: 1.68, sk_hmBoom0: 1.75, sk_hmBoom1: 1.85, sk_hmBoom2: 1.95, fireball: 0.62, fireballBig: 1.25, sk_comet: 1.5, sk_emberDash: 0.35, boom: 2.3, meteor: 2.03, sk_combust: 2.3, geyser: 2.04, sk_bolt: 0.71, iceSpike: 2.24, pylonBreak: 2.3, pylonHit: 1.68, sk_orb: 0.4, sk_scream: 0.6, sk_voidBoom: 2.3, swapSteel: 0.12, dodge: 0.42, land: 0.4, potion: 0.28 };
   const put = (...a) => Samples.put(...a);
   // name: [the set it needs, how much of the made sound stays, what is added]
   const use = (name, set, keep, add) => {
@@ -83,7 +83,8 @@ const Samples = {
   const pound = (rate, vol, late) => (S, d, t) => { put(S, d, t + (late || 0), 'slam', { rate, vol }); S.far_(d, 0.25); };
   use('slam', 'slam', 0.35, pound(1)); use('sk_earth', 'slam', 0.4, pound(0.88)); use('sk_leapHit', 'slam', 0.5, pound(1.1)); use('sk_axFall', 'slam', 0.45, pound(1.02, 1, 0.14));
   use('sk_hmGavel', 'slam', 0.45, pound(0.82)); use('sk_hmLand', 'slam', 0.45, pound(0.92));
-  use('sk_hmQuake', 'slam', 0.5, (S, d, t) => { for (let i = 0; i < 3; i++) put(S, d, t + i * 0.15, 'slam', { rate: 0.95 - i * 0.09, vol: 1 - i * 0.22 }); });
+  for (let i = 0; i < 3; i++) use('sk_hmBoom' + i, 'slam', 0.45, pound(1.02 - i * 0.1));
+  use('sk_hmQuake', 'slam', 0.5, pound(0.86));
   // ---- fire
   use('fireball', 'fire_cast', 0.3, (S, d, t) => put(S, d, t, 'fire_cast'));
   use('fireballBig', 'fire_cast', 0.35, (S, d, t) => put(S, d, t, 'fire_cast', { rate: 0.82 }));

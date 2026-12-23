@@ -27,6 +27,8 @@ if (FOCUS.on) CLASSES.splice(0, CLASSES.length, ...CLASSES.filter(c => c.wids.ev
 const classOf = (wids) => CLASSES.find(c => c.wids.every(w => wids.includes(w)));
 
 // ================= helpers =================
+// The three blasts of Fault Line: how far out, how wide, damage. Each circle touches the one before it.
+const RUIN = [[2.4, 1.9, 150], [6.5, 2.2, 165], [11.3, 2.6, 180]];
 const DEBUFFS = ['slow', 'root', 'stun', 'rend', 'burn', 'bleed', 'poison', 'weaken', 'wither', 'chill', 'rupture'];
 const debuffs = (e) => DEBUFFS.reduce((n, k) => n + (e.has(k) ? 1 : 0), 0);
 const held = (e) => e.has('slow') || e.has('root') || e.has('stun');
@@ -106,20 +108,20 @@ const NEW = {
       use: (f) => { Sfx3(f, 'rl_cock'); f.startAct({ kind: 'ability', grit: true, dur: BRACE.dur, anim: 'brace', moveMul: 0.12, lockFace: true, range: 25, events: [{ at: BRACE.at, fn: () => { G.hitscan(f, 120, 25, { kind: 'ranged', knock: 8, stagger: true, spread: 0.004, big: true }); f.knock.addScaledVector(fwd(f.yaw), -2.2); } }] }); return true; } }
   ],
   gaxe: [
-    { name: 'Undertow', cd: 14, icon: '🌊', desc: 'One long, low swing around you that drags everyone within 4.5 m in to your feet.', ai: { min: 1.5, max: 4.4 },
-      use: (f) => { G.fx.whirl(f, 4.6, 0.12, 0.44, 1, 0x7fd0ff, true); return abNova(f, { r: 4.6, dmg: 130, at: 0.32, dur: 0.72, anim: 'axSpin', color: 0x7fd0ff, sound: 'heavySwing', opts: { slow: { mul: 0.7, t: 2 } }, after: () => { for (const e of G.enemiesOf(f)) if (d2(e.pos, f.pos) < 5 && Phys.los(f.pos, e.pos)) dragTo(f.pos, e, 1.6); } }); } }
+    { name: 'Undertow', cd: 14, icon: '🌊', desc: 'One quick, low spin that drags everyone within 3.2 m in to your feet.', ai: { min: 1, max: 3.2 },
+      use: (f) => { G.fx.whirl(f, 3.2, 0.06, 0.34, 1, 0x7fd0ff, true); return abNova(f, { r: 3.2, dmg: 130, at: 0.22, dur: 0.48, anim: 'axSpin', color: 0x7fd0ff, sound: 'heavySwing', opts: { slow: { mul: 0.7, t: 2 } }, after: () => reelIn(f, 3.7, 1.5) }); } }
   ],
   hammer: [
-    { name: 'Gavel Fall', cd: 14, icon: '⚖️', desc: 'The heaviest blow there is: a long wind-up, then 250 damage straight down.', ai: { min: 0, max: 3 },
-      use: (f) => abSwing(f, { anim: 'chop', wind: 0.52, dur: 0.98, range: 3.3, arc: 70, lunge: 2, dmg: 250, grit: true, sound: 'heavySwing', opts: { heavy: true, stagger: true }, after: () => { const p = ahead(f, 2); G.fx.crack(p, 2.3, 0xffd36b, 1.8); G.fx.dust(p); G.fx.rocks(p, 0.5); Sfx3(f, 'slam'); G.shakeAt(f, 0.45); } }) },
-    { name: 'Fault Line', cd: 16, icon: '⛰️', desc: 'Split the ground open: rock bursts up in a line 10 m long, and it runs under walls. Enemies on it are staggered and deal 10% less damage for 5 s.', ai: { min: 2, max: 9.5 },
+    { name: 'Gavel Fall', cd: 14, icon: '⚖️', desc: 'The heaviest blow there is: a long wind-up, then 290 damage straight down in front of you. It follows the camera until it lands.', ai: { min: 0, max: 3 },
+      use: (f) => abSwing(f, { anim: 'chop', wind: 0.52, dur: 0.98, range: 3.4, arc: 80, wide: [0.2, 0.2], lunge: 2.4, dmg: 290, grit: true, follow: {}, sound: 'heavySwing', opts: { heavy: true, stagger: true }, after: () => { const p = ahead(f, 2); G.fx.crack(p, 2.3, 0xffd36b, 1.8); G.fx.dust(p); G.fx.rocks(p, 0.5); Sfx3(f, 'slam'); G.shakeAt(f, 0.45); } }) },
+    { name: 'Fault Line', cd: 16, icon: '⛰️', desc: 'Hit the ground and it goes off three times, each blast starting where the last one ended: 3, 7 and 12 m out, each one bigger. They run under walls. Enemies hit are staggered and deal 10% less damage for 5 s.', ai: { min: 1, max: 13 },
       use: (f) => {
-        f.startAct({ kind: 'ability', grit: true, dur: 0.82, anim: 'chop', moveMul: 0.1, lockFace: true, range: 10, events: [{ at: 0.4, fn: () => {
-          const from = f.pos.clone(), d = fwd(f.yaw), seen = new Set(), sk = G.curSkill; Sfx3(f, 'slam'); G.shakeAt(f, 0.35);
-          for (let i = 0; i < 9; i++) G.later(i * 0.05, () => {
-            const p = from.clone().addScaledVector(d, 1.5 + i * 1.08); p.y = groundH(p.x, p.z); if (Math.hypot(p.x, p.z) > ARENA_R || Phys.inside(p.x, p.z, p.y + 0.5, 0)) return; // (under a wall: it comes up again behind it)
-            const was = G.curSkill; G.curSkill = sk; G.fx.rocks(p, 0.62 + i * 0.05);
-            for (const e of G.targets(f)) if (!seen.has(e) && d2(e.pos, p) < 1.15 + e.radius && Math.abs(e.pos.y - p.y) < 1.8) { seen.add(e); G.damage(f, e, 150, { kind: 'melee', stagger: true, weaken: 5 }); }
+        f.startAct({ kind: 'ability', grit: true, dur: 0.82, anim: 'chop', moveMul: 0.1, lockFace: true, range: 13, guide: { to: 0.36 }, snds: [swingSnd(0.4, 'heavySwing')], events: [{ at: 0.4, fn: () => {
+          const from = f.pos.clone(), d = fwd(f.yaw), seen = new Set(), sk = G.curSkill;
+          for (const [i, [far, r, dmg]] of RUIN.entries()) G.later(i * 0.34, () => {
+            const p = from.clone().addScaledVector(d, far); p.y = groundH(p.x, p.z); if (Math.hypot(p.x, p.z) > ARENA_R || Phys.inside(p.x, p.z, p.y + 0.5, 0)) return; // (under a wall: it comes up again behind it)
+            const was = G.curSkill; G.curSkill = sk; G.fx.quake(p, r); G.fx.rocks(p, 0.7 + i * 0.25); Sfx3At(p, 'sk_hmBoom' + i); G.shakeAt(f, 0.4);
+            for (const e of G.targets(f)) if (!seen.has(e) && d2(e.pos, p) < r + e.radius && Math.abs(e.pos.y - p.y) < 2.2) { seen.add(e); G.damage(f, e, dmg, { kind: 'melee', stagger: true, weaken: 5 }); }
             G.curSkill = was;
           });
         } }] });
@@ -166,7 +168,7 @@ for (const w of WEAPON_ORDER) for (const a of WEAPONS[w].pool) { a.wid = w; SK[w
 
 // Skills you put on the ground: hold the key to see where (HoldCast in game.js), let go to cast. [reach, radius, color]
 {
-  const PLACED = { 'fire:Flame Geyser': [18, 2.6, 0xff8a30], 'fire:Falling Embers': [18, 4.5, 0xff8a30], 'fire:Inferno Ring': [16, 3.5, 0xff8a30], 'ice:Blizzard Field': [16, STORM.r, 0x9fe4ff], 'gaxe:Vortex': [14, 4.5, 0xa078ff],
+  const PLACED = { 'fire:Flame Geyser': [18, GEYSER_R, 0xff8a30], 'fire:Falling Embers': [18, 4.5, 0xff8a30], 'fire:Inferno Ring': [16, 3.5, 0xff8a30], 'ice:Blizzard Field': [16, STORM.r, 0x9fe4ff],
     'bow:Arrow Storm': [22, 4, 0xf0dca0], 'life:Verdant Circle': [16, 3.6, 0x7dff95], 'void:Collapsing Star': [15, 4, 0xb070ff] };
   for (const k in PLACED) if (SK[k]) { SK[k].place = PLACED[k]; SK[k].desc += ' Hold the key to see where, let go to cast.'; }
 }
@@ -340,14 +342,14 @@ const TREES = {
   gaxe: { names: ['Reaper', 'Mauler'], nodes: [
     S('', 0, 0, 'gaxe:Lunging Cleave'), S('', 0, 1, 'gaxe:Twin Spin'), S('', 0, 2, "gaxe:Executioner's Chop"),
     U('ax_trail', 0, 0, 'gaxe:Lunging Cleave', 'Blood Trail', '🩸', 'The cleave also makes enemies bleed for 25 a second (4 s).', { hit: (f, e) => e.addStatus('bleed', 4, { dps: 25, src: f, acc: 0 }) }),
-    U('ax_turn', 0, 1, 'gaxe:Twin Spin', 'Keep Turning', '♾️', 'Every enemy hit by a spin heals you for 22 and makes you 15% faster for 3 s.', { hit: (f) => { G.heal(f, f, 22); haste(f, 1.15, 3); } }),
+    U('ax_turn', 0, 1, 'gaxe:Twin Spin', 'Keep Turning', '♾️', 'Every enemy hit by a turn heals you for 15 and makes you 15% faster for 3 s.', { hit: (f) => { G.heal(f, f, 15); haste(f, 1.15, 3); } }),
     U('ax_mercy', 0, 2, "gaxe:Executioner's Chop", 'No Mercy', '☠️', 'Hitting an enemy who is left below 40% health cuts 5 s off its cooldown.', { hit: (f, e, o, c) => { if (e.hp < e.maxHp * 0.4) cutOne(f, c.sk, 5); } }),
     P('ax_scent', 0, 0, 'Bloodlust', '👃', 'Hitting an enemy below half health makes you 15% faster for 3 s.', { hit: (f, e) => { if (e.hp < e.maxHp * 0.5) haste(f, 1.15, 3); } }),
     P('ax_frenzy', 0, 1, 'Frenzy', '😡', 'Every hit within 4 s of the last gives +3% damage (five stacks).', { mul: (f) => 1 + 0.03 * ((f.has('rhythm') && f.st.rhythm.n) || 0), hit: (f) => stack(f, 'rhythm', 4, 5) }),
     P('ax_drink', 0, 2, 'Hungry Edge', '❤️', 'Heavy hits heal you for 12% of the damage.', { hit: (f, e, o, c) => { if (o.heavy) G.heal(f, f, c.dmg * 0.12); } }),
     C('ax_feast', 0, 'Feast', '🍖', '+6% damage for every enemy within 6 m (three at most), and hits heal you for 5%.', { mul: (f) => 1 + 0.06 * Math.min(3, G.enemiesOf(f).filter(e => d2(e.pos, f.pos) < 6).length), hit: (f, e, o, c) => G.heal(f, f, c.dmg * 0.05) }),
     S('', 1, 0, 'gaxe:Reaping Hook'), S('', 1, 1, 'gaxe:Vortex'), S('', 1, 2, 'gaxe:Undertow'),
-    U('ax_barb', 1, 0, 'gaxe:Reaping Hook', 'Barbed Hook', '🪝', 'The hook also breaks armor for 5 s.', { hit: (f, e) => e.addStatus('rend', 5) }),
+    U('ax_barb', 1, 0, 'gaxe:Reaping Hook', 'Barbed Edge', '🪝', 'The pull also breaks armor for 5 s.', { hit: (f, e) => e.addStatus('rend', 5) }),
     U('ax_crush', 1, 1, 'gaxe:Vortex', 'Crushing Weight', '🪐', 'The burst deals +25% and slows by 40% for 3 s.', { mul: () => 1.25, hit: (f, e) => e.addStatus('slow', 3, { mul: 0.6 }) }),
     U('ax_deep', 1, 2, 'gaxe:Undertow', 'Deep Water', '🌊', 'Undertow also roots for 0.8 s.', { hit: (f, e) => { if (!e.has('defiant')) G.later(0.3, () => { if (e.alive) e.addStatus('root', 0.8); }); } }),
     P('ax_close', 1, 0, 'Close Quarters', '🤼', '+10% damage to enemies within 2.2 m.', { mul: (f, e, o, c) => (c.dist < 2.2 ? 1.1 : 1) }),
@@ -360,7 +362,7 @@ const TREES = {
     S('', 0, 0, 'hammer:Sunder'), S('', 0, 1, 'hammer:Gavel Fall'), S('', 0, 2, 'hammer:Rampage'),
     U('hm_split', 0, 0, 'hammer:Sunder', 'Broken Guard', '🛡️', 'Sunder takes 25 stamina from the enemy and its damage drops by 10% for 5 s.', { hit: (f, e) => { stamina(e, -25); e.addStatus('weaken', 5); } }),
     U('hm_judge', 0, 1, 'hammer:Gavel Fall', 'Judgement', '⚖️', 'Gavel Fall deals +30% to slowed, rooted, stunned and knocked-down enemies.', { mul: (f, e) => (held(e) || e.has('down') ? 1.3 : 1) }),
-    U('hm_roll', 0, 2, 'hammer:Rampage', 'Unstoppable', '🐂', 'Landing on somebody cuts 25% off your other hammer cooldowns.', { hit: (f, e, o, c) => { if (oncePer(f, 'roll')) cut(f, 0.25, true, c.sk); } }),
+    U('hm_roll', 0, 2, 'hammer:Rampage', 'Unstoppable', '🐂', 'Knocking somebody down cuts 25% off your other hammer cooldowns.', { hit: (f, e, o, c) => { if (oncePer(f, 'roll')) cut(f, 0.25, true, c.sk); } }),
     P('hm_heavy', 0, 0, 'Heavy Hitter', '💪', 'Heavy attacks deal +12%.', { mul: (f, e, o, c) => (o.heavy && !c.sk ? 1.12 : 1) }),
     P('hm_reb', 0, 1, 'Rebound', '⏳', 'Heavy hits cut 1.6 s off your hammer cooldowns.', { hit: (f, e, o, c) => { if (o.heavy && !c.sk && oncePer(f, 'reb')) cut(f, 1.6); } }),
     P('hm_mass', 0, 2, 'Mass', '🪨', 'Above 60% health you take 10% less damage.', { taken: (f) => (f.hp > f.maxHp * 0.6 ? 0.9 : 1) }),
@@ -491,7 +493,7 @@ const WORK_NAMES = {
   'Flame Geyser': 'Fire Pillar', 'Falling Embers': 'Meteor Rain', 'Cinder Comet': 'Great Fireball', 'Combustion Wave': 'Incinerating Wave', 'Ember Dash': 'Burning Dash',
   'Rime Path': 'Ice Spike Path', 'Blizzard Field': 'Ice Blizzard', 'Shard Volley': 'Ice Shard Volley', 'Frost Totem': 'Ice Pylon', 'Frozen Shell': 'Ice Tomb', 'Hoarfrost Burst': 'Wind Chill Burst',
   'Lunging Cleave': 'Reckless Charge', 'Twin Spin': 'Reaper Whirl', "Executioner's Chop": 'Execution Chop', 'Reaping Hook': 'Reaping Pull', 'Vortex': 'Gravity Pit', 'Undertow': 'Maelstrom Pull',
-  'Sunder': 'Armor Crusher', 'Gavel Fall': 'Great Gavel', 'Rampage': 'Wrecking Leap', 'Earthshaker': 'Shockwave Slam', 'Whirlwind Smash': 'Clear the Way', 'Fault Line': 'Path of Ruin'
+  'Sunder': 'Armor Crusher', 'Gavel Fall': 'Great Gavel', 'Rampage': 'Wrecking Slam', 'Earthshaker': 'Shockwave Slam', 'Whirlwind Smash': 'Clear the Way', 'Fault Line': 'Path of Ruin'
 };
 {
   const keys = Object.keys(WORK_NAMES).sort((a, b) => b.length - a.length), re = keys.length ? new RegExp('\\b(' + keys.join('|') + ')\\b', 'g') : null;

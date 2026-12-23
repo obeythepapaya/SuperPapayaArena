@@ -170,11 +170,23 @@ Fighter.prototype.makeIceBlock = function () {
   for (let i = 0; i < 9; i++) { const a = i / 9 * TAU, h = 0.35 + Math.random() * 0.5, c = new THREE.Mesh(new THREE.ConeGeometry(0.17, h, 5), ice.material); c.position.set(Math.cos(a) * 0.88, h / 2 - 0.04, Math.sin(a) * 0.84); c.rotation.set(Math.sin(a) * 0.4, a, -Math.cos(a) * 0.4); g.add(c); }
   g.visible = false; this.group.add(g); return this.iceFx = g;
 };
+// white cracks over the block, more of them the less it can still take
+Fighter.prototype.crackIce = function (g, left) {
+  let c = g.userData.cracks; if (!c) {
+    const v = []; for (let i = 0; i < 26; i++) { // each one a jagged line on one of the four sides
+      const side = i % 4, w = side % 2 ? 0.7 : 0.74, put = (u, y) => (side === 0 ? [u, y, w] : side === 1 ? [w + 0.08, y, u] : side === 2 ? [u, y, -w] : [-w - 0.08, y, u]); let u = rand(-0.5, 0.5), y = rand(0.5, 1.7);
+      for (let k = 0; k < 4; k++) { const u2 = clamp(u + rand(-0.3, 0.3), -0.68, 0.68), y2 = clamp(y + rand(-0.4, 0.4), 0.1, 2.05); v.push(...put(u, y), ...put(u2, y2)); u = u2; y = y2; }
+    }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); c = g.userData.cracks = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, depthWrite: false })); c.renderOrder = 5; g.add(c);
+  }
+  c.geometry.setDrawRange(0, left >= 1 ? 0 : Math.ceil((1 - left) * 26) * 8); c.visible = left < 1;
+};
 Fighter.prototype.showIceBlock = function (dt) {
   const on = this.alive && this.act && this.act.anim === 'iShell'; let g = this.iceFx;
   if (!on) { if (g && g.visible) { g.visible = false; for (let i = 0; i < 16; i++) { const a = Math.random() * TAU; G.fx.particle(new V3(this.pos.x + Math.cos(a) * 0.6, this.pos.y + rand(0.2, 2), this.pos.z + Math.sin(a) * 0.6), new V3(Math.cos(a) * rand(3, 6), rand(1, 4), Math.sin(a) * rand(3, 6)), pick([0xffffff, 0xbfe8ff, 0x8fd0f4]), rand(0.09, 0.2), rand(0.5, 0.8), 12); } } return; }
   if (!g) g = this.makeIceBlock(); g.visible = true;
-  const t = this.act.t, k = 1 - Math.pow(1 - clamp(t / 0.22, 0, 1), 3), left = this.act.dur - t, sh = left < 0.45 ? (0.45 - left) * 0.07 : 0; // (it trembles just before it bursts)
+  { const s = this.st.tomb, left = s && s.n ? s.n / 100 : 1; if (g.userData.left !== left) { if (g.userData.left > left) g.userData.hit = 1; g.userData.left = left; const [ice, lines] = g.children; ice.material.opacity = 0.34 + 0.28 * left; lines.material.opacity = 0.6 + 0.4 * (1 - left); this.crackIce(g, left); } g.userData.hit = Math.max(0, (g.userData.hit || 0) - dt * 6); }
+  const t = this.act.t, k = 1 - Math.pow(1 - clamp(t / 0.22, 0, 1), 3), left = this.act.dur - t, sh = Math.max(left < 0.45 ? (0.45 - left) * 0.07 : 0, (g.userData.hit || 0) * 0.05); // (it trembles just before it bursts)
   g.scale.set(0.75 + 0.25 * k, k, 0.75 + 0.25 * k); g.position.x = Math.sin(G.time * 70) * sh; g.position.z = Math.cos(G.time * 83) * sh;
 };
 

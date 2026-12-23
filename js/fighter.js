@@ -19,7 +19,7 @@ const PACE = { light: 1.15, heavy: 1.18, ability: 1.2 };
 // (100 %) are the two ends the user likes; the others sit between them: heavier than the hatchet, quicker than the greatsword.
 // Basic hits stay quick; heavies and skills carry the weight.
 const wp = (light, heavy, ability) => ({ light, heavy, ability });
-const WEAPON_PACE = { gsword: wp(0.75, 0.75, 0.75), gaxe: wp(0.95, 0.82, 0.87), hammer: wp(1.08, 0.92, 0.92), spear: wp(1.04, 0.72, 0.85), sns: wp(0.95, 0.85, 0.85), fire: wp(0.9, 0.85, 0.85), ice: wp(0.9, 0.85, 0.85), void: wp(0.92, 0.85, 0.85) }, slowOf = (wid, kind) => (WEAPON_PACE[wid] && WEAPON_PACE[wid][kind]) || 1;
+const WEAPON_PACE = { gsword: wp(0.75, 0.75, 0.75), gaxe: wp(0.81, 0.82, 0.87), hammer: wp(0.92, 0.92, 0.92), spear: wp(1.04, 0.72, 0.85), sns: wp(0.95, 0.85, 0.85), fire: wp(0.9, 0.85, 0.85), ice: wp(0.9, 0.85, 0.85), void: wp(0.92, 0.85, 0.85) }, slowOf = (wid, kind) => (WEAPON_PACE[wid] && WEAPON_PACE[wid][kind]) || 1;
 const pace = (a) => (a.anim === 'shoot' || a.anim === 'brace' ? 1 : (a.slow || 1) / (PACE[a.kind] || 1));
 const rollSpeed = (() => { const h = (u) => 0.8 + 0.45 * Math.sin(Math.PI * Math.pow(u, 0.62)); let s = 0; for (let i = 0; i < 200; i++) s += h((i + 0.5) / 200) / 200; return (u) => h(clamp(u, 0, 1)) / s; })();
 // How fast you can walk during a move: held back while it winds up and hits, then your legs come back during the follow-through
@@ -378,7 +378,8 @@ class Fighter {
   // taken off the wind-up: the blade lands when it would have if the swing had started with the press.
   tryLight(held) {
     if (!this.alive || this.has('stun') || this.has('stagger') || G.state !== 'fight') return;
-    if (this.act && !this.recovered()) { if ((this.act.kind === 'light' && this.act.t > this.act.dur * 0.2) || (this.act.kind === 'dodge' && this.act.t > 0.12) || this.landed()) this.buffer = 'light'; return; }
+    // (your own clicks never wait in line: a click swings if you are free to swing right then. Only bots remember one)
+    if (this.act && !this.recovered()) { if (this.isPlayer || this.human) return; if ((this.act.kind === 'light' && this.act.t > this.act.dur * 0.2) || (this.act.kind === 'dodge' && this.act.t > 0.12) || this.landed()) this.buffer = 'light'; return; }
     if (this.channeling) return;
     if (this.blocking) this.blocking = false; // straight out of a block
     this._early = clamp(+held || 0, 0, 0.12);
@@ -542,7 +543,7 @@ class Fighter {
     // cooldowns tick on both weapons, also the one on your back
     for (const w in this.cdsBy) { const c = this.cdsBy[w]; for (const k in c) c[k] = Math.max(0, c[k] - dt); }
     this.swapCd = Math.max(0, this.swapCd - dt);
-    // exhausted: out of stamina = slower, no dodge or block until it is back to half
+    // exhausted: out of stamina = no dodge or block (you still run at full speed) until it is back to half
     if (this.stamina <= 0.5 && !this.has('exhaust')) { this.addStatus('exhaust', 99); this.staminaDelay = Math.max(this.staminaDelay, 1.2); if (this.isPlayer) G.float(this, 'EXHAUSTED', 'crit'); }
     if (this.has('exhaust') && this.stamina >= 50) delete this.st.exhaust;
     this.potionCd = Math.max(0, this.potionCd - dt); const rl0 = loadClock(this); this.reload = Math.max(0, this.reload - dt); loadSounds(this, rl0); this.axeCd = Math.max(0, this.axeCd - dt);
@@ -596,7 +597,6 @@ class Fighter {
       else if (a && a.kind === 'dodge') this.fightT = 0; else if (this.fightT > 0) { this.fightT -= dt; if (!a) sp *= this.fightCap; } }
     if (this.blocking) sp *= this.hk[this.wid].wall ? 0.65 : 0.45; if (this.aiming && !(this.act && this.act.kind === 'dodge')) sp *= throwing ? 0.8 : 0.5; // (also right after a shot, while you keep aiming)
     if (this.channeling) sp *= 0.45; if (this.charging) sp *= 0.55;
-    if (this.has('exhaust')) sp *= 0.7;
     if (this.has('stagger')) sp *= 0.3;
     if (stunned || this.has('root') || this.has('stance') || G.state !== 'fight') sp = 0;
     this.sp = sp; // (multiplayer: friends' screens predict their own movement with this)
@@ -681,7 +681,7 @@ class Fighter {
     aR.set(-sw * 0.6 - 0.1, 0, -0.06); aL.set(sw * 0.6 - 0.1, 0, 0.06); eR.x = eL.x = -0.35 - amp * 0.7;
     H.position.set(-0.08, 1.2, 0.32); H.rotation.set(this.holdTilt || 0, 0, 0);
     if (this.blade && !M) this.blade.rotation.set(a || this.blocking ? Math.PI / 2 - 0.35 : 0.8, 0, 0);
-    if ((this.wid === 'ice' || this.wid === 'void') && !this.has('voidblade')) { aR.x -= 0.45; aL.x -= 0.45; eR.x = eL.x = -0.9; aR.z = -0.25; aL.z = 0.25; } // gauntlets: hands up, ready to cast
+    if ((this.wid === 'ice' || this.wid === 'void') && !this.has('voidblade')) { aR.x -= 0.45; aL.x -= 0.12; eR.x = -0.9; eL.x -= 0.25; aR.z = -0.25; aL.z = 0.16; } // the gauntlet up, ready to cast; the bare hand hangs easy
     if (this.wid === 'daggers') { aR.x -= 0.3; aL.x -= 0.3; eR.x -= 0.5; eL.x -= 0.5; }
     if (this.chain) { // flail: chain and ball hang down at rest, swing out straight during attacks
       const tgt = a || this.blocking ? 0 : 1.2 + sn * 0.15;
@@ -784,7 +784,7 @@ class Fighter {
         // the greatsword's dash: two even turns, the blade cuts for exactly as long as it turns (DASH_SPIN)
         case 'dashspin': b.rotation.y = clamp(a.t / DASH_SPIN.to, 0, 1) * TAU * 2; break;
         case 'thSpin': { const k = clamp(sg.t / Math.max(0.05, sg.at * 0.92), 0, 1), s = k * k * (3 - 2 * k), tuck = Math.sin(k * Math.PI); b.rotation.y = s * TAU; KL.x = KR.x = 1.1 * tuck; LL.x = -0.7 * tuck; LR.x = -0.3 * tuck; break; }
-        case 'axSpin': { const n = ev.length || 1, t1 = (ev.length ? ev[n - 1].at : a.dur * 0.6) + 0.08, k = sm(a.t, 0.05, t1), low = sm(a.t, 0, 0.12) * (1 - sm(a.t, t1, a.dur)); b.rotation.y = k * TAU * n; b.position.y = -0.14 * low; b.rotation.x = 0.1 * low; stance = Math.max(stance, low); break; }
+        case 'axSpin': { const n = ev.length || 1, t1 = (ev.length ? ev[n - 1].at : a.dur * 0.6) + 0.08, k = sm(a.t, 0.05, t1), low = sm(a.t, 0, 0.12) * (1 - sm(a.t, t1, a.dur)); b.rotation.y = k * TAU * n; b.position.y = -0.14 * low; b.rotation.x = 0.1 * low; if (n > 2) { b.rotation.x += 0.13 * low * Math.sin(a.t * 7.3); b.rotation.z = 0.17 * low * Math.sin(a.t * 5.1 + 1); P[1] += 0.2 * low * Math.sin(a.t * 8.7); P[4] += 0.24 * low * Math.sin(a.t * 8.7); } stance = Math.max(stance, low); break; } // (a long spin reels about, the axe going high and low)
         case 'gspin': { const k = whirlK(a.t), low = sm(a.t, 0, 0.1) * (1 - sm(a.t, WHIRL.to, WHIRL.dur)); b.rotation.y = whirlTurn(a.t) * TAU; b.position.y = -0.16 * low; b.rotation.z = 0.1 * Math.sin(k * Math.PI); stance = Math.max(stance, low); break; }
         case 'lowspin': { const k = sm(p, 0.08, 0.72); b.rotation.y = k * TAU; b.position.y = -0.34 * sm(p, 0, 0.15) * (1 - sm(p, 0.75, 1)); LL.set(-1.35, 0, 0.3); LR.set(0.25, 0, -0.25); KL.x = 1.55; KR.x = 1.5; break; }
         // ---- mages with bare gauntlets (void, ice): the hands tell the spell
