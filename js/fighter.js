@@ -94,7 +94,7 @@ class Fighter {
     this.reload = 0; this.axeCd = 0; this.staminaDelay = 0; this.rmb = false; this.blocking = false; this.aiming = false; this.channeling = false; this.charging = false;
     this.deathT = 0; this.yOff = 0; this.vy = 0; this.flash = 0; this.lastHitBy = null;
     this.pos.copy(p); this.pos.y = groundH(p.x, p.z); this.under = this.pos.y; this.onWall = false; this.prevPos.copy(this.pos); this.knock.set(0, 0, 0);
-    this.yaw = this.faceYaw = yaw; this.moveDir.set(0, 0, 0); if (this.mvV) this.mvV.set(0, 0, 0);
+    this.yaw = this.faceYaw = yaw; this._vy = null; this.moveDir.set(0, 0, 0); if (this.mvV) this.mvV.set(0, 0, 0);
     Tree.start(this);
     this.group.visible = true; this.group.rotation.set(0, yaw, 0); this.group.position.copy(this.pos); if (this.blob) this.blob.visible = true;
     this.setOpacity(1);
@@ -174,16 +174,20 @@ class Fighter {
   elbow(arm, v, d, ca, sa, A, B, pole) {
     const D = arm.userData, k = Fighter._el || (Fighter._el = { q: new V3(), e: new V3(), f: new V3() }), side = k.q.crossVectors(v, pole), S = arm.position, fem = this.look && this.look.body === 1;
     if (D.elT !== G.time) {
-      const step = clamp(G.time - (D.elT || 0), 0, 0.1), was = D.el || 0; D.elT = G.time; let best = 0, low = 1e9; D.bad = 0;
+      const step = clamp(G.time - (D.elT || 0), 0, 0.1), was = D.el || 0; D.elT = G.time; let best = 0, low = 1e9, bi = 0; D.bad = 0; const C = Fighter._ec || (Fighter._ec = new Array(17).fill(0));
       for (let i = -8; i <= 8; i++) {
         const w = i * 0.3, c = Math.cos(w), s = Math.sin(w), e = k.e.copy(v).multiplyScalar(ca).addScaledVector(pole, sa * c).addScaledVector(side, sa * s); let bad = 0;
         for (const q of [0.55, 0.8, 1]) bad = Math.max(bad, Human.depth(fem, S.x + e.x * A * q, S.y + e.y * A * q, S.z + e.z * A * q) + 0.07);
         const f = k.f.copy(v).multiplyScalar(d).addScaledVector(e, -A); for (const q of [0.3, 0.6, 0.85]) bad = Math.max(bad, Human.depth(fem, S.x + e.x * A + f.x * q, S.y + e.y * A + f.y * q, S.z + e.z * A + f.z * q) + 0.06);
-        const cost = bad * 22 + Math.abs(w) * 0.22 + Math.abs(w - was) * 0.12 + Math.max(0, e.y + 0.1) * 1.5; if (cost < low) { low = cost; best = w; D.bad = bad; }
+        const cost = bad * 22 + Math.abs(w) * 0.22 + Math.abs(w - was) * 0.12 + Math.max(0, e.y + 0.1) * 1.5; C[i + 8] = cost; if (cost < low) { low = cost; best = w; bi = i + 8; D.bad = bad; }
       }
-      D.el = was + (best - was) * (1 - Math.exp(-step * (this.act ? 26 : 14)));
+      if (bi > 0 && bi < 16) { const a = C[bi - 1], b = C[bi + 1], q = a - 2 * low + b; if (q > 1e-6) best += 0.3 * clamp(0.5 * (a - b) / q, -0.5, 0.5); } // (between two of the tried places)
+      const o = this.act ? 40 : 18, e = Math.exp(-o * step), g = was - best, h = ((D.elV || 0) + o * g) * step; D.el = best + (g + h) * e; D.elV = ((D.elV || 0) - o * h) * e; // (it swings there without a jerk, else the elbow quivers between two places)
     }
     if (D.el) pole.multiplyScalar(Math.cos(D.el)).addScaledVector(side, Math.sin(D.el));
+    // (however the arm lies: the elbow itself goes round at most this fast, it never flips over in one frame)
+    if (D.ptT !== G.time) { D.ptMost = clamp(G.time - (D.ptT ?? -9), 0, 1) * 17 + 0.015; D.ptT = G.time; D.p0 = D.p0 || new V3(); if (D.p1) D.p0.copy(D.p1); else { D.p1 = new V3().copy(pole); D.p0.copy(pole); } }
+    const o = k.e.copy(D.p0).addScaledVector(v, -D.p0.dot(v)); if (o.lengthSq() > 0.02) { o.normalize(); const an = Math.atan2(k.f.crossVectors(o, pole).dot(v), o.dot(pole)); if (Math.abs(an) > D.ptMost) { const w = Math.sign(an) * D.ptMost; k.f.crossVectors(v, o); pole.copy(o).multiplyScalar(Math.cos(w)).addScaledVector(k.f, Math.sin(w)); } } D.p1.copy(pole);
   }
   // Turns something held in a hand so that it points the way [q] does in body space
   aimHeld3(obj, arm, q) {
@@ -210,6 +214,19 @@ class Fighter {
     // the next pose eases on from where the arms really are
     const P = this._prev, R = this.armR.rotation, L = this.armL.rotation; if (!P) return;
     P[6] = R.x; P[7] = R.y; P[8] = R.z; P[9] = L.x; P[10] = L.y; P[11] = L.z; P[26] = this.armR.userData.low.rotation.x; P[27] = this.armL.userData.low.rotation.x;
+  }
+
+  // A hand that would jump to another place from one frame to the next (it lets go of the weapon, or takes hold of it again) reaches over there instead
+  settleArms(dt) {
+    if (!this.skel || !this.alive) return; const S = Fighter._st || (Fighter._st = { p: new V3(), q: new THREE.Quaternion(), i: new THREE.Quaternion() }), n = this.upper.quaternion, U = clamp(dt * 60, 0.2, 3);
+    for (const arm of [this.armR, this.armL]) {
+      const D = arm.userData, low = D.low, h = D.hand, s = D.st || (D.st = { on: 0, t: -9, last: 0, p: new V3(), e: 0, a: new THREE.Quaternion(), h: new THREE.Quaternion(), da: new THREE.Quaternion(), dh: new THREE.Quaternion(), de: 0 });
+      const at = (o) => { o.set(0, -this.armLen[1], 0).applyQuaternion(low.quaternion); o.y -= this.armLen[0]; return o.applyQuaternion(arm.quaternion).add(arm.position); }; // where the hand is, as seen from the chest
+      const now = at(S.p), step = s.t === G.time ? 0 : now.distanceTo(s.p), fresh = G.time - s.t > 0.2 || s.w !== this.wid;
+      if (!fresh && !(this.act && this.act.anim === 'palm') && step > Math.max(0.085 * U, s.last * 3) && !(this._blow && this._sw && this._sw.t > swingWindow(this._sw.at)[0])) { s.on = 1; s.da.copy(arm.quaternion).invert().premultiply(s.a); s.dh.copy(h.quaternion).invert().premultiply(s.h); s.de = s.e - low.rotation.x; s.c = 0; }
+      if (s.on) { s.c += dt * 30; const k = (1 + s.c) * Math.exp(-s.c); if (k < 0.01) s.on = 0; else { arm.quaternion.premultiply(S.q.identity().slerp(s.da, k)); h.quaternion.premultiply(S.q.identity().slerp(s.dh, k)); low.rotation.x += s.de * k; at(S.p); } }
+      s.last = fresh ? 0 : S.p.distanceTo(s.p); s.p.copy(S.p); s.a.copy(arm.quaternion); s.h.copy(h.quaternion); s.e = low.rotation.x; s.t = G.time; s.w = this.wid;
+    }
   }
 
   // Shows the weapon in slot i and makes it the active one (abilities, cooldowns, poses).
@@ -641,24 +658,30 @@ class Fighter {
     if (!Number.isFinite(this.velEst.x + this.velEst.z)) this.velEst.set(0, 0, 0); if (!Number.isFinite(this.walk)) this.walk = 0;
     if (this._prev) for (let i = 0; i < this._prev.length; i++) if (!Number.isFinite(this._prev[i])) this._prev[i] = 0;
     if (this._lh && !this._lh.every(Number.isFinite)) this._lh = null; if (this._mv && !Object.values(this._mv).every(Number.isFinite)) this._mv = null; if (this._cape && !Number.isFinite(this._cape.a + this._cape.v + this._cape.s)) this._cape = null;
+    if (this._wv) for (let i = 0; i < this._wv.length; i++) if (!Number.isFinite(this._wv[i])) this._wv[i] = 0;
   }
 
   animate(dt) {
-    this.mend(); const g = this.group; g.position.copy(this.pos); g.rotation.set(0, this.yaw, 0);
+    this.mend(); const g = this.group; g.position.copy(this.pos);
+    // what you see turns to a new direction fast but never in a single frame: an attack out of a run to the side turns [yaw] at once (hits and aim), the body swings round after it
+    if (this._vy == null) { this._vy = this.yaw; this._vo = this._vv = 0; }
+    { const d = wrapAngle(this.yaw - this._vy), began = this.act && this.act.n !== this._vn, most = began ? 0 : (TURN_MAX + 3) * dt + 0.02; this._vn = this.act ? this.act.n : 0; if (Math.abs(d) > most) this._vo = wrapAngle(this._vo - d + Math.sign(d) * most); this._vy = this.yaw;
+      const q = (this._vv + 34 * this._vo) * dt, e = Math.exp(-34 * dt); this._vo = (this._vo + q) * e; this._vv = (this._vv - 34 * q) * e; if (Math.abs(this._vo) < 1e-4) this._vo = this._vv = 0; }
+    const yaw = this.seenYaw = this.yaw + this._vo; g.rotation.set(0, yaw, 0);
     const b = this.body, U = this.upper.rotation; b.rotation.set(0, 0, 0); b.position.set(0, 0, 0); b.scale.setScalar(rageSize(this, dt)); U.set(0, 0, 0); this._roll = null;
     const a = this.act, M = MELEE[this.wid] || null, H = this.hold;
     const LL = this.legL.rotation, LR = this.legR.rotation, KL = this.legL.userData.low.rotation, KR = this.legR.userData.low.rotation;
     const aR = this.armR.rotation, aL = this.armL.rotation, eR = this.armR.userData.low.rotation, eL = this.armL.userData.low.rotation;
     const L = this._lh || (this._lh = [0.36, 1.1, 0.2, 0, 0]), LT = this._lt || (this._lt = [0, 0, 0, 0, 0]);
     const left = (x, y, z, yaw, pitch) => { LT[0] = x; LT[1] = y; LT[2] = z; LT[3] = yaw || 0; LT[4] = pitch || 0; };
-    const sy = Math.sin(this.yaw), cy = Math.cos(this.yaw), sm = (x, a, b) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
+    const sy = Math.sin(yaw), cy = Math.cos(yaw), sm = (x, a, b) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
     // ---- how you move, a touch softened (looks only): the body follows a change of direction instead of jumping to it
-    const V = this._mv || (this._mv = { x: 0, z: 0, ax: 0, az: 0, hip: 0, back: 0, sp: 0, yaw: this.yaw, turn: 0, land: 0, air: 0 }), vk = 1 - Math.exp(-dt * 30), ox = V.x, oz = V.z;
+    const V = this._mv || (this._mv = { x: 0, z: 0, ax: 0, az: 0, hip: 0, back: 0, sp: 0, yaw, turn: 0, land: 0, air: 0 }), vk = 1 - Math.exp(-dt * 30), ox = V.x, oz = V.z;
     if (this.velEst.length() < 30) { V.x = lerp(V.x, this.velEst.x, vk); V.z = lerp(V.z, this.velEst.z, vk); }
     const ak = 1 - Math.exp(-dt * 9), idt = 1 / Math.max(dt, 0.004); V.ax = lerp(V.ax, clamp((V.x - ox) * idt, -40, 40), ak); V.az = lerp(V.az, clamp((V.z - oz) * idt, -40, 40), ak);
-    V.turn = lerp(V.turn, clamp(wrapAngle(this.yaw - V.yaw) * idt, -9, 9), ak); V.yaw = this.yaw;
+    V.turn = lerp(V.turn, clamp(wrapAngle(yaw - V.yaw) * idt, -9, 9), ak); V.yaw = yaw;
     if (V.air > 0.05 && this.yOff <= 0.02) V.land = Math.min(1, 0.35 + V.air * 0.5); V.air = this.yOff > 0.02 ? Math.max(V.air, this.yOff) : 0; V.land = Math.max(0, V.land - dt * 4.5);
-    if (this.velEst.length() < 30) V.sp = lerp(V.sp, Math.hypot(this.velEst.x, this.velEst.z), 1 - Math.exp(-dt * 26)); // (its own smoothing: turning around never slows the legs)
+    if (this.velEst.length() < 30) { const to = Math.hypot(this.velEst.x, this.velEst.z), d = V.sp - to, q = ((V.sv || 0) + 30 * d) * dt, e = Math.exp(-30 * dt); V.sp = Math.max(0, to + (d + q) * e); V.sv = ((V.sv || 0) - 30 * q) * e; } // (its own smoothing: turning around never slows the legs)
     const speed = Math.min(8, V.sp), along = V.x * sy + V.z * cy, across = V.x * cy - V.z * sy;
     // ---- legs: the hips point the way you go and the feet step along that line; going backward the same stride runs in reverse
     if (speed > 0.5) {
@@ -837,7 +860,7 @@ class Fighter {
           // reach forward and down, tuck, over the shoulder, and up onto the feet already running; applied after the smoothing below
           const tuck = sm(p, 0.04, 0.26) * (1 - sm(p, 0.56, 0.88)), x = clamp((p - 0.07) / 0.68, 0, 1), k = x * x * x * (x * (x * 6 - 15) + 10) * 0.45 + x * x * (3 - 2 * x) * 0.55;
           const dl = Math.hypot(fa, sa) || 1;
-          const tl = sa < -0.1 ? -0.38 : 0.38, ct = Math.cos(tl), st = Math.sin(tl); // over one shoulder, not straight over the head
+          const tl = a.over || (a.over = sa < -0.1 ? -0.38 : 0.38), ct = Math.cos(tl), st = Math.sin(tl); // over one shoulder, not straight over the head
           this._roll = { ax: (fa * ct - sa * st) / dl, az: (sa * ct + fa * st) / dl, ang: TAU * k, s: tuck };
           const reach = sm(p, 0, 0.14) * (1 - sm(p, 0.2, 0.38)), out = sm(p, 0.6, 0.92); // out = one foot under you, the other stepping
           LL.set(lerp(LL.x * 0.4, -2.05, tuck) - 0.5 * out * (1 - tuck), 0, 0.05); LR.set(lerp(LR.x * 0.4, -1.8, tuck) + 0.35 * out * (1 - tuck), 0, -0.05);
@@ -949,8 +972,20 @@ class Fighter {
     const fast = a && (a.kind !== 'drink');
     this._step = fast || this._reel || this.yOff > 0.05 ? 15 : lerp(this._step || 15, speed > 0.4 ? 55 : 15, 1 - Math.exp(-dt * 7)); // (the stride itself is followed closely, or it would lose its shape)
     const kst = 1 - Math.exp(-dt * this._step), kk = 1 - Math.exp(-dt * (fast || this._reel ? 34 : this.free.L ? 30 : 15)), kp = this.prep || this.charging ? 1 - Math.exp(-dt * 26) : kk;
+    // a melee weapon has weight: outside the blow itself it glides after its place (speed never jumps), so the end of a swing, a stop or a start never jerks. During wind-up and blow it is exact.
+    const inBlow = snap && !(this._sw && this._sw.t > swingWindow(this._sw.at)[1] && !(a.anim === 'leap' || a.anim === 'gspin')), wv = this._wv || (this._wv = new Array(this._joints.length).fill(0)), wm = this.prep || this.charging || this.blocking || this._reel || this.bounce > 0 ? 44 : fast ? 38 : 24, we = Math.exp(-wm * dt), wi = 1 / Math.max(dt, 0.002);
+    // a blow that does not begin where the weapon is (a quick click starts a moment into its wind-up; a spin is held out at once): the weapon catches up with it within the wind-up instead of jumping there
+    const io = this._io || (this._io = { o: new Array(this._joints.length).fill(0), v: new Array(this._joints.length).fill(0), k: 0, w: 40 }), bkey = inBlow ? this._fromKey : 0, begin = bkey && io.k !== bkey; this._blow = inBlow; io.k = bkey;
+    if (begin) io.w = clamp(5.5 / Math.max(0.01, this._sw ? swingWindow(this._sw.at)[0] - this._sw.t : 0.13), 36, 75); const ie = Math.exp(-io.w * dt);
     for (let i = 0; i < this._joints.length; i++) {
       const [o, k] = this._joints[i]; const tgt = o[k], prev = this._prev[i], held = (i >= 15 && i <= 17) || (i >= 21 && i <= 23);
+      if (M && !this._roll && (held || i >= 28)) {
+        let v; if (inBlow) { if (begin) { io.o[i] = o instanceof THREE.Euler ? wrapAngle(prev - tgt) : prev - tgt; io.v[i] = 0; } const q = (io.v[i] + io.w * io.o[i]) * dt; io.o[i] = (io.o[i] + q) * ie; io.v[i] = (io.v[i] - io.w * q) * ie; v = tgt + io.o[i]; wv[i] = clamp((tgt - prev) * wi, -25, 25); } else { const d = prev - tgt, q = (wv[i] + wm * d) * dt; v = tgt + (d + q) * we; wv[i] = (wv[i] - wm * q) * we; }
+        o[k] = v; this._prev[i] = v; continue;
+      }
+      if (i >= 12 && i <= 14 && !fast && !this._roll && !this._reel && !this.has('down')) { const o1 = 26, e1 = Math.exp(-o1 * dt), d = wrapAngle(prev - tgt), q = (wv[i] + o1 * d) * dt; o[k] = this._prev[i] = tgt + (d + q) * e1; wv[i] = (wv[i] - o1 * q) * e1; continue; } // (the lean into a start or a stop comes up gently, the weapon rides on it)
+      if (fast && !snap && a.anim !== 'palm' && !(this._roll && i >= 12 && i <= 14) && i !== 19 && i !== 20) { const d = o instanceof THREE.Euler && !held ? wrapAngle(prev - tgt) : prev - tgt, w = i < 6 || i === 24 || i === 25 ? 48 : 58, e1 = Math.exp(-w * dt), q = (wv[i] + w * d) * dt; o[k] = this._prev[i] = tgt + (d + q) * e1; wv[i] = (wv[i] - w * q) * e1; continue; } // (a skill's pose starts gently and is there just as soon; a shot from the bare hand goes at once, so that hand hurries)
+      wv[i] = 0;
       const s = held || i >= 28 ? (snap ? 1 : kp) : (i < 6 || i === 19 || i === 24 || i === 25) && kst > kk ? kst : kk;
       const v = o instanceof THREE.Euler && !held ? prev + wrapAngle(tgt - prev) * s : lerp(prev, tgt, s);
       o[k] = v; this._prev[i] = v;
@@ -961,11 +996,15 @@ class Fighter {
       const r = this._roll, sq = 1 - 0.08 * r.s;
       const q = Fighter._rq || (Fighter._rq = new THREE.Quaternion()), ax = Fighter._ra || (Fighter._ra = new THREE.Vector3());
       q.setFromAxisAngle(ax.set(r.ax, 0, r.az), r.ang);
-      b.quaternion.copy(q); b.scale.set(1, sq, 1);
+      // (out of a swing or a lean the body goes over into the roll, it is not put upright first)
+      const w0 = this._rw || (this._rw = { n: 0, c: 0, q: new THREE.Quaternion(), i: new THREE.Quaternion(), p: new V3() }), turn = Fighter._rt || (Fighter._rt = new THREE.Quaternion()); if (w0.n !== a.n) { w0.n = a.n; w0.c = 0; w0.q.copy(this._bq || turn.identity()); w0.p.copy(this._bp || w0.p.set(0, 0, 0)); }
+      w0.c += dt * 30; const wk = (1 + w0.c) * Math.exp(-w0.c); q.multiply(w0.i.identity().slerp(w0.q, wk)); b.quaternion.copy(q); b.scale.set(1, sq, 1);
       const P0 = new THREE.Vector3(0, 0.93 * sq, 0), RP = P0.clone().applyQuaternion(q);
       b.position.set(P0.x - RP.x, P0.y - RP.y - 0.4 * r.s, P0.z - RP.z);
+      b.position.addScaledVector(w0.p, wk);
       this._prev[12] = b.rotation.x; this._prev[13] = b.rotation.y; this._prev[14] = b.rotation.z; this._prev[19] = b.position.y; this._prev[20] = b.position.z;
     }
+    else { (this._bq || (this._bq = new THREE.Quaternion())).copy(b.quaternion); (this._bp || (this._bp = new V3())).copy(b.position); }
     // potions: bottles on the belt, the bottle in hand while drinking, a soft green glow while healing
     for (let i = 0; i < 3; i++) this.beltPots[i].visible = i < this.potions;
     this.drinkShow = Math.max(0, (this.drinkShow || 0) - dt);
@@ -975,7 +1014,7 @@ class Fighter {
     if (M && M.grip) { const w = M.grip[this.blocking ? 1 : !a && !this.charging && !this.prep ? 0 : M.grip[3] && (a ? this._sw && this._sw.name !== 'poke' : M.charge !== 'poke') ? 3 : 2], g = this._gr && this._gr.w === M ? this._gr : (this._gr = { w: M, r: w[0], l: w[1] }), k = 1 - Math.exp(-dt * 16), s = this.wsets[this.wid].gk || 1; g.r = lerp(g.r, w[0], k); g.l = lerp(g.l, w[1], k); this.gripAt = g.r * s; this.gripL = g.l * s;
       if (g.l < g.r && !this.has('down')) { const u = (Fighter._gu || (Fighter._gu = new V3())).set(0, 0, 1).applyQuaternion(H.quaternion), z = H.position.z + u.z * this.gripL; if (z < 0.1) H.position.z += 0.1 - z; } } // (the lower hand stays in front of the hip: a thrust is drawn back beside the body, not behind it)
     // (the hands slide along the shaft)
-    pointGun(this, dt); this.reachGrips(); tossHeld(this); this.moveSkirt(dt, speed);
+    pointGun(this, dt); this.reachGrips(); tossHeld(this); this.settleArms(dt); this.moveSkirt(dt, speed);
     // a thrown weapon is gone from the hand for a moment, then the next one is drawn
     const gone = (up && a.anim === 'climb' && !this.twohand) || !!(a && isThrow(a.anim) && (this.wid === 'hatchet' || this.wid === 'spear') && a.events.length && a.t > a.events[0].at && a.t < a.events[0].at + 0.22) || (this.wid === 'hatchet' && this.axeCd > 0.12 && this.aiming && !(a && (a.kind === 'ability' || (a.events.length && a.t <= a.events[0].at)))); // (the hand is empty until the next axe is ready)
     if (M) for (const r of this.wsets[this.wid].roots) if (r.parent !== this.armL.userData.anchor) r.visible = !gone;

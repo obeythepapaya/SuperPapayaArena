@@ -40,7 +40,7 @@ const Gait = (() => {
     void: { cad: 1.02, len: 1.03, crouch: 0.15, lean: 0.21, sway: 0.045, twist: 0.2, bob: 0.75, arm: 0.6, wide: 0.03, claw: 1 }
   };
   for (const k in STYLE) STYLE[k] = { ...BASE, ...STYLE[k] };
-  const of = (f) => STYLE[f.wid] || BASE, THIGH = 0.48, SHIN = 0.42, O = [{}, {}];
+  const of = (f) => STYLE[f.wid] || BASE, THIGH = 0.48, SHIN = 0.42, O = [{}, {}], W7 = [0.06, 0.13, 0.195, 0.23, 0.195, 0.13, 0.06];
   // how high the hips are over the lower foot
   const stand = (LL, LR, KL, KR) => Math.max(THIGH * Math.cos(LL.x) + SHIN * Math.cos(LL.x + KL.x), THIGH * Math.cos(LR.x) + SHIN * Math.cos(LR.x + KR.x)) - THIGH - SHIN;
   // walk = the stride as an angle (a foot lands at 90 and at 270 degrees); go, run = 0 to 1; amp = how much of a full stride
@@ -48,9 +48,11 @@ const Gait = (() => {
     const S = of(f), u = walk / TAU - 0.75, toe = f._toe || (f._toe = [0, 0]), c = S.crouch * go * (0.6 + 0.4 * run), k = amp * S.len * (back ? 0.8 : 1);
     for (const [i, s] of [[0, 0], [1, 0.5]]) { const o = O[i], m = (n) => lerp(at(CURVE.walk[n], u + s), at(CURVE.run[n], u + s), run); o.h = m('hip') * k; o.k = m('knee') * lerp(1, k, 0.6) * Math.min(1, amp * 1.6); toe[i] = m('toe') * go * (back ? -0.3 : 1); }
     LL.x = -O[0].h - c; LR.x = -O[1].h - c; KL.x = O[0].k + c * 1.9; KR.x = O[1].k + c * 1.9;
-    // the hips come down on a landing foot, rise over it and, running, leave the ground for a moment
-    const h = (((u * 2) % 1) + 1) % 1, fly = h > 0.7 ? Math.sin((h - 0.7) / 0.3 * Math.PI) : 0;
-    return stand(LL, LR, KL, KR) * lerp(1, S.bob, 0.5) + fly * 0.045 * run * S.bob * amp;
+    // the hips come down on a landing foot, rise over it and, running, leave the ground for a moment. Spread over a good part of the step: the bare curve drops an inch within one frame as the weight changes feet, and a big weapon jerks with it
+    let y = 0; for (let n = -3; n <= 3; n++) { const v = u + n * 0.043, w = W7[n + 3], h = (((v * 2) % 1) + 1) % 1, s = [0, 0, 0, 0];
+      for (const [i, q] of [[0, 0], [1, 0.5]]) { s[i] = -lerp(at(CURVE.walk.hip, v + q), at(CURVE.run.hip, v + q), run) * k - c; s[i + 2] = lerp(at(CURVE.walk.knee, v + q), at(CURVE.run.knee, v + q), run) * lerp(1, k, 0.6) * Math.min(1, amp * 1.6) + c * 1.9; }
+      y += w * (Math.max(THIGH * Math.cos(s[0]) + SHIN * Math.cos(s[0] + s[2]), THIGH * Math.cos(s[1]) + SHIN * Math.cos(s[1] + s[3])) - THIGH - SHIN) * lerp(1, S.bob, 0.5) + w * (h > 0.7 ? Math.sin((h - 0.7) / 0.3 * Math.PI) : 0) * 0.045 * run * S.bob * amp; }
+    return y;
   }
   return { of, legs, stand, STYLE };
 })();

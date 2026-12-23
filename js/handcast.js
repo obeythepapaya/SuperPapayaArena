@@ -23,7 +23,7 @@ function palmPose(f, dt, P) { // P: the pose of this frame {U, H, aL, eL, head};
   if (!g && !s) { f._palm = 0; return 0; }
   const at = a && a.events && a.events.length ? a.events[0].at : 0, own = a && (a.anim === 'palm' || (s && a.anim === 'cast')), out = a && REACH_OUT.has(a.anim) && a.t > at - 0.09 && a.t < at + (a.anim === 'vOrb' ? 0.3 : 0.1);
   if (own || ((f.prep || f.charging) && !a)) f._palmT = PALM.hold; else f._palmT = Math.max(0, (f._palmT || 0) - dt);
-  const dy = wrapAngle(aimYawOf(f) - f.yaw), want = f.alive && !f.blocking && !f.channeling && !f._roll && !f.has('down') && !f.has('stun') && (out || own || (!a && f._palmT > 0)) && Math.abs(dy) < 1.5 ? 1 : 0;
+  const dy = wrapAngle(aimYawOf(f) - (f.seenYaw ?? f.yaw)), want = f.alive && !f.blocking && !f.channeling && !f._roll && !f.has('down') && !f.has('stun') && (out || own || (!a && f._palmT > 0)) && Math.abs(dy) < 1.5 ? 1 : 0;
   f._palm = lerp(f._palm || 0, want, 1 - Math.exp(-dt * (want ? PALM.up : a ? 16 : PALM.down))); if (f._palm < 0.004) { f._palm = 0; f._kick = 0; return 0; }
   const w = f._palm, pitch = Math.asin(clamp(f.aimDir.y || 0, -0.9, 0.9)), k = own || out ? a.t - at : 9, big = a && a.kind === 'heavy' ? 1.5 : 1;
   // the elbow draws back a little, snaps straight as the shot goes, is thrown up by it and settles

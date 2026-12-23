@@ -36,7 +36,7 @@ const Opt = {
   save() { try { localStorage.setItem(this.KEY, JSON.stringify({ ...this.v, keys: Keys.map })); } catch (e) { } this.apply(); },
   apply() {
     const c = $('cross'), v = this.v; c.classList.toggle('dot', v.cross === 'dot'); c.classList.toggle('circle', v.cross === 'circle'); c.style.setProperty('--cc', v.crossCol); c.style.setProperty('--cs', v.crossSize);
-    document.querySelectorAll('[data-k]').forEach(e => { e.textContent = Keys.label(e.dataset.k); }); if (G.player && G.state !== 'menu') { try { buildSlots(); } catch (e) { } }
+    document.querySelectorAll('kbd[data-k]').forEach(e => { e.textContent = Keys.label(e.dataset.k); }); if (G.player && G.state !== 'menu') { try { buildSlots(); } catch (e) { } }
     $('fpsN').style.display = v.fps ? '' : 'none'; if (v.fps) this.count();
   },
   // which numbers float over the fighters (words such as DODGE or EXHAUSTED always do)

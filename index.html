@@ -409,6 +409,9 @@
   .brk { width:8px; } #modeSlotGear .brk { flex-basis:100%; width:0; height:0; } .gpT.ws { grid-template-columns:repeat(5,1fr); } @media (max-width:640px){ .gpT.ws { grid-template-columns:repeat(3,1fr); } }
   #modeSlotGear.shut #modeRow { display:none !important; } #modeSlotGear #modeRow { margin:10px 0 0; flex-wrap:wrap; }
   @media (max-width:640px){ #load { grid-template-columns:1fr; } }
+  /* the drawn skill pictures (icons.js) */
+  .ski { display:inline-block; width:1.6em; height:1.6em; vertical-align:middle; flex:none; } .sIcon .ski, .aS span .ski { width:100%; height:100%; } .aS span { position:absolute; inset:0; display:flex; }
+  .lwK > span .ski { width:54px; height:54px; } .tl > span .ski { width:58px; height:58px; } .trI .ski { width:64px; height:64px; } .kS .ski { width:44px; height:44px; } .ndI .ski { width:100%; height:100%; } .skic .ski { width:40px; height:40px; }
   .slot.follow { border-color:#fff; animation:fol .5s infinite alternate; } @keyframes fol { from { box-shadow:0 0 6px #ffb84a; } to { box-shadow:0 0 22px #ffd98a, inset 0 0 14px rgba(255,190,80,.6); } }
 </style>
 </head>
@@ -417,7 +420,7 @@
 
 <div id="menu">
   <h1>PAPAYA ARENA</h1>
-  <div class="tag">Free in your browser · nothing to download · <span id="ver">v81-all</span></div>
+  <div class="tag">Free in your browser · nothing to download · <span id="ver">v84-all</span></div>
   <div id="devMenu" style="display:none"></div>
   <button class="btn" id="newVer" type="button" style="display:none;margin:8px auto 0">New version is out: click to update</button>
   <!-- 1. start screen -->
@@ -616,45 +619,45 @@
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="js/util.js?v=401a"></script>
-<script src="js/sound.js?v=401a"></script>
-<script src="js/music.js?v=401a"></script>
-<script src="js/map.js?v=401a"></script>
-<script src="js/arenas.js?v=401a"></script>
-<script src="js/crags.js?v=401a"></script>
-<script src="js/swing.js?v=401a"></script><script src="js/gait.js?v=401a"></script>
-<script src="js/weapons.js?v=401a"></script>
-<script src="js/weapons2.js?v=401a"></script>
-<script src="js/weapons3.js?v=401a"></script>
-<script src="js/trees.js?v=401a"></script>
-<script src="js/fighter.js?v=401a"></script>
-<script src="js/models2.js?v=401a"></script>
-<script src="js/outfit.js?v=401a"></script>
-<script src="js/paintdata.js?v=401a"></script><script src="js/mapdata.js?v=401a"></script><script src="js/paint.js?v=401a"></script>
-<script src="js/humandata.js?v=401a"></script>
-<script src="js/human.js?v=401a"></script><script src="js/cloth.js?v=401a"></script>
-<script src="js/ai.js?v=401a"></script>
-<script src="js/skillfx.js?v=401a"></script>
-<script src="js/power.js?v=401a"></script>
-<script src="js/samples.js?v=401a"></script>
-<script src="js/poise.js?v=401a"></script>
-<script src="js/effects.js?v=401a"></script>
-<script src="js/throws.js?v=401a"></script>
-<script src="js/voidfx.js?v=401a"></script>
-<script src="js/greatarms.js?v=401a"></script>
-<script src="js/pylon.js?v=401a"></script>
-<script src="js/terrain.js?v=401a"></script>
-<script src="js/climb.js?v=401a"></script>
-<script src="js/noclip.js?v=401a"></script>
-<script src="js/icefx.js?v=401a"></script>
-<script src="js/net.js?v=401a"></script>
-<script src="js/perf.js?v=401a"></script>
-<script src="js/game.js?v=401a"></script>
-<script src="js/musket.js?v=401a"></script><script src="js/handcast.js?v=401a"></script><script src="js/reel.js?v=401a"></script><script src="js/sounds3.js?v=401a"></script><script src="js/sounds4.js?v=401a"></script>
-<script src="js/skins.js?v=401a"></script>
-<script src="js/options.js?v=401a"></script>
-<script src="js/treeui.js?v=401a"></script>
-<script src="js/hudedit.js?v=401a"></script>
-<script src="js/version.js?v=401a"></script>
+<script src="js/util.js?v=404a"></script>
+<script src="js/sound.js?v=404a"></script>
+<script src="js/music.js?v=404a"></script>
+<script src="js/map.js?v=404a"></script>
+<script src="js/arenas.js?v=404a"></script>
+<script src="js/crags.js?v=404a"></script>
+<script src="js/swing.js?v=404a"></script><script src="js/gait.js?v=404a"></script>
+<script src="js/weapons.js?v=404a"></script>
+<script src="js/weapons2.js?v=404a"></script>
+<script src="js/weapons3.js?v=404a"></script>
+<script src="js/trees.js?v=404a"></script>
+<script src="js/fighter.js?v=404a"></script>
+<script src="js/models2.js?v=404a"></script>
+<script src="js/outfit.js?v=404a"></script>
+<script src="js/paintdata.js?v=404a"></script><script src="js/mapdata.js?v=404a"></script><script src="js/paint.js?v=404a"></script>
+<script src="js/humandata.js?v=404a"></script>
+<script src="js/human.js?v=404a"></script><script src="js/cloth.js?v=404a"></script>
+<script src="js/ai.js?v=404a"></script>
+<script src="js/skillfx.js?v=404a"></script>
+<script src="js/power.js?v=404a"></script>
+<script src="js/samples.js?v=404a"></script>
+<script src="js/poise.js?v=404a"></script>
+<script src="js/effects.js?v=404a"></script>
+<script src="js/throws.js?v=404a"></script>
+<script src="js/voidfx.js?v=404a"></script>
+<script src="js/greatarms.js?v=404a"></script>
+<script src="js/pylon.js?v=404a"></script>
+<script src="js/terrain.js?v=404a"></script>
+<script src="js/climb.js?v=404a"></script>
+<script src="js/noclip.js?v=404a"></script>
+<script src="js/icefx.js?v=404a"></script><script src="js/icons.js?v=404a"></script>
+<script src="js/net.js?v=404a"></script>
+<script src="js/perf.js?v=404a"></script>
+<script src="js/game.js?v=404a"></script>
+<script src="js/musket.js?v=404a"></script><script src="js/handcast.js?v=404a"></script><script src="js/reel.js?v=404a"></script><script src="js/sounds3.js?v=404a"></script><script src="js/sounds4.js?v=404a"></script>
+<script src="js/skins.js?v=404a"></script>
+<script src="js/options.js?v=404a"></script>
+<script src="js/treeui.js?v=404a"></script>
+<script src="js/hudedit.js?v=404a"></script>
+<script src="js/version.js?v=404a"></script>
 </body>
 </html>

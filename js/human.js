@@ -236,7 +236,7 @@ const Human = (() => {
     obj.quaternion.copy(this.upper.quaternion).multiply(arm.quaternion).multiply(arm.userData.low.quaternion).multiply(h.quaternion).invert().multiply(q);
   };
   // An arm would cut through the chest or the head (seen last frame): the shoulders turn along with the weapon, as in a real swing, and the hands go out a little.
-  const K = { q: new THREE.Quaternion(), e: new THREE.Euler(), g: [new THREE.Vector3(), new THREE.Vector3()], p: new THREE.Vector3(), v: new THREE.Vector3(), o: new THREE.Vector3(), s: new THREE.Vector3(), u: new THREE.Vector3(), f: new THREE.Vector3(), out: new THREE.Vector3(), h0: new THREE.Vector3(), h1: new THREE.Vector3(), h2: new THREE.Vector3() }, TURNS = [0, -0.25, 0.25, -0.5, 0.5, -0.75, 0.75], SWING = [0, -0.7, 0.7, -1.4, 1.4];
+  const K = { q: new THREE.Quaternion(), e: new THREE.Euler(), g: [new THREE.Vector3(), new THREE.Vector3()], p: new THREE.Vector3(), v: new THREE.Vector3(), o: new THREE.Vector3(), s: new THREE.Vector3(), u: new THREE.Vector3(), f: new THREE.Vector3(), out: new THREE.Vector3(), h0: new THREE.Vector3(), h1: new THREE.Vector3(), h2: new THREE.Vector3() }, TURNS = [0, -0.25, 0.25, -0.5, 0.5, -0.75, 0.75], SWING = [0, -0.7, 0.7, -1.4, 1.4], PUSH = [0, 0.1, 0.2];
   // how deep this arm would sit in the body with its hand at [g] (body space) and the chest turned by K.q, the elbow at its best
   function cuts(f, arm, g, fem) {
     const S = arm.userData.rest, A = f.armLen[0], B = f.armLen[1] + 0.06, v = K.v.copy(g); v.y -= WAIST; v.applyQuaternion(K.q); v.y += WAIST; v.sub(S); let d = v.length(); if (d < 0.05) return 0.3; v.divideScalar(d); const over = Math.max(0, d - A - B); d = clamp(d, 0.12, (A + B) * 0.995);
@@ -247,14 +247,19 @@ const Human = (() => {
   const H3 = Human;
   Fighter.prototype.turnIn = function () {
     const U = this.upper.rotation, h = this.hold, dt = clamp(G.time - (this._tiT || 0), 0, 0.05), fem = this.look && this.look.body === 1, both = this.twohand && !this.handPot.visible && !(this._one > 0.4) && !(this.free && (this.free.L || this.free.R)); this._tiT = G.time;
-    const bad = Math.max(this.armR.userData.bad || 0, both ? this.armL.userData.bad || 0 : 0); let best = 0, out = 0;
+    const bad = Math.max(this.armR.userData.bad || 0, both ? this.armL.userData.bad || 0 : 0), N = this._tn || (this._tn = { c: [], w: '', a: false, v: 0, u: 0 }); let best = 0, out = 0;
     if ((bad > 0.03 || Math.abs(this._ti || 0) > 0.02 || this._to > 0.01) && !this.has('down') && !(this._near === false && !this.isPlayer)) {
       const gs = this.twohand && this.grips ? this.grips : [0], n = both ? 2 : 1; let low = 1e9; K.out.set(0, 0, 1).applyQuaternion(this.upper.quaternion); K.out.y = 0; K.out.normalize();
-      for (const push of both && this.act ? [0, 0.1, 0.2] : [0, 0.1]) { for (let i = 0; i < n; i++) K.g[i].set(0, 0, i ? (this.gripL ?? gs[1]) : this.twohand ? (this.gripAt ?? gs[0]) : 0).applyQuaternion(h.quaternion).add(h.position).addScaledVector(K.out, push);
-        for (const w of TURNS) { K.q.setFromEuler(K.e.set(U.x, U.y + w, U.z, U.order)).invert(); let c = cuts(this, this.armR, K.g[0], fem); if (n > 1) c = Math.max(c, cuts(this, this.armL, K.g[1], fem)) + 0; const cost = c * 24 + Math.abs(w) * 0.3 + Math.abs(w - (this._ti || 0)) * 0.2 + push * 1.6; if (cost < low) { low = cost; best = w; out = push; } } }
-    }
-    const k = 1 - Math.exp(-dt * (this.act ? 24 : 9)); this._ti = lerp(this._ti || 0, best, k); this._to = lerp(this._to || 0, out, k); if (Math.abs(this._ti) < 0.004 && this._to < 0.003) return;
-    if (this._to > 0.003) h.position.addScaledVector(K.out.set(0, 0, 1).applyQuaternion(this.upper.quaternion), this._to); U.y += this._ti; this.head.rotation.y = clamp(this.head.rotation.y - this._ti * 0.85, -1, 1);
+      const up = 1 - Math.exp(-dt * 14), dn = 1 - Math.exp(-dt * 1.1), nP = both && this.act ? 3 : 2; let j = 0; if (N.w !== this.wid || N.a !== !!this.act) { N.w = this.wid; N.a = !!this.act; N.c.length = 0; }
+      for (let pi = 0; pi < nP; pi++) { const push = PUSH[pi]; for (let i = 0; i < n; i++) K.g[i].set(0, 0, i ? (this.gripL ?? gs[1]) : this.twohand ? (this.gripAt ?? gs[0]) : 0).applyQuaternion(h.quaternion).add(h.position).addScaledVector(K.out, push);
+        for (const w of TURNS) { K.q.setFromEuler(K.e.set(U.x, U.y + w, U.z, U.order)).invert(); let c = cuts(this, this.armR, K.g[0], fem); if (n > 1) c = Math.max(c, cuts(this, this.armL, K.g[1], fem)) + 0; const m = N.c[j], x = c * 24; N.c[j++] = m === undefined || this.act ? x : lerp(m, x, x > m ? up : dn); } }
+      // carried along, each way to stand is judged by its worst moment of the last strides: the chest turns once and stays, instead of a little with every step
+      const nW = TURNS.length, cost = (i) => N.c[i] + Math.abs(TURNS[i % nW]) * 0.3 + Math.abs(TURNS[i % nW] - (this._ti || 0)) * 0.2 + PUSH[(i / nW) | 0] * 1.6; let bi = 0; for (let i = 0; i < j; i++) { const c = cost(i); if (c < low) { low = c; bi = i; } }
+      best = TURNS[bi % nW]; out = PUSH[(bi / nW) | 0];
+    } else if (N.c.length) N.c.length = 0;
+    { const o = this.act ? 42 : 11, e = Math.exp(-o * dt); let d = (this._ti || 0) - best, q = (N.v + o * d) * dt; this._ti = best + (d + q) * e; N.v = (N.v - o * q) * e; d = (this._to || 0) - out; q = (N.u + o * d) * dt; this._to = Math.max(0, out + (d + q) * e); N.u = (N.u - o * q) * e; } // (its speed never jumps either)
+    if (Math.abs(this._ti) < 0.0005 && this._to < 0.0005) return;
+    if (this._to > 0.0005) h.position.addScaledVector(K.out.set(0, 0, 1).applyQuaternion(this.upper.quaternion), this._to); U.y += this._ti; this.head.rotation.y = clamp(this.head.rotation.y - this._ti * 0.85, -1, 1);
   };
   const reach = Fighter.prototype.reachGrips;
   Fighter.prototype.reachGrips = function () {
@@ -266,7 +271,7 @@ const Human = (() => {
     const P0 = K.h0.copy(this.hold.position), mk = 1 - Math.exp(-clamp(G.time - (this._msT || 0), 0, 0.2) * 30); this._msT = G.time;
     if (this.twohand && this.grips && !(this.free && (this.free.R || this.free.L))) for (let i = 0; i < 9; i++) { const a = this.armR.userData.miss, b = this.armL.userData.miss, m = this.handPot.visible || this._one > 0.05 || a.lengthSq() > b.lengthSq() ? a : b; if (m.length() < 0.012) break; this.hold.position.sub(m); reach.call(this); }
     // (outside a blow that comes and goes gently: at the edge of the reach it would tremble from frame to frame)
-    { const d = K.h1.copy(this.hold.position).sub(P0), e = this._ms || (this._ms = d.clone()); const held = this._palm > 0.02; if ((this.act && !held) || this.gun) e.copy(d); else { e.lerp(d, held ? mk * 0.22 : mk); if (K.h2.copy(d).sub(e).lengthSq() > 9e-6) { this.hold.position.copy(P0).add(e); reach.call(this); } } }
+    { const d = K.h1.copy(this.hold.position).sub(P0), e = this._ms || (this._ms = d.clone()); const held = this._palm > 0.02; if ((this.act && !held) || this.gun) e.copy(d); else { e.lerp(d, held ? mk * 0.22 : mk); if (K.h2.copy(d).sub(e).lengthSq() > 2.5e-7) { this.hold.position.copy(P0).add(e); reach.call(this); } } }
     this._shaft = null;
     // feet stay level on the ground as far as an ankle allows
     const air = this._roll || this.has('down') || this.yOff > 0.1; const tp = this._toe; for (const l of [this.legL, this.legR]) { const t = l.rotation.x + l.userData.low.rotation.x; l.userData.foot.rotation.x = air ? 0.35 : clamp(-(t + this.body.rotation.x * 0.8) * 0.85 + (tp && !this.act ? tp[l === this.legL ? 0 : 1] : 0), -0.75, 0.85); }

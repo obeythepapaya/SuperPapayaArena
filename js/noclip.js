@@ -34,8 +34,11 @@
   // What the legs and the body push the weapon away by comes and goes gently, never from one frame to the next (else the weapon flickers on the run): two easings in a row, quick in a blow
   const V0 = new THREE.Vector3(), QB = new THREE.Quaternion();
   const glide = (f, H, Q) => {
-    let o = f._ng; if (!o || o.w !== f.wid || G.time - o.at > 0.25 || G.time < o.at) o = f._ng = { w: f.wid, at: G.time, p1: new THREE.Vector3(), p2: new THREE.Vector3(), q1: new THREE.Quaternion(), q2: new THREE.Quaternion(), fresh: 1 };
-    V0.copy(H).sub(HP); QB.copy(QP).invert().premultiply(Q); const k = o.fresh ? 1 : 1 - Math.exp(-(G.time - o.at) * (f.act ? 90 : 34)); o.at = G.time; o.fresh = 0;
+    let o = f._ng; if (!o || o.w !== f.wid || G.time - o.at > 0.25 || G.time < o.at) o = f._ng = { w: f.wid, at: G.time, p1: new THREE.Vector3(), p2: new THREE.Vector3(), q1: new THREE.Quaternion(), q2: new THREE.Quaternion(), e: new THREE.Vector3(), r: new THREE.Quaternion(), fresh: 1 };
+    V0.copy(H).sub(HP); QB.copy(QP).invert().premultiply(Q); if (QB.w < 0) QB.set(-QB.x, -QB.y, -QB.z, -QB.w);
+    // carried along, it keeps the room that the furthest knee of the stride needs, instead of being pushed out and coming back with every step
+    const w = !f.act ? 34 : f._roll ? 26 : f._blow ? 90 : 65; if (f.act || o.fresh) { o.e.copy(V0); o.r.copy(QB); } else { const dt = clamp(G.time - o.at, 0, 0.1), up = 1 - Math.exp(-dt * 40), slow = 1 - Math.exp(-dt * 0.9), le = o.e.length(), lr = Math.hypot(o.r.x, o.r.y, o.r.z); o.e.lerp(V0, le > 1e-4 && V0.dot(o.e) / le < le ? slow : up); o.r.slerp(QB, lr > 1e-4 && (QB.x * o.r.x + QB.y * o.r.y + QB.z * o.r.z) / lr < lr ? slow : up); V0.copy(o.e); QB.copy(o.r); }
+    const k = o.fresh ? 1 : 1 - Math.exp(-(G.time - o.at) * w); o.at = G.time; o.fresh = 0;
     o.p1.lerp(V0, k); o.p2.lerp(o.p1, k); o.q1.slerp(QB, k); o.q2.slerp(o.q1, k); H.copy(HP).add(o.p2); Q.copy(QP).premultiply(o.q2);
   }, HP = new THREE.Vector3(), QP = new THREE.Quaternion();
   const old = Fighter.prototype.reachGrips;

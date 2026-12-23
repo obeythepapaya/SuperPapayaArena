@@ -1222,7 +1222,7 @@ function updateHud(dt) {
     s.querySelector('.sCdT').textContent = cd > 0 ? (cd < 1 ? cd.toFixed(1) : Math.ceil(cd)) : '';
     s.classList.toggle('nomana', lacksMana(f, ab));
     s.classList.toggle('ready', cd <= 0); s.classList.toggle('queued', f.lineKeys().includes(k)); s.classList.toggle('loaded', !!(ab.loads && f.has(ab.loads)));
-    const fu = ab.follow && f.has('fu_' + k) && !(ab.follow.wait && f.act && f.act.t < ab.follow.wait); const lit = !!fu || bladeOut(f, ab); if (s._fu !== lit) { s._fu = lit; s.classList.toggle('follow', lit); /* (lit up: press it again) */ s.querySelector('.sIcon').textContent = fu ? ab.follow.icon : ab.icon; }
+    const fu = ab.follow && f.has('fu_' + k) && !(ab.follow.wait && f.act && f.act.t < ab.follow.wait); const lit = !!fu || bladeOut(f, ab); if (s._fu !== lit) { s._fu = lit; s.classList.toggle('follow', lit); /* (lit up: press it again) */ s.querySelector('.sIcon').innerHTML = fu ? ab.follow.icon : ab.icon; }
     if (fu) { s.querySelector('.sCdT').textContent = ''; s.querySelector('.sCd').style.height = '0%'; }
     s.classList.toggle('cool', cd > 0 && !fu);
   }
