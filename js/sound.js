@@ -38,7 +38,7 @@ const Sfx = {
     const n = this.chans = max >= want ? want : 2; if (this.end) this.end.disconnect(); this.live = [];
     try { c.destination.channelCount = Math.max(2, n); c.destination.channelInterpretation = n > 2 ? 'discrete' : 'speakers'; } catch (e) { }
     const G = (v) => { const g = c.createGain(); g.gain.value = v; return g; };
-    const strong = () => { const k = c.createDynamicsCompressor(); k.threshold.value = -9; k.knee.value = 6; k.ratio.value = 5; k.attack.value = 0.006; k.release.value = 0.16; k.channelCount = 2; k.channelCountMode = 'explicit'; const w = c.createWaveShaper(); w.curve = CLIP; const pre = G(0.5); k.connect(pre); pre.connect(w); return [k, w]; }; // (lets the first crack through, then holds it)
+    const strong = () => { const k = c.createDynamicsCompressor(); k.threshold.value = -9; k.knee.value = 6; k.ratio.value = 5; k.attack.value = 0.006; k.release.value = 0.16; k.channelCount = 2; k.channelCountMode = 'explicit'; const w = c.createWaveShaper(); w.curve = CLIP; const pre = G(0.5); k.connect(pre); pre.connect(w); const eq = (type, f, gain, q) => { const b = c.createBiquadFilter(); b.type = type; b.frequency.value = f; b.gain.value = gain; if (q) b.Q.value = q; return b; }, lo = eq('lowshelf', 130, -7), mud = eq('peaking', 190, -2.5, 0.8); lo.connect(mud); mud.connect(k); return [lo, w]; }; // (lets the first crack through, then holds it)
     this.master = G(this.volume); this.wet = G(0.16); this.hall = G(0.2); const echo = G(1);
     [this.wet, this.hall].forEach((w, i) => { const v = c.createConvolver(); v.buffer = this.rooms[i]; w.connect(v); v.connect(echo); });
     if (n === 2) { const [k, w] = strong(); this.master.connect(k); echo.connect(this.master); w.connect(c.destination); this.end = w; this.bus = null; this.lfe = null; this.music = G(1); this.music.connect(c.destination); return; }
@@ -133,6 +133,7 @@ const Sfx = {
   far_(dest, amount) { const s = this.ctx.createGain(); s.gain.value = amount * (dest.carry ?? 1); (dest.from || dest).connect(s); s.connect(this.hall); },
   // a drop of bass: a tone that falls from f0 to f1. Also goes to the bass speaker of a surround set
   sub(dest, t0, dur, f0, f1, vol) {
+    const gap = t0 - (this.subAt ?? -9); if (Math.abs(gap) > 0.05) { this.subK = gap < 0 ? 1 : 0.35 + 0.65 * Math.min(1, gap / 1.1); this.subAt = t0; } vol *= this.subK ?? 1; // (blow after blow: only the first one booms, the next ones are lighter)
     const c = this.ctx, s = c.createOscillator(), g = c.createGain(); s.frequency.setValueAtTime(f0, t0); s.frequency.exponentialRampToValueAtTime(f1, t0 + dur * 0.55);
     g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol, t0 + 0.004); g.gain.setTargetAtTime(0.0001, t0 + dur * 0.25, dur * 0.22); s.connect(g); g.connect(dest);
     if (this.lfe) { const l = c.createGain(); l.gain.value = 0.3 * (dest.carry ?? 0.6); g.connect(l); l.connect(this.lfe); } s.start(t0); s.stop(t0 + dur * 1.5);

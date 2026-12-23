@@ -5,12 +5,26 @@
 // Connection: PeerJS (WebRTC, browser to browser; peerjs.com only introduces the two browsers, and relays
 // if a router blocks a direct link). Nothing else is sent anywhere.
 const Net = (() => {
-  // RELAY_OK: no free relay (TURN) server works right now, so 'Hide my IP' is off and its checkbox hidden until one is set up
+  // RELAY_OK: false keeps 'Hide my IP' off and its checkbox hidden (it would send every match of that player through the relay)
   const RELAY_OK = false;
   const N = { active: false, isHost: false, isClient: false, mute: 0, name: '', hideIp: false };
   // "Hide my IP": only relayed connections (TURN). The other players then only ever see the relay server's address.
-  const ICE = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' }];
-  const peerOpts = () => (RELAY_OK && N.hideIp ? { debug: 0, config: { iceServers: ICE, iceTransportPolicy: 'relay' } } : { debug: 0 });
+  // The relay (Cloudflare TURN) helps when two browsers cannot reach each other: they always try the direct way first. A small gatekeeper
+  // (dev/relay/worker.mjs) gives each browser a login for a few hours, and none once the month's data limit is reached; then only the direct way is left.
+  const RELAY_URL = 'https://relay.obeythepapaya.workers.dev/', STUN = [{ urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'] }];
+  const ICE = N.ice = { iceServers: STUN, sdpSemantics: 'unified-plan' }; // (PeerJS reads this object each time it opens a link, so a login that comes later still counts)
+  let relayTill = 0, relayBusy = null;
+  function getRelay() { // -> resolves when there is an answer, never fails
+    if (relayBusy) return relayBusy; if (Date.now() < relayTill || !RELAY_URL) return Promise.resolve();
+    const ab = new AbortController(), tm = setTimeout(() => ab.abort(), 4000);
+    return relayBusy = fetch(RELAY_URL, { signal: ab.signal, credentials: 'omit', referrerPolicy: 'origin' }).then(r => r.json()).then(d => {
+      const l = (Array.isArray(d.iceServers) ? d.iceServers : []).map(x => ({ ...x, urls: [].concat(x.urls).filter(u => /^turns?:/.test(u) && !/:53\b/.test(u)) })).filter(x => x.urls.length && x.username);
+      ICE.iceServers = STUN.concat(l); N.relay = l.length ? 'ready' : d.closed || 'none'; relayTill = Date.now() + (l.length ? d.ttl * 500 : 60000); // (a new login after half its time)
+    }).catch(() => { N.relay = 'none'; relayTill = Date.now() + 30000; }).finally(() => { clearTimeout(tm); relayBusy = null; });
+  }
+  setInterval(() => { if (N.active) getRelay(); }, 60000); // (whoever runs a war for hours keeps a login that works)
+  const relaySoon = () => Promise.race([getRelay(), new Promise(r => setTimeout(r, 2500))]); // before joining: wait for it a moment, not longer
+  const peerOpts = () => { getRelay(); return { debug: 0, config: RELAY_OK && N.hideIp ? { ...ICE, iceTransportPolicy: 'relay' } : ICE }; };
   let hostPass = '';
   const PREFIX = 'superpapaya-arena-v1-';
   const CODE_CH = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -327,8 +341,8 @@ const Net = (() => {
     $$('mpMsg').textContent = 'Connecting…';
     const me0 = peer = new Peer(peerOpts());
     setTimeout(() => { if (peer === me0 && !N.active) { $$('mpMsg').textContent = `Could not reach game ${c}. Check the code, or ask the host to click Leave and Host again.`; leave(); } }, 15000);
-    peer.on('open', () => {
-      hostConn = peer.connect(PREFIX + c, { reliable: true });
+    peer.on('open', async () => {
+      await relaySoon(); if (peer !== me0) return; hostConn = peer.connect(PREFIX + c, { reliable: true });
       hostConn.on('open', () => {
         N.active = N.isClient = true; code = c; $$('mpMsg').textContent = '';
         showLobby(true); info('Connected · waiting for the host to start the match…');
@@ -793,10 +807,10 @@ const Net = (() => {
   function tryQueue(tok, mode, k, party) {
     return new Promise((res) => {
       const p = new Peer(peerOpts()); let done = false;
-      const fin = (r) => { if (done) return; done = true; clearTimeout(tm); try { p.destroy(); } catch (e) { } res(r); }, tm = setTimeout(() => fin('dead'), 7000);
+      const fin = (r) => { if (done) return; done = true; clearTimeout(tm); try { p.destroy(); } catch (e) { } res(r); }, tm = setTimeout(() => fin('dead'), 9500);
       p.on('error', (e) => fin(e.type === 'peer-unavailable' ? 'none' : 'net'));
-      p.on('open', () => {
-        const c = p.connect(qId(mode, k), { reliable: true });
+      p.on('open', async () => {
+        await relaySoon(); if (done) return; const c = p.connect(qId(mode, k), { reliable: true });
         c.on('open', () => c.send({ t: 'hello', name: N.name, wids: G.playerWeapons, picks: pickMap(), party: party || '' }));
         c.on('data', (d) => {
           if (done) { if (hostConn === c) fromHost(d); return; }
@@ -949,10 +963,10 @@ const Net = (() => {
   function tryJoinWar(tok, seat) {
     return new Promise((res) => {
       const p = new Peer(peerOpts()); let done = false;
-      const fin = (r) => { if (done) return; done = true; clearTimeout(tm); if (r !== 'ok') try { p.destroy(); } catch (e) { } res(r); }, tm = setTimeout(() => fin('dead'), 7000);
+      const fin = (r) => { if (done) return; done = true; clearTimeout(tm); if (r !== 'ok') try { p.destroy(); } catch (e) { } res(r); }, tm = setTimeout(() => fin('dead'), 9500);
       p.on('error', (e) => fin(e.type === 'peer-unavailable' ? 'none' : 'net'));
-      p.on('open', () => {
-        const c = p.connect(warId(), { reliable: true }); gearSent = gearNow();
+      p.on('open', async () => {
+        await relaySoon(); if (done) return; const c = p.connect(warId(), { reliable: true }); gearSent = gearNow();
         c.on('open', () => c.send({ t: 'hello', name: N.name, wids: G.playerWeapons, picks: pickMap(), seat }));
         c.on('data', (d) => {
           if (done) { if (hostConn === c) { lastWord = performance.now(); fromHost(d); } return; }
@@ -993,7 +1007,7 @@ const Net = (() => {
     if (N.isClient) takeOver(); N.active = N.isHost = false; openWar(); G.msg('NO CONNECTION', emptyWar() ? 'Nobody can join you right now' : 'You are playing with bots only', 4);
   }
   function openWar() { if (inMatch()) return; G.world = true; gearSent = gearNow(); G.gearNew = false; startMatch(); G.player.name = N.name || 'You'; }
-  // Two browsers sometimes cannot reach each other (strict networks, VPNs; there is no relay server to help out). Say so instead of quietly opening a second war.
+  // Two browsers sometimes cannot reach each other (strict networks, VPNs), and the relay may be closed for the month or blocked too. Say so instead of quietly opening a second war.
   function cantReach() {
     const el = $$('warMsg'); if (!el) return;
     el.innerHTML = '<div class="warNo"><b>The war is running, but your connection cannot reach it.</b><br>A VPN or a strict network, on your side or on the side of the player running it, is the usual cause. Try with the VPN off or on another network, or ask that player to do the same.<br><button class="btn sm" id="warRetry">Try again</button> <button class="btn sm" id="warApart">Play in a separate war</button></div>';

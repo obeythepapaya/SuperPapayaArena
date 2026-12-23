@@ -19,7 +19,7 @@ const Music = (() => {
     if (typeof Sfx === 'undefined') return false;
     Sfx.init(); ctx = Sfx.ctx; if (!ctx) return false;
     if (!out) {
-      const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 3; const hp = ctx.createBiquadFilter(), trim = ctx.createGain(); hp.type = 'highpass'; hp.frequency.value = 48; hp.Q.value = 0.6; trim.gain.value = 0.9; comp.connect(hp); hp.connect(trim); // (no rumble under the drums, and room to spare at full volume)
+      const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 3; const hp = ctx.createBiquadFilter(), trim = ctx.createGain(); hp.type = 'highpass'; hp.frequency.value = 48; hp.Q.value = 0.6; trim.gain.value = 0.9; const lo = ctx.createBiquadFilter(); lo.type = 'lowshelf'; lo.frequency.value = 130; lo.gain.value = -5; comp.connect(hp); hp.connect(lo); lo.connect(trim); // (no rumble under the drums, and room to spare at full volume)
       trim.connect(Sfx.music); rewire = () => { trim.disconnect(); trim.connect(Sfx.music); };
       out = ctx.createGain(); out.gain.value = 0; out.connect(comp);
       bus = ctx.createGain(); bus.gain.value = 0.55; bus.connect(out);
@@ -64,14 +64,14 @@ const Music = (() => {
   }
 
   // schedule one sixteenth note of the loop
-  const KICKS = [0, 3, 6, 8, 10, 11, 14];
+  const KICKS = [[0, 6, 10], [0, 8, 14], [0, 3, 8, 11], [0, 6, 8, 12, 14]]; // (one line for each bar of four, so the drums keep moving)
   function sched(st, t) {
     const bar = Math.floor(st / 16), s = st % 16, sec = Math.floor(bar / 4), bi = bar % 4;
     const [root, q] = (sec < 2 ? A : B)[bi];
     const tri = triad(root, q), beat = S16 * 4, barLen = beat * 4;
     const big = sec === 3;
     // war drums (fuller in the second half)
-    if (KICKS.includes(s) && (sec > 0 || s % 8 === 0 || s === 14)) drum(t, s % 8 === 0 ? 0.62 : 0.48, s % 8 === 0);
+    if (KICKS[(bi + sec) % 4].includes(s) && (sec > 0 || s === 0 || (bi === 3 && s > 8))) drum(t, (s === 0 ? 0.46 : 0.28) * (big ? 1.15 : 1) * (0.88 + Math.random() * 0.24), s === 0);
     if (sec >= 2 && (s === 4 || s === 12)) noise(t, 0.18, big ? 0.32 : 0.22, 'bandpass', 1800, 0.5); // ensemble snare on 2 and 4
     if (bi === 3 && s === 12 && sec !== 3) noise(t, beat, 0.25, 'highpass', 5000, 0.6, true);    // cymbal swell into the next section
     if (s === 0 && bar === 8) noise(t, 1.6, 0.3, 'highpass', 6000, 0.7);                           // crash at the climax start
@@ -80,7 +80,7 @@ const Music = (() => {
     voice(t, root + 12 + pat[s], S16 * 0.9, { v: 0.07 + (sec > 1 ? 0.03 : 0), lp: 1500 + sec * 400, lp0: 2600, sweep: 0.05, det: [-7, 7], a: 0.005, rel: 0.05, wet: 0.15 });
     if (s === 0) {
       // low brass / bass: the root for the whole bar
-      voice(t, root - 12, barLen * 0.98, { v: 0.12, lp: 380, det: [-5, 5], a: 0.04, wet: 0.1 });
+      voice(t, root - 12, barLen * 0.98, { v: 0.095, lp: 380, det: [-5, 5], a: 0.04, wet: 0.1 });
       // choir pad from the third section on
       if (sec >= 2) for (const n of tri) voice(t, n + 12, barLen, { v: big ? 0.05 : 0.035, type: 'triangle', lp: 1400, det: [-12, 0, 12], a: 0.35, rel: 0.4, vib: 6, wet: 0.6 });
       // horn melody (sections 2-4)

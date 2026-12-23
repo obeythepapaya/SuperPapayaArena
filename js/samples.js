@@ -1,5 +1,5 @@
 'use strict';
-// Recorded and generated sounds (sfx/*.mp3) on top of the made ones. Each sound has a few takes; you never hear the same one twice in a row, and each is tuned a hair differently.
+// Recorded and generated sounds (sfx/*.mp3) on top of the made ones. Each sound has a few takes; all of them play before one comes back, each tuned and weighted a little differently.
 // The made sound (sound.js, skillfx.js, power.js) stays quietly underneath for weight, and plays alone until the files are loaded (or if they can't be).
 const Samples = {
   sets: { swing_great: 4, swing_big: 3, swing_light: 4, throw_axe: 2, hit_flesh: 4, hit_armor: 3, block_shield: 3, musket: 3, musket_heavy: 3, slam: 3, fire_cast: 3, fire_boom: 3, ice_cast: 3, ice_spike: 3, ice_break: 3, void_orb: 2, void_boom: 2, ghost_scream: 2, draw: 3, armor: 2, cloth: 2, bottle: 1, gulp: 2 },
@@ -17,13 +17,14 @@ const Samples = {
     const next = async () => { while (q < all.length) { const [n, i] = all[q++]; try { await one(n, i); } catch (e) { } } }; // (four at a time: the game itself loads first)
     this.ready = Promise.all([next(), next(), next(), next()]);
   },
-  pick(n) { const L = this.on && this.bufs[n]; if (!L || !L.length) return null; let i = Math.floor(Math.random() * L.length); if (L.length > 1 && L[i] === this.lastPick[n]) i = (i + 1) % L.length; return (this.lastPick[n] = L[i]); },
+  bags: {},
+  pick(n) { const L = this.on && this.bufs[n]; if (!L || !L.length) return null; let B = this.bags[n]; if (!B || !B.length) { B = this.bags[n] = L.slice().sort(() => Math.random() - 0.5); if (B.length > 1 && B[B.length - 1] === this.lastPick[n]) B.unshift(B.pop()); } return (this.lastPick[n] = B.pop()); },
   // o: rate (pitch and speed), vol, peak (seconds from t until it should be loudest; without it the sound starts at t), len (cut off after)
   put(S, d, t, n, o) {
     const b = this.pick(n), c = S.ctx; if (!b) return; o = o || {};
-    const k = (o.rate || 1) * (0.965 + Math.random() * 0.07), s = c.createBufferSource(), g = c.createGain(); s.buffer = b; s.playbackRate.value = k;
+    const k = (o.rate || 1) * (0.92 + Math.random() * 0.17), s = c.createBufferSource(), g = c.createGain(); s.buffer = b; s.playbackRate.value = k;
     let off = b.on, at = t; if (o.peak != null) { const lead = (b.at - b.on) / k; if (lead > o.peak) off = b.at - o.peak * k; else at = t + o.peak - lead; }
-    const dur = Math.min((b.duration - off) / k, o.len || 9), v = o.vol || 1;
+    const dur = Math.min((b.duration - off) / k, o.len || 9), v = (o.vol || 1) * (0.85 + Math.random() * 0.27);
     g.gain.setValueAtTime(off > b.on + 0.001 ? 0.0001 : v, at); if (off > b.on + 0.001) g.gain.linearRampToValueAtTime(v, at + 0.012);
     if (o.len) { g.gain.setValueAtTime(v, at + dur * 0.6); g.gain.linearRampToValueAtTime(0.0001, at + dur); }
     s.connect(g); g.connect(d); s.start(at, off); s.stop(at + dur + 0.02);
