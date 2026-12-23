@@ -5,7 +5,7 @@ const GLOWKEY = () => 'glow';
 class Effects {
   constructor(scene) {
     this.scene = scene; this.list = [];
-    this.sph = new THREE.SphereGeometry(1, 10, 8);
+    this.sph = new THREE.SphereGeometry(1, 10, 8); this.sph.userData.keep = true;
     this.flameAcc = 0;
   }
   mat(color, op, additive) {
@@ -66,7 +66,7 @@ class Effects {
     return m;
   }
   add(m, life, upd, ownGeo) { this.scene.add(m); this.list.push({ m, life, max: life, upd, own: ownGeo }); return m; }
-  kill(e) { this.scene.remove(e.m); e.m.traverse(o => { if (o.material && !o.material.userData.keep) o.material.dispose(); if (e.own && o.geometry) o.geometry.dispose(); }); }
+  kill(e) { this.scene.remove(e.m); e.m.traverse(o => { if (o.material && !o.material.userData.keep) o.material.dispose(); if (e.own && o.geometry && !o.geometry.userData.keep) o.geometry.dispose(); }); }
   update(dt) {
     for (let i = this.list.length - 1; i >= 0; i--) {
       const e = this.list[i]; e.life -= dt;
@@ -189,7 +189,7 @@ class Effects {
     const g = new THREE.Group(); g.add(m, halo);
     const life = clamp(dur || 0.5, 0.25, 1);
     this.add(g, life, (e, p) => {
-      const at = f.hold ? f.hold.getWorldPosition(new V3()) : f.chest(); at.addScaledVector(fwd(f.yaw), 0.35);
+      const pm = isPalm(f), at = pm ? f.armR.userData.anchor.getWorldPosition(new V3()) : f.hold ? f.hold.getWorldPosition(new V3()) : f.chest(); at.addScaledVector(pm ? f.aimDir : fwd(f.yaw), pm ? 0.14 : 0.35);
       g.position.copy(at);
       const s = p < 0.6 ? p / 0.6 : 1 - (p - 0.6) / 0.4;
       m.scale.setScalar(0.06 + 0.1 * s); halo.scale.setScalar(0.16 + 0.34 * s);
@@ -378,12 +378,9 @@ class Effects {
     } else if (o.model === 'orb' || o.model === 'orbHeal') { g.add(this.voidOrb(o.model === 'orbHeal'));
     } else if (THROWN[o.model]) { g.add(this.thrownAxe(o.model));
     } else if (o.model === 'javelin') {
-      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 1.6, 6), new THREE.MeshStandardMaterial({ color: 0x6b4426 })); shaft.rotation.x = Math.PI / 2; g.add(shaft);
-      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.35, 4), new THREE.MeshStandardMaterial({ color: 0xd6dbe2, metalness: 0.8, roughness: 0.3 })); tip.rotation.x = Math.PI / 2; tip.position.z = 0.95; g.add(tip);
+      const m = Paint.thrown('spear'); m.position.z = -0.95; g.add(m);
     } else if (o.model === 'axe') { // end over end
-      const ax = new THREE.Group(), steel = new THREE.MeshStandardMaterial({ color: 0xd6dbe2, metalness: 0.85, roughness: 0.25 });
-      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.024, 0.56, 6), new THREE.MeshStandardMaterial({ color: 0x6b4426, roughness: 0.8 })); ax.add(shaft);
-      const head = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.05, 0.05, 5, 1, false, -0.9, 1.8), steel); head.rotation.x = Math.PI / 2; head.rotation.z = -Math.PI / 2; head.position.set(0, 0.2, 0.02); head.rotation.set(0, 0, Math.PI / 2); ax.add(head, axePoll(steel));
+      const ax = new THREE.Group(), shaft = flyingAxe(); ax.add(shaft);
       const t0 = performance.now(); shaft.onBeforeRender = () => { ax.rotation.x = (performance.now() - t0) * 0.017; };
       const blur = new THREE.Mesh(new THREE.RingGeometry(0.16, 0.34, 20), this.mat(0xdfe6ee, 0.16)); blur.rotation.y = Math.PI / 2; blur.material.side = THREE.DoubleSide; g.add(blur); g.add(ax);
     } else {

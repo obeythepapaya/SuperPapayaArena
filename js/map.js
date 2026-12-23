@@ -7,8 +7,10 @@ let groundH = () => 0; // height of the ground at (x, z)
 // Colliders. 'c' = circle {x,z,r}, 'b' = axis-aligned box {x,z,hx,hz}. h = height (projectiles above it pass over).
 const Phys = {
   obstacles: [],
-  resolve(p, rad) {
+  // y = how high the feet are: what you stand on, or are above, doesn't push you away
+  resolve(p, rad, y) {
     for (const o of this.obstacles) {
+      if (y != null && o.top != null && y >= o.top - 0.35) continue;
       if (o.t === 'c') {
         const dx = p.x - o.x, dz = p.z - o.z; const d = Math.hypot(dx, dz); const m = o.r + rad;
         if (d < m && d > 1e-5) { p.x = o.x + dx / d * m; p.z = o.z + dz / d * m; }

@@ -5,11 +5,22 @@
 //   grit     no flinch and no stagger while it lasts (stuns, roots and damage still count): heavy melee attacks while they charge and until the blow has landed,
 //            many skills, and 1.2 s after being flinched four times in a row, so nobody is hit to death without an answer
 const STAGGER = { flinch: 0.22, full: 0.5, again: 0.3, memory: 5, row: 4, rowGap: 1.6, poise: 1.2 };
-// Blocking (right mouse), only from the front: [part of the damage that still gets through, stamina lost per point of damage]
-const BLOCK = { sns: [0.15, 0.07], flail: [0.15, 0.07], gsword: [0.35, 0.1], hammer: [0.35, 0.1], gaxe: [0.4, 0.11], spear: [0.45, 0.12], rapier: [0.5, 0.13], hatchet: [0.5, 0.13], daggers: [0.6, 0.14], blunder: [0.6, 0.14], ice: [0.6, 0.14], fire: [0.6, 0.14], void: [0.6, 0.14] };
-const BLOCK_HEAVY = 1.8; // heavy blows cost this much more stamina
-for (const w in BLOCK) if (WEAPONS[w]) WEAPONS[w].rmbText = `Block: ${Math.round(100 - BLOCK[w][0] * 100)}% less damage, a 100 hit costs ${Math.round(BLOCK[w][1] * 100)} stamina`;
-if (WEAPONS.void) WEAPONS.void.rmbText = 'Turns health into mana while you hold it (6% of your health a second for 22 mana). With ' + (WORK_NAMES['Rift Blade'] || 'Rift Blade') + ' drawn it blocks instead: ' + WEAPONS.void.rmbText.replace('Block: ', '');
+// Blocking (right mouse), only from the front (user, 2026-12-23): a block takes no damage at all, it costs stamina: [stamina lost per point of damage].
+// Every blow, shot and shockwave that comes at you is stopped, skills too, with everything it would have done to you. What goes off on the spot you stand on is not
+// (marked `unblockable`): burning ground, pillars, storms, falling ice, the black hole, a bomb stuck to you, a trap; and the orb, the tether and the rupturing bolt.
+const BLOCK = { sns: 0.07, flail: 0.07, gsword: 0.1, hammer: 0.1, gaxe: 0.11, spear: 0.12, rapier: 0.13, hatchet: 0.13, daggers: 0.14, blunder: 0.14, ice: 0.14, fire: 0.14, void: 0.14 };
+const BLOCK_SHOT = 1.25; // stamina a stopped shot costs, compared with a blow of the same size
+const BLOCK_HEAVY = 1.8; // skills that hit hard cost this much more stamina
+// A heavy ATTACK costs a block twice what it did before (user), and the size of the weapon counts for every blow on a block, light or heavy.
+const GUARD_HEAVY = 2, WEIGHT = { hammer: 1.2, gaxe: 1.15, gsword: 1.1, flail: 1.05, spear: 1, sns: 1, hatchet: 1, rapier: 0.85, daggers: 0.7 };
+const GUARD_MOST = 85; // no single blow breaks a guard that was full
+function guardCost(src, tgt, amt, o) {
+  const hard = o.basic ? !!o.hard : o.kind === 'melee' && !G.curSkill && !!src.act && src.act.kind === 'heavy';
+  const k = o.basic ? BLOCK_SHOT * (hard ? GUARD_HEAVY : 1) : hard ? BLOCK_HEAVY * GUARD_HEAVY : o.heavy ? BLOCK_HEAVY : 1;
+  return amt * (BLOCK[tgt.wid] || 0.14) * k * (o.kind === 'melee' ? WEIGHT[src.wid] || 1 : 1);
+}
+for (const w in BLOCK) if (WEAPONS[w]) WEAPONS[w].rmbText = `Block: no damage from the front, only stamina (a 100 hit costs ${Math.round(BLOCK[w] * 100)}, heavy attacks far more). What goes off on top of you still hurts: burning ground, falling ice, traps, orbs`;
+if (WEAPONS.void) WEAPONS.void.rmbText = 'Turns health into mana while you hold it (4.5% of your health a second for 22 mana). With ' + (WORK_NAMES['Rift Blade'] || 'Rift Blade') + ' drawn it blocks instead: ' + WEAPONS.void.rmbText.replace('Block: ', '');
 if (WEAPONS.hatchet) WEAPONS.hatchet.rmbText += '. With Throwing Grip on: aims your throws instead, no blocking';
 const GRIT_SKILLS = new Set(['Driving Cuts', 'Upward Rend', 'Reaping Dash', 'Steadfast Guard', 'Impale', 'Earthroar', 'Savage Leap', 'Whirling Fury', 'Low Spin', 'Spear Wheel', 'Spear Rush', 'Pole Vault', 'Steel Cyclone', 'Rising Edge', 'Leaping Cut', 'Bulwark Charge', 'Iron Will', 'Rift Scream', 'Combustion Wave', 'Hoarfrost Burst']);
 // until when a move holds: its last blow has landed or its rush is over; getting the weapon back up is the moment to punish
@@ -26,6 +37,8 @@ Fighter.prototype.hasGrit = function () {
 };
 Fighter.prototype.reeling = function () { const s = this.st.stagger; return !!(s && s.t > 0 && s.n === 2); };
 
+Fighter.prototype.grunt = function (vol) { this._gruntT = G.time; Sfx3(this, this.look && this.look.body === 1 ? 'gruntF' : 'gruntM', vol); };
+
 Fighter.prototype.takeStagger = function (big, fixed) { // fixed = always this long (a launch)
   const tgt = this; let dur = fixed || STAGGER.flinch;
   if (big && !fixed) {
@@ -36,7 +49,8 @@ Fighter.prototype.takeStagger = function (big, fixed) { // fixed = always this l
   if (a && ['light', 'heavy', 'ability', 'drink', 'swap'].includes(a.kind) && (big || a.kind === 'light' || !(a.dash && a.t < a.dash.to))) { tgt.act = null; tgt.buffer = null; }
   tgt.charging = false;
   const s = tgt.st.stagger; if (big || !(s && s.t > dur)) tgt.addStatus('stagger', dur, { n: big ? 2 : 1 });
-  if (big && !tgt.has('stun')) { G.float(tgt, 'STAGGERED', 'stag'); Sfx3(tgt, 'stagger', 0.8); }
+  if (big && !tgt.has('stun')) { G.float(tgt, 'STAGGERED', 'stag'); Sfx3(tgt, 'stagger', 0.8); tgt.grunt(0.55); }
+  else if (!big && !tgt.has('stun') && G.time - (tgt._gruntT ?? -99) > 9 && Math.random() < 0.18) tgt.grunt(0.26); // (a small flinch: quiet, now and then, never twice in a row)
   const r = tgt._row || (tgt._row = { c: 0, t: -9 }); if (G.time - r.t > STAGGER.rowGap) r.c = 0; r.t = G.time;
   if (++r.c >= STAGGER.row) { r.c = 0; tgt.addStatus('poise', STAGGER.poise); }
 };
@@ -52,13 +66,15 @@ const GRIT_GLSL = 'float gW(vec3 p, float t) { return sin(p.y * 17.0 - t * 11.0 
 Fighter.prototype.makeGrit = function () {
   const U = this.gritU = { uGrit: { value: 0 }, uGT: { value: 0 }, uRage: { value: 0 } }; this.gritK = 0; this.gritPulse = 0;
   for (const m of new Set(this.fxMats)) { // on the clothes and the armor themselves (no extra drawing)
+    const pt = m.userData.paint && m.userData.paint.v.isVector4 ? m.onBeforeCompile : null, pk = pt ? m.customProgramCacheKey() : ''; // (painted: that look stays underneath)
     m.onBeforeCompile = (s) => {
+      if (pt) pt(s);
       s.uniforms.uGrit = U.uGrit; s.uniforms.uGT = U.uGT; s.uniforms.uRage = U.uRage;
       s.vertexShader = s.vertexShader.replace('void main() {', 'varying vec3 vGW;\nvoid main() {').replace('#include <project_vertex>', '#include <project_vertex>\n vGW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
       s.fragmentShader = s.fragmentShader.replace('void main() {', `varying vec3 vGW; uniform float uGrit; uniform float uGT; uniform float uRage; ${GRIT_GLSL}\nvoid main() {`)
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n if (uGrit > 0.01) { float gr = 1.0 - abs(dot(normalize(vViewPosition), normal)); totalEmissiveRadiance += vec3(0.72, 0.77, 0.84) * uGrit * (smoothstep(0.45, 1.0, gW(vGW, uGT)) * 0.5 + gr * gr * 0.16); }\n if (uRage > 0.01) { diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.03, 0.015) * (0.25 + dot(diffuseColor.rgb, vec3(0.4, 0.5, 0.1))), min(0.72, uRage * 0.72)); float rr = 1.0 - abs(dot(normalize(vViewPosition), normal)); totalEmissiveRadiance += vec3(1.0, 0.02, 0.005) * uRage * (0.07 + 0.95 * rr * rr + 0.12 * smoothstep(0.2, 1.0, sin(vGW.y * 9.0 - uGT * 7.0 + sin(vGW.x * 5.0 + uGT * 2.0)))); }');
     };
-    m.customProgramCacheKey = () => 'gritwaves'; m.needsUpdate = true;
+    m.customProgramCacheKey = () => 'gritwaves' + pk; m.needsUpdate = true;
   }
   // a light bubble that starts where the hand holds the weapon and swells just a little, waves rolling out from the grip (user's wish)
   const sm = new THREE.ShaderMaterial({ uniforms: { uGrit: U.uGrit, uGT: U.uGT, uVeil: { value: VEIL.glow } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,

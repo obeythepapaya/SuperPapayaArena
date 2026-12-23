@@ -27,8 +27,8 @@ if (FOCUS.on) CLASSES.splice(0, CLASSES.length, ...CLASSES.filter(c => c.wids.ev
 const classOf = (wids) => CLASSES.find(c => c.wids.every(w => wids.includes(w)));
 
 // ================= helpers =================
-// The three blasts of Fault Line: how far out, how wide, damage. Each circle touches the one before it.
-const RUIN = [[2.4, 1.9, 150], [6.5, 2.2, 165], [11.3, 2.6, 180]];
+// The three blasts of Fault Line: how far out, how wide (radius), damage. The circles overlap; everybody is hit at most once.
+const RUIN = [[2.4, 3.8, 150], [6.5, 4.4, 165], [11.3, 5.2, 180]];
 const DEBUFFS = ['slow', 'root', 'stun', 'rend', 'burn', 'bleed', 'poison', 'weaken', 'wither', 'chill', 'rupture'];
 const debuffs = (e) => DEBUFFS.reduce((n, k) => n + (e.has(k) ? 1 : 0), 0);
 const held = (e) => e.has('slow') || e.has('root') || e.has('stun');
@@ -103,7 +103,7 @@ const NEW = {
     { name: 'Ember Load', cd: 13, icon: '🔥', desc: 'Load a burning round: your next shot sets the target on fire (30 damage a second for 6 s). Also readies the gun at once. The cooldown starts when you fire it; until then you can switch to your other round.', loads: 'emberload', ai: { min: 5, max: 40, cond: (f) => !f.has('overload') && !f.has('emberload') },
       use: (f) => { delete f.st.overload; f.addStatus('emberload', 9999); f.reload = 0; Sfx3(f, 'reload'); G.fx.ring(f.pos, 1, ROUND.emberload); return true; } },
     { name: 'Clinger Bomb', cd: 13, icon: '🧨', desc: 'Lob a bomb that sticks to whatever it touches, enemies too, and blows up 1.4 s later (3 m).', ai: { min: 2, max: 12 },
-      use: (f) => abShoot(f, { anim: 'tossBomb', at: 0.24, dur: 0.54, moveMul: 0.7, sound: 'swing', range: 14, p: { speed: 19, dmg: 20, radius: 0.35, life: 1.6, gravity: 13, lift: 0.18, color: 0xff9040, scale: 1, model: 'bomb', stick: 1.4, explode: { r: 3, dmg: 200, opts: { kind: 'ranged' } }, opts: { kind: 'ranged' } } }) },
+      use: (f) => abShoot(f, { anim: 'tossBomb', at: 0.24, dur: 0.54, moveMul: 0.7, sound: 'swing', range: 14, p: { speed: 19, dmg: 20, radius: 0.35, life: 1.6, gravity: 13, lift: 0.18, color: 0xff9040, scale: 1, model: 'bomb', stick: 1.4, explode: { r: 3, dmg: 200, opts: { kind: 'ranged', unblockable: true } }, opts: { kind: 'ranged' } } }) },
     { name: 'Repelling Shot', cd: 15, icon: '🫸', desc: 'Plant your feet for a quarter of a second, then fire one huge charge: it staggers the target and throws it 5 m back. Hits do not make you flinch while you brace.', ai: { min: 0, max: 9 },
       use: (f) => { Sfx3(f, 'rl_cock'); f.startAct({ kind: 'ability', grit: true, dur: BRACE.dur, anim: 'brace', moveMul: 0.12, lockFace: true, range: 25, events: [{ at: BRACE.at, fn: () => { G.hitscan(f, 120, 25, { kind: 'ranged', knock: 8, stagger: true, spread: 0.004, big: true }); f.knock.addScaledVector(fwd(f.yaw), -2.2); } }] }); return true; } }
   ],
@@ -114,13 +114,13 @@ const NEW = {
   hammer: [
     { name: 'Gavel Fall', cd: 14, icon: '⚖️', desc: 'The heaviest blow there is: a long wind-up, then 290 damage straight down in front of you. It follows the camera until it lands.', ai: { min: 0, max: 3 },
       use: (f) => abSwing(f, { anim: 'chop', wind: 0.52, dur: 0.98, range: 3.4, arc: 80, wide: [0.2, 0.2], lunge: 2.4, dmg: 290, grit: true, follow: {}, sound: 'heavySwing', opts: { heavy: true, stagger: true }, after: () => { const p = ahead(f, 2); G.fx.crack(p, 2.3, 0xffd36b, 1.8); G.fx.dust(p); G.fx.rocks(p, 0.5); Sfx3(f, 'slam'); G.shakeAt(f, 0.45); } }) },
-    { name: 'Fault Line', cd: 16, icon: '⛰️', desc: 'Hit the ground and it goes off three times, each blast starting where the last one ended: 3, 7 and 12 m out, each one bigger. They run under walls. Enemies hit are staggered and deal 10% less damage for 5 s.', ai: { min: 1, max: 13 },
+    { name: 'Fault Line', cd: 16, icon: '⛰️', desc: 'Hit the ground and it goes off three times in wide circles, 2, 7 and 11 m out, each one bigger (3.8, 4.4 and 5.2 m to every side). They run under walls. Enemies hit are staggered and deal 10% less damage for 5 s.', ai: { min: 1, max: 13 },
       use: (f) => {
         f.startAct({ kind: 'ability', grit: true, dur: 0.82, anim: 'chop', moveMul: 0.1, lockFace: true, range: 13, guide: { to: 0.36 }, snds: [swingSnd(0.4, 'heavySwing')], events: [{ at: 0.4, fn: () => {
           const from = f.pos.clone(), d = fwd(f.yaw), seen = new Set(), sk = G.curSkill;
           for (const [i, [far, r, dmg]] of RUIN.entries()) G.later(i * 0.34, () => {
             const p = from.clone().addScaledVector(d, far); p.y = groundH(p.x, p.z); if (Math.hypot(p.x, p.z) > ARENA_R || Phys.inside(p.x, p.z, p.y + 0.5, 0)) return; // (under a wall: it comes up again behind it)
-            const was = G.curSkill; G.curSkill = sk; G.fx.quake(p, r); G.fx.rocks(p, 0.7 + i * 0.25); Sfx3At(p, 'sk_hmBoom' + i); G.shakeAt(f, 0.4);
+            const was = G.curSkill; G.curSkill = sk; G.fx.quake(p, r); G.fx.rocks(p, 0.95 + i * 0.3); for (let k = 0; k < 4; k++) { const a = i + k / 4 * TAU, q = new V3(p.x + Math.cos(a) * r * 0.6, p.y, p.z + Math.sin(a) * r * 0.6); q.y = groundH(q.x, q.z); G.fx.rocks(q, 0.45 + i * 0.1); } Sfx3At(p, 'sk_hmBoom' + i); G.shakeAt(f, 0.4);
             for (const e of G.targets(f)) if (!seen.has(e) && d2(e.pos, p) < r + e.radius && Math.abs(e.pos.y - p.y) < 2.2) { seen.add(e); G.damage(f, e, dmg, { kind: 'melee', stagger: true, weaken: 5 }); }
             G.curSkill = was;
           });
@@ -133,14 +133,14 @@ const NEW = {
       use: (f) => {
         const p = f.pos.clone(); Sfx3(f, 'voidcast');
         f.startAct({ kind: 'ability', dur: 0.4, anim: 'cast2', moveMul: 0.5, range: 5, events: [{ at: 0.12, fn: () => { G.fx.rift(p, RIFT_R, 6); for (let t = 0.5; t <= 6.001; t += 0.5) G.later(t, () => {
-          G.aoe(f, p, RIFT_R, 24, { kind: 'magic', quiet: true, noStagger: true }); for (const a of G.alliesOf(f)) if (d2(a.pos, p) < RIFT_R && Phys.los(p, a.pos)) might(a, 1.15, 0.8);
+          G.aoe(f, p, RIFT_R, 24, { unblockable: true, kind: 'magic', quiet: true, noStagger: true }); for (const a of G.alliesOf(f)) if (d2(a.pos, p) < RIFT_R && Phys.los(p, a.pos)) might(a, 1.15, 0.8);
         }); } }] });
         return true;
       } },
     { name: 'Rift Scream', cd: 18, mana: 25, icon: '😱', desc: 'A scream so loud you can see it: everyone up to 5.5 m in front of you is staggered and rooted for 1.5 s, the moment you press it.', ai: { min: 0, max: 4.4 },
       use: (f) => { f.startAct({ kind: 'ability', grit: true, dur: 0.34, anim: 'stabX', moveMul: 0.3, lockFace: true, range: 4.6, events: [{ at: 0.03, fn: () => { G.fx.howl(f.pos.clone(), f.yaw, 4.6 * MELEE_REACH, 80); Sfx3(f, 'voidcast'); G.shakeAt(f, 0.2); howlHit(f, 4.6, 80, 90, { kind: 'magic', root: 1.5, stagger: true }); } }] }); return true; } },
-    { name: 'Open Wound', cd: 16, mana: 18, icon: '💔', desc: 'A bolt that tears the target open for 8 s: anyone on your team who hits it heals for 20% of the damage.', ai: { min: 2, max: 22 },
-      use: (f) => abShoot(f, { anim: 'stabX', at: 0.16, sound: 'voidcast', p: { speed: 85, dmg: 110, radius: 0.62, life: 0.3, color: 0xe060c0, model: 'boltWound', opts: { rupture: 8, kind: 'magic' } } }) }
+    { name: 'Open Wound', cd: 16, mana: 18, icon: '💔', desc: 'A bolt that tears the target open for 8 s: anyone on your team who hits it heals for 20% of the damage. A block does not stop it.', ai: { min: 2, max: 22 },
+      use: (f) => abShoot(f, { anim: 'stabX', at: 0.16, sound: 'voidcast', p: { speed: 85, dmg: 110, radius: 0.62, life: 0.3, color: 0xe060c0, model: 'boltWound', opts: { rupture: 8, kind: 'magic', unblockable: true } } }) }
   ],
   fire: [
     { name: 'Falling Embers', cd: 18, mana: 30, icon: '🌋', desc: 'Call burning rock down on a 4.5 m circle for 5 s.', ai: { min: 3, max: 18 },
@@ -151,7 +151,7 @@ const NEW = {
           zone(f, p, 4.5, 5, 0xff5a1a, 0.5, () => {
             const a = Math.random() * TAU, r = Math.sqrt(Math.random()) * 3.8, q = new V3(p.x + Math.cos(a) * r, p.y, p.z + Math.sin(a) * r);
             q.y = groundH(q.x, q.z) + 0.2; if (Phys.los(p, q)) { G.fx.explosion(q, 1.3, 0xff6a1a); Sfx3At(q, 'boom', 0.35); }
-            G.aoe(f, p, 4.5, 38, { kind: 'magic', burn: { dps: 15, t: 2 }, quiet: true, noStagger: true });
+            G.aoe(f, p, 4.5, 38, { unblockable: true, kind: 'magic', burn: { dps: 15, t: 2 }, quiet: true, noStagger: true });
           }, 0.25);
         } }] });
         return true;
@@ -466,7 +466,7 @@ const Tree = {
 
 // The totem: stands for 12 s and shoots at the nearest enemy it can see
 function totemPlace(f) {
-  for (let i = G.hazards.length - 1; i >= 0; i--) if (G.hazards[i].type === 'totem' && G.hazards[i].owner === f) { scene.remove(G.hazards[i].mesh); G.hazards.splice(i, 1); }
+  for (let i = G.hazards.length - 1; i >= 0; i--) if (G.hazards[i].type === 'totem' && G.hazards[i].owner === f) { dropMesh(G.hazards[i].mesh); G.hazards.splice(i, 1); }
   const p = f.pos.clone().addScaledVector(fwd(f.yaw), 1.4); Phys.resolve(p, 0.5); p.y = groundH(p.x, p.z);
   const mesh = G.hazardMesh('totem', p, 1, f.team); scene.add(mesh); Sfx3At(p, 'ice'); G.fx.ring(p, 1.4, 0x8fd8ff);
   const quick = f.hk.ice && f.hk.ice.n.has('ic_gre') ? 1.5 : 1;

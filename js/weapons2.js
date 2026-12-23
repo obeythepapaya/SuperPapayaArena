@@ -113,7 +113,8 @@ function cleave(f) {
   if (f.act) f.act.sk = sk;
 }
 // The gravity ball: flies to where you aimed and hangs there. p = its middle
-const GRAV = { r: 3.5, far: 16, low: 1.5, speed: 24, inside: 1.2, life: 4 };
+const GRAV = { r: 3.5, far: 16, low: 1.5, speed: 24, inside: 3.6, life: 7 }; // (inside = how long somebody has to be in it before it bursts, life = at the latest)
+const HUMS = [[0, 'holeHum', 1.4], [0.4, 'holeHum2', 1.15], [0.66, 'holeHum3', 0.85], [0.86, 'holeHum4', 9]]; // the nearer the burst, the higher, faster and louder it hums: [from how near on, sound, s until the next]
 const puckAt = (f) => { const p = f.pos.clone().addScaledVector(fwd(f.yaw), 1.5); p.y = Math.max(f.pos.y, groundH(p.x, p.z)) + 0.36; return p; }; // (where the axe meets it)
 function gravityBall(f) {
   const own = f.isPlayer || f.human, from = f.chest(), tg = f.ctrl && f.ctrl.target, to = own ? f.aimPoint.clone() : tg ? tg.chest() : from.clone().addScaledVector(fwd(f.yaw), 8);
@@ -121,34 +122,36 @@ function gravityBall(f) {
   const go = Math.max(0.3, Math.min(L, Phys.ray3(from, d, L + 0.5).t - 0.5)), p = from.clone().addScaledVector(d, go); // (stops short of walls and of the ground)
   const lim = Math.hypot(p.x, p.z) / (ARENA_R - 0.5); if (lim > 1) { p.x /= lim; p.z /= lim; } p.y = Math.max(p.y, groundH(p.x, p.z) + GRAV.low);
   const fly = Math.max(0.12, go / GRAV.speed), sk = G.curSkill, held = new Map(); let over = false;
-  Sfx3(f, 'voidcast'); G.fx.gravBall(puckAt(f), p, GRAV.r, fly, GRAV.life); G.fx.burst(puckAt(f), 0xc0a0ff, 14, 7); G.shakeAt(f, 0.2);
+  Sfx3(f, 'holeHit'); let hum = -1, humT = 0; const sing = (t, k) => { let i = 0; while (i < 3 && k >= HUMS[i + 1][0]) i++; if (i > hum || t >= humT) { hum = i; humT = t + HUMS[i][2]; Sfx3At(p, HUMS[i][1]); } }; G.fx.gravBall(puckAt(f), p, GRAV.r, fly, GRAV.life); G.fx.burst(puckAt(f), 0xc0a0ff, 14, 7); G.shakeAt(f, 0.2);
   const inside = () => G.enemiesOf(f).filter(e => e.alive && e.chest().distanceTo(p) < GRAV.r + e.radius && Phys.clear(p, e.chest()));
   const pop = () => {
-    over = true; const was = G.curSkill; G.curSkill = sk; G.fx.gravPop(p, GRAV.r); Sfx3At(p, 'boom');
-    for (const e of inside()) { if (!G.damage(f, e, 150, { kind: 'magic', stagger: true, knock: 0.01 }) || !e.alive || e.has('defiant') || e.has('tomb')) continue; dragTo(p, e, 0.5); const up = p.y - e.chest().y; if (up > 0.4) { e.vy = clamp(up * 3, 2.5, 7); e.yOff = Math.max(e.yOff, 0.05); } }
+    over = true; const was = G.curSkill; G.curSkill = sk; G.fx.gravPop(p, GRAV.r); Sfx3At(p, 'holePop');
+    for (const e of inside()) { if (!G.damage(f, e, 150, { kind: 'magic', stagger: true, knock: 0.01, unblockable: true }) || !e.alive || e.has('defiant') || e.has('tomb')) continue; dragTo(p, e, 0.5); const up = p.y - e.chest().y; if (up > 0.4) { e.vy = clamp(up * 3, 2.5, 7); e.yOff = Math.max(e.yOff, 0.05); } }
     G.curSkill = was;
   };
   for (let t = 0.1; t < GRAV.life + 0.05; t += 0.1) G.later(fly + t, () => {
     if (over) return; let full = t > GRAV.life - 0.05;
     for (const e of inside()) { if (e.has('tomb')) continue; const n = (held.get(e) || 0) + 0.1; held.set(e, n); e.addStatus('slow', Math.max(0.25, (e.has('slow') && e.st.slow.t) || 0), { mul: Math.min(0.55, (e.has('slow') && e.st.slow.mul) || 1) }); if (n >= GRAV.inside - 0.01) full = true; }
-    if (full) pop();
+    if (full) pop(); else sing(t, Math.max(t / GRAV.life, ...[...held.values()].map(n => n / GRAV.inside)));
   });
 }
-// Reaching out with the axe along the crosshair and raking back whoever it finds
-const REAP = { far: 5.5, back: 3.5, at: 0.26 };
+// Reap: the axe shoots out low along the ground, as far as a roll goes, hooks everybody in front of you and drags them a few feet back, staggered.
+// It follows the ground, not the crosshair's height; somebody who is up in the air (a jump, a ledge) is not caught. A block saves you from the drag.
+const REAP = { far: 5.8, back: 2, near: 1.6, at: 0.3, wide: 0.95, high: 0.75 };
 function reapPull(f) {
-  f.startAct({ kind: 'ability', grit: true, dur: 0.66, anim: 'reap', moveMul: 0.25, lockFace: true, range: REAP.far, guide: { to: REAP.at }, snds: [swingSnd(REAP.at, 'heavySwing')], events: [{ at: REAP.at, fn: () => {
-    const from = f.chest(), own = f.isPlayer || f.human, tg = f.ctrl && f.ctrl.target, d = (own ? f.aimPoint.clone() : tg ? tg.chest() : from.clone().add(fwd(f.yaw))).sub(from); if (d.lengthSq() < 1.5) d.copy(f.aimDir); d.normalize();
-    const side = fwd(f.yaw); if (d.x * side.x + d.z * side.z < 0.2) d.copy(side); G.fx.reap(f, d, REAP.far); let n = 0;
+  f.startAct({ kind: 'ability', grit: true, dur: 0.78, anim: 'reap', moveMul: 0.2, lockFace: true, range: REAP.far, guide: { to: REAP.at }, snds: [swingSnd(REAP.at, 'heavySwing')], events: [{ at: REAP.at, fn: () => {
+    const d = fwd(f.yaw), len = Math.max(1, reapRoom(f, d)); G.fx.reap(f, d, len); let n = 0;
     for (const e of G.targets(f)) {
-      const to = e.chest().sub(from), along = to.dot(d); if (along < -0.2 || along > REAP.far + e.radius) continue;
-      if (to.addScaledVector(d, -along).length() > 1 + e.radius || !Phys.los(f.pos, e.pos)) continue;
-      const near = d2(f.pos, e.pos); if (G.damage(f, e, 120, { kind: 'melee', stagger: true })) { n++; if (e.alive && !e.pylon && !e.blocking) dragTo(f.pos, e, Math.max(1.5, near - REAP.back)); }
+      const x = e.pos.x - f.pos.x, z = e.pos.z - f.pos.z, along = x * d.x + z * d.z, side = Math.abs(x * d.z - z * d.x); if (along < -0.2 || along > REAP.far + e.radius || side > REAP.wide + e.radius) continue;
+      if (!e.pylon && e.pos.y - groundH(e.pos.x, e.pos.z) > REAP.high) continue; if (Math.abs(e.pos.y - f.pos.y) > 2.5 || !Phys.los(f.pos, e.pos) || G.shielded(f, e)) continue;
+      const near = Math.hypot(x, z); if (G.damage(f, e, 120, { kind: 'melee', stagger: true })) { n++; if (e.alive && !e.pylon && !e.blocking) dragTo(f.pos, e, Math.max(REAP.near, near - REAP.back)); }
     }
     if (n) G.shakeAt(f, 0.2);
   } }] });
   return true;
 }
+// how far the axe can slide before a wall stops it
+function reapRoom(f, d) { for (let l = 0.8; l <= REAP.far; l += 0.3) if (!Phys.los(f.pos, new V3(f.pos.x + d.x * l, groundH(f.pos.x + d.x * l, f.pos.z + d.z * l), f.pos.z + d.z * l))) return l; return REAP.far; }
 WEAPONS.gaxe = {
   id: 'gaxe', name: 'Great Axe', role: 'Reaver', pref: 2.2, atk: 3.1, rmb: 'block', hpMul: 1.22, speed: 1.03, icon: '🪓', color: '#d0a070',
   desc: 'Wide sweeps that hit groups. Lunging Cleave closes the gap, Vortex holds enemies in a ball in the air and Reaping Hook rakes them back to you.',
@@ -165,13 +168,13 @@ WEAPONS.gaxe = {
         f.startAct({ kind: 'ability', grit: true, dur: 0.6, anim: 'dash', moveMul: 0, lockFace: true, range: 9, dash: { dist: 8, from: 0, to: 0.46 }, update() { if (f.act.t > 0.03 && G.firstEnemyNear(f, 2.2, 130)) go(); }, events: [{ at: 0.47, fn: go }] });
         Sfx3(f, 'charge'); return true;
       } },
-    r: { name: 'Vortex', cd: 18, icon: '🌀', desc: 'A black hole forms at your feet and you slap it off the ground with the axe to where you aim, up to 16 m away. It stays in the air where you threw it, never lower than chest height. It slows whoever is inside (3.5 m) by 45%; once somebody has been in it for 1.2 s it bursts and pulls everyone inside together. Without anybody in it, it bursts after 4 s.', ai: { min: 3, max: 14 },
+    r: { name: 'Vortex', cd: 18, icon: '🌀', desc: 'A black hole forms at your feet and you slap it off the ground with the axe to where you aim, up to 16 m away. It stays in the air where you threw it, never lower than chest height. It slows whoever is inside (3.5 m) by 45%; once somebody has been in it for 3.6 s it bursts and pulls everyone inside together. Without anybody in it, it bursts after 7 s. Its hum climbs and gets louder just before.', ai: { min: 3, max: 14 },
       use(f) {
         f.startAct({ kind: 'ability', dur: 0.78, anim: 'puck', moveMul: 0.3, lockFace: true, range: 16, guide: { to: 0.34 }, snds: [swingSnd(0.34, 'heavySwing')], events: [{ at: 0.34, fn: () => gravityBall(f) }] });
         G.fx.gravPuck(f, 0.34 / slowOf(f.wid, 'ability'));
         return true;
       } },
-    f: { name: 'Reaping Hook', cd: 15, icon: '🪝', desc: 'Reach out with the axe where you aim, up to 5.5 m, and rake everyone it catches 3.5 m back toward you. They are staggered.', ai: { min: 1.5, max: 5.2 },
+    f: { name: 'Reaping Hook', cd: 15, icon: '🪝', desc: 'The axe shoots out low along the ground, as far as a dodge roll (5.8 m), and drags everyone in front of you 2 m back toward you, staggered. Jumping or blocking saves them from the drag.', ai: { min: 1.5, max: 5.4 },
       use(f) {
         return reapPull(f);
       } }
@@ -324,7 +327,7 @@ WEAPONS.bow = {
           G.later(0.6, () => zone(f, p, 4, 2.5, 0xd8c9a0, 0.5, () => {
             Sfx3At(p, 'arrow', 0.6);
             for (let i = 0; i < 10; i++) { const a = Math.random() * TAU, rr = Math.random() * 4; G.fx.particle(new V3(p.x + Math.cos(a) * rr, p.y + 6, p.z + Math.sin(a) * rr), new V3(0, -22, 0), 0xe8dcc0, 0.05, 0.28, 0, false); }
-            G.aoe(f, p, 4, 55, { kind: 'ranged', slow: { mul: 0.6, t: 1 }, noStagger: true });
+            G.aoe(f, p, 4, 55, { unblockable: true, kind: 'ranged', slow: { mul: 0.6, t: 1 }, noStagger: true });
           }, 0.12));
         } }] });
         return true;
@@ -348,7 +351,7 @@ WEAPONS.blunder = {
     if (f.reload > 0) return;
     f.startAct({ kind: 'light', dur: 0.3, anim: 'shoot', moveMul: 0.6, lockFace: true, range: 9, events: [{ at: 0.03, fn: () => {
       G.fx.cone(f, 9, 26, 0xffc070); Sfx3(f, 'shotgun', 0.8); G.fx.shot(f.tipPos(), f.aimDir, 1.5); if (f === G.player) G.shake = Math.min(1, G.shake + 0.15);
-      for (const e of G.targets(f)) if (G.inSwing(f, e, 9, 26) && Phys.los(f.pos, e.pos) && !G.shielded(f, e)) G.damage(f, e, Math.round(lerp(150, 85, clamp(d2(f.pos, e.pos) / 9, 0, 1))), { kind: 'ranged' });
+      for (const e of G.targets(f)) if (G.inSwing(f, e, 9, 26) && Phys.los(f.pos, e.pos) && !G.shielded(f, e)) G.damage(f, e, Math.round(lerp(150, 85, clamp(d2(f.pos, e.pos) / 9, 0, 1))), { kind: 'ranged', basic: true });
       f.reload = 0.95;
     } }] });
   },
@@ -441,13 +444,13 @@ WEAPONS.ice = {
   rmbText: 'Block (weak)',
   light(f) {
     if (castWait(f, 0)) return;
-    f.startAct({ kind: 'light', dur: 0.45, anim: 'stabR', moveMul: 0.6, lockFace: true, range: 28, events: [{ at: 0.15, fn: () => {
+    f.startAct({ kind: 'light', dur: 0.45, anim: 'palm', moveMul: 0.6, lockFace: true, range: 28, events: [{ at: 0.15, fn: () => {
       shot(f, { speed: 34, dmg: 102, color: 0x8fd8ff, color2: 0xffffff, opts: { slow: { mul: 0.85, t: 1.5 }, kind: 'magic' } }); f.mana = Math.min(100, f.mana + 4); Sfx3(f, 'ice', 0.6);
     } }] });
   },
   heavy(f, c) {
     if (castWait(f, 1, c)) return;
-    f.startAct({ kind: 'heavy', dur: 0.6, anim: 'stabX', moveMul: 0.4, lockFace: true, range: 28, events: [{ at: 0.2, fn: () => {
+    f.startAct({ kind: 'heavy', dur: 0.6, anim: 'palm', moveMul: 0.4, lockFace: true, range: 28, events: [{ at: 0.2, fn: () => {
       shot(f, { speed: 30, dmg: 130 + 60 * c, radius: 0.5, scale: 1.7, color: 0x8fd8ff, color2: 0xffffff, opts: { slow: { mul: 0.65, t: 2 }, kind: 'magic' } }); Sfx3(f, 'ice');
     } }] });
   },
@@ -461,7 +464,7 @@ WEAPONS.ice = {
         f.startAct({ kind: 'ability', dur: 0.5, anim: 'stabX', moveMul: 0.3, lockFace: true, range: 16, events: [{ at: 0.2, fn: () => {
           Sfx3At(p, 'ice');
           G.fx.blizzard(p, STORM.r, 5);
-          for (let t = 0.5; t <= 5.001; t += 0.5) G.later(t, () => G.aoe(f, p, STORM.r, 20, { kind: 'magic', slow: { mul: 0.5, t: 1 }, quiet: true, noStagger: true }));
+          for (let t = 0.5; t <= 5.001; t += 0.5) G.later(t, () => G.aoe(f, p, STORM.r, 20, { unblockable: true, kind: 'magic', slow: { mul: 0.5, t: 1 }, quiet: true, noStagger: true }));
         } }] });
         return true;
       } },
@@ -492,7 +495,7 @@ WEAPONS.void = {
       return;
     }
     if (castWait(f, 0)) return;
-    f.startAct({ kind: 'light', dur: 0.48, anim: 'stabR', moveMul: 0.6, lockFace: true, range: 24, events: [{ at: 0.16, fn: () => {
+    f.startAct({ kind: 'light', dur: 0.48, anim: 'palm', moveMul: 0.6, lockFace: true, range: 24, events: [{ at: 0.16, fn: () => {
       shot(f, { speed: 30, dmg: 102, color: 0xa060ff, color2: 0x301050 }); f.mana = Math.min(100, f.mana + 4); Sfx3(f, 'voidcast', 0.5);
     } }] });
   },
@@ -505,26 +508,26 @@ WEAPONS.void = {
       return;
     }
     if (castWait(f, 1, c)) return;
-    f.startAct({ kind: 'heavy', dur: 0.6, anim: 'stabX', moveMul: 0.4, lockFace: true, range: 24, events: [{ at: 0.2, fn: () => {
+    f.startAct({ kind: 'heavy', dur: 0.6, anim: 'palm', moveMul: 0.4, lockFace: true, range: 24, events: [{ at: 0.2, fn: () => {
       shot(f, { speed: 27, dmg: 140 + 60 * c, radius: 0.5, scale: 1.7, color: 0xa060ff, color2: 0x301050 }); Sfx3(f, 'voidcast');
     } }] });
   },
   abilities: {
-    q: { name: 'Rift Blade', cd: 20, mana: 25, icon: '🗡', desc: 'Your attacks become sword cuts of void energy that heal you for part of the damage, and right mouse blocks. The blade drinks 7 mana a second and stays until your mana is gone.', ai: { min: 0, max: 12 },
+    q: { name: 'Rift Blade', cd: 20, mana: 25, icon: '🗡', desc: 'Your attacks become sword cuts of void energy that heal you for part of the damage, and right mouse blocks. Holding it costs no mana. It stays until a skill takes you down to 0 mana: with the blade out you can cast even without enough mana, but that empties you and the blade is gone. Press again to put it away and shoot again: the cooldown starts when the blade is gone.', ai: { min: 0, max: 12 },
       use(f) { f.addStatus('voidblade', 9999); G.fx.ring(f.pos, 1.5, 0xb080ff); Sfx3(f, 'voidcast'); return true; } },
-    r: { name: 'Withering Orb', cd: 14, mana: 25, icon: '🟣', desc: 'A huge slow orb that goes out about 11 m in a straight line, through enemies, slopes and walls: each one is slowed and takes 20% more damage for 6 s. It comes back green and sinks into the ground at your feet: a 6.5 m pool that heals you and allies by 32 a second for 4.5 s. Press again to blow it up early (4 m, 120 damage), or to drop the pool where the green orb is.', ai: { min: 3, max: 18 },
+    r: { name: 'Withering Orb', cd: 14, mana: 25, icon: '🟣', desc: 'A huge slow orb that goes out about 11 m in a straight line, through enemies, slopes, walls and blocks: each one is slowed and takes 20% more damage for 6 s. It comes back green and sinks into the ground at your feet: a 6.5 m pool that heals you and allies by 32 a second for 4.5 s. Press again to blow it up early (4 m, 120 damage), or to drop the pool where the green orb is.', ai: { min: 3, max: 18 },
       use(f) {
         f.startAct({ kind: 'ability', dur: 0.6, anim: 'stabX', moveMul: 0.3, lockFace: true, range: 20, events: [{ at: 0.25, fn: () => {
-          const d = new V3(f.aimDir.x, 0, f.aimDir.z); if (d.lengthSq() < 1e-4) d.copy(fwd(f.yaw)); shot(f, { dir: d.normalize(), model: 'orb', back: true, speed: ORB.speed, dmg: 95, radius: ORB.hit, life: 6, pierce: true, scale: 4, color: 0x8040e0, color2: 0x200838, opts: { rend: 6, slow: { mul: 0.7, t: 2 }, kind: 'magic' } }); Sfx3(f, 'voidcast');
+          const d = new V3(f.aimDir.x, 0, f.aimDir.z); if (d.lengthSq() < 1e-4) d.copy(fwd(f.yaw)); shot(f, { dir: d.normalize(), model: 'orb', back: true, speed: ORB.speed, dmg: 95, radius: ORB.hit, life: 6, pierce: true, scale: 4, color: 0x8040e0, color2: 0x200838, opts: { rend: 6, slow: { mul: 0.7, t: 2 }, kind: 'magic', unblockable: true } }); Sfx3(f, 'voidcast');
         } }] });
         return true;
       } },
-    f: { name: 'Siphon Tether', cd: 16, mana: 20, icon: '🧿', desc: 'Fire a line that reaches 13 m almost at once. The first enemy it hits is bound: they are rooted for 1 s, then you drain their health into yours for 4 s.', ai: { min: 0, max: 12 },
+    f: { name: 'Siphon Tether', cd: 16, mana: 20, icon: '🧿', desc: 'Fire a line that reaches 13 m almost at once. The first enemy it hits is bound: they are rooted for 1 s, then you drain their health into yours for 4 s. A block does not stop it.', ai: { min: 0, max: 12 },
       use(f) {
-        // (an aimed shot, but so fast that it lands almost at once; blocked or rolled through = no line)
+        // (an aimed shot, but so fast that it lands almost at once; a block does not stop it, a roll does)
         f.startAct({ kind: 'ability', dur: 0.45, anim: 'stabX', moveMul: 0.3, lockFace: true, range: 13, events: [{ at: 0.18, fn: () => {
           Sfx3(f, 'voidcast');
-          shot(f, { model: 'boltTether', speed: 85, life: 13 / 85, radius: 0.65, dmg: 60, color: 0xff60d0, opts: { kind: 'magic', root: 1 }, onHit: (t) => {
+          shot(f, { model: 'boltTether', speed: 85, life: 13 / 85, radius: 0.65, dmg: 60, color: 0xff60d0, opts: { kind: 'magic', root: 1, unblockable: true }, onHit: (t) => {
             G.fx.tether(f, t, 4);
             for (let i = 1; i <= 8; i++) G.later(i * 0.5, () => {
               if (!f.alive || !t.alive || d2(f.pos, t.pos) > 16) return;

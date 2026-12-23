@@ -1,0 +1,109 @@
+'use strict';
+// ================= shots leave from the hand =================
+// Everything you shoot or throw starts where the picture shows it: at the end of the arm that is held out straight, or along the staff. So you can
+// peek round a corner little by little: what the hand clears, the shot clears. (The musket has its own numbers: gunRay in musket.js.)
+// weapon: [to the right, up, forward along the aim], in metres from the feet
+const HAND_AT = { ice: [0.17, 1.3, 0.57], void: [0.17, 1.3, 0.57], fire: [0.16, 1.16, 0.75], life: [0.16, 1.16, 0.75], bow: [0.08, 1.33, 0.55], blunder: [0.11, 1.4, 0.6], hatchet: [0.24, 1.5, 0.45], daggers: [0.2, 1.3, 0.5], spear: [0.22, 1.5, 0.55] };
+const aimYawOf = (f) => (f.aimYaw != null && f.isPlayer ? f.aimYaw : f.faceYaw ?? f.yaw);
+function handRay(f) {
+  const h = HAND_AT[f.wid]; if (!h) return null; const y = aimYawOf(f), c = f.chest(), s = new V3(f.pos.x - Math.cos(y) * h[0], f.pos.y + h[1], f.pos.z + Math.sin(y) * h[0]);
+  if (!Phys.clear(c, s)) s.copy(c); const far = Math.max(2, f.aimPoint && (f.isPlayer || f.human) ? f.aimPoint.distanceTo(c) : f.ctrl && f.ctrl.target ? d2(f.pos, f.ctrl.target.pos) : 20), to = c.clone().addScaledVector(f.aimDir, far);
+  const d = to.clone().sub(s).normalize(), o = s.clone().addScaledVector(d, h[2]); if (!Phys.clear(s, o)) o.copy(s); // (the hand is never on the other side of a wall)
+  const dir = to.sub(o); return { o, far: dir.length(), dir: dir.normalize() };
+}
+// does the crosshair get the red cross for this weapon right now?
+const shoots = (f) => f.wid === 'musket' || f.wid === 'blunder' || f.wid === 'bow' || f.wid === 'fire' || f.wid === 'life' || f.wid === 'ice' || (f.wid === 'void' && !f.has('voidblade')) || (f.wid === 'hatchet' && f.has('axegrip'));
+
+// ---------- the arm itself ----------
+// _palm = how far the arm is out (0..1): up while a button is held or a shot is on its way, out for a moment after it, then it sinks again
+const PALM = { hold: 0.75, up: 20, down: 5.5 }, REACH_OUT = new Set(['vOrb', 'vTether', 'vClaw', 'iFan', 'fHurl']); // (these wind up in their own way, and are straight at the moment of the shot)
+const isPalm = (f) => (f.wid === 'ice' || f.wid === 'void') && !f.has('voidblade'), isStaff = (f) => f.wid === 'fire' || f.wid === 'life';
+function palmPose(f, dt, P) { // P: the pose of this frame {U, H, aL, eL, head}; returns how far the feet are planted
+  const g = isPalm(f), s = isStaff(f), a = f.act; f._bleed = lerp(f._bleed || 0, g && f.wid === 'void' && f.channeling && !a ? 1 : 0, 1 - Math.exp(-dt * 11)); if (f._bleed < 0.004) f._bleed = 0;
+  if (!g && !s) { f._palm = 0; return 0; }
+  const at = a && a.events && a.events.length ? a.events[0].at : 0, own = a && (a.anim === 'palm' || (s && a.anim === 'cast')), out = a && REACH_OUT.has(a.anim) && a.t > at - 0.09 && a.t < at + (a.anim === 'vOrb' ? 0.3 : 0.1);
+  if (own || ((f.prep || f.charging) && !a)) f._palmT = PALM.hold; else f._palmT = Math.max(0, (f._palmT || 0) - dt);
+  const dy = wrapAngle(aimYawOf(f) - f.yaw), want = f.alive && !f.blocking && !f.channeling && !f._roll && !f.has('down') && !f.has('stun') && (out || own || (!a && f._palmT > 0)) && Math.abs(dy) < 1.5 ? 1 : 0;
+  f._palm = lerp(f._palm || 0, want, 1 - Math.exp(-dt * (want ? PALM.up : a ? 16 : PALM.down))); if (f._palm < 0.004) { f._palm = 0; f._kick = 0; return 0; }
+  const w = f._palm, pitch = Math.asin(clamp(f.aimDir.y || 0, -0.9, 0.9)), k = own || out ? a.t - at : 9, big = a && a.kind === 'heavy' ? 1.5 : 1;
+  // the elbow draws back a little, snaps straight as the shot goes, is thrown up by it and settles
+  const pull = own && k < 0 ? Math.sin(clamp(a.t / Math.max(at, 0.05), 0, 1) * Math.PI) : 0, kick = k >= 0 && k < 0.7 ? Math.min(1, k / 0.03) * Math.exp(-k * 8.5) * Math.cos(k * 8) * big : 0; f._kick = kick;
+  const charge = f.charging ? 0.012 * Math.sin(G.time * 47) : 0;
+  if (g) {
+    f._palmAt = [0, 0.2 * Math.max(0, kick - 0.35) + charge, 0.6 - 0.17 * pull - 0.12 * Math.max(0, kick)];
+    P.U.y += (0.42 - 0.3 * pull - 0.16 * kick) * w; P.U.x += (0.05 - 0.09 * kick) * w; P.U.z += -0.03 * w; // the shoulder goes into the shot
+    P.aL.x = lerp(P.aL.x, 0.42 + 0.25 * kick, w); P.aL.z = lerp(P.aL.z, 0.3, w); P.eL.x = lerp(P.eL.x, -1.45, w); // the other arm draws back as a counterweight
+  } else {
+    const H = P.H, l = (o, key, v) => { o[key] = lerp(o[key], v, w); }; // the staff comes down level, along the aim
+    l(H.position, 'x', -0.25); l(H.position, 'y', 1.4 + Math.sin(pitch) * 0.12); l(H.position, 'z', 0.29 - 0.14 * pull - 0.13 * kick); l(H.rotation, 'x', -pitch - 0.16 * kick - charge); l(H.rotation, 'y', clamp(dy, -1.2, 1.2)); P.U.y += 0.25 * w; P.U.x += (0.05 - 0.07 * kick) * w;
+  }
+  return 0.55 * w;
+}
+// ---------- the weapon points at what is under the crosshair ----------
+// Worked out after the pose has settled, from the real place of the shoulder, so that the barrel, the staff or the arm is on the very line the shot takes
+// (user, 2026-12-23). Up close the turn has a limit, or the gun would stand across the body.
+const LINE = { yaw: 0.62, pitch: 0.95, e: new THREE.Euler(0, 0, 0, 'YXZ') }, LV = { a: new THREE.Vector3(), b: new THREE.Vector3(), q: new THREE.Quaternion() };
+function aimSpot(f, out) { // the same point the shots go to (gunRay, handRay)
+  const c = f.chest(), own = f.isPlayer || (f.human && !Net.isClient), t = f.ctrl && f.ctrl.target;
+  return out.copy(f.aimDir).multiplyScalar(own ? Math.max(2, f.aimPoint.distanceTo(c)) : t ? Math.max(2, d2(f.pos, t.pos)) : 16).add(c);
+}
+// from (x, y, z) in body space: how far to turn (to the left +) and to look up
+function aimFrom(f, x, y, z, out) {
+  f.body.updateWorldMatrix(true, false); const v = f.body.worldToLocal(aimSpot(f, LV.a)); v.x -= x; v.y -= y; v.z -= z; const h = Math.hypot(v.x, v.z);
+  out[0] = clamp(Math.atan2(v.x, v.z), -LINE.yaw, LINE.yaw); out[1] = clamp(Math.atan2(v.y, h), -LINE.pitch, LINE.pitch); return out;
+}
+// the same, but it glides: the point under the crosshair jumps when it slides off somebody onto the wall behind, the arm does not
+function aimSoft(f, x, y, z, fresh) {
+  const o = f._soft || (f._soft = { v: [0, 0], n: [0, 0], at: -1 }); aimFrom(f, x, y, z, o.n); const k = fresh || G.time - o.at > 0.2 || G.time < o.at ? 1 : 1 - Math.exp(-(G.time - o.at) * 26); o.at = G.time;
+  o.v[0] = lerp(o.v[0], o.n[0], k); o.v[1] = lerp(o.v[1], o.n[1], k); return o.v;
+}
+const turnTo = (o, key, v, w) => { o[key] += wrapAngle(v - o[key]) * w; };
+function pointGun(f, dt) {
+  const H = f.hold, g = f._gunUp; f._gunUp = null; const off = !f.alive || f._roll || f.has('down') || (f.act && f.act.kind === 'climb');
+  if (f.gun) { // the musket at the shoulder: it turns about its butt
+    const was = f._lineW || 0; f._lineW = off ? 0 : Math.max(g ? g.now : 0, lerp(f._lineW || 0, g ? 1 : 0, 1 - Math.exp(-dt * (g ? 16 : 13)))); if (f._lineW < 0.004) { f._lineW = 0; f._lineK = 0; return; }
+    const k = f._lineK = lerp(f._lineK || 0, g ? g.kick : 0, 1 - Math.exp(-dt * 40)), big = g && g.big, wd = g ? g.wind : 0, w = f._lineW, l = STOCK - k * (big ? 0.26 : 0.15) - 0.05 * wd, by = BUTT[1] + k * 0.03 - 0.03 * wd;
+    if (g || !f._lineG) f._lineG = aimSoft(f, BUTT[0], by, BUTT[2], !was); const [y, p] = f._lineG, c = Math.cos(p) * l; if (!g) return pointBack(f, H, w);
+    H.position.x = lerp(H.position.x, BUTT[0] + Math.sin(y) * c, w); H.position.y = lerp(H.position.y, by + Math.sin(p) * l, w); H.position.z = lerp(H.position.z, BUTT[2] + Math.cos(y) * c, w);
+    turnTo(H.rotation, 'x', -p - k * (big ? 0.6 : 0.3), w); turnTo(H.rotation, 'y', y, w); turnTo(H.rotation, 'z', 0, w); f._lineH = [H.position.x, H.position.y, H.position.z, H.rotation.x, H.rotation.y]; return;
+  }
+  f._lineW = 0; if (off) return;
+  if (f._palm > 0 && isStaff(f)) { const [y, p] = aimSoft(f, H.position.x, H.position.y, H.position.z), k = f._kick || 0; turnTo(H.rotation, 'x', -p - 0.16 * k, f._palm); turnTo(H.rotation, 'y', y, f._palm); }
+  // throwing: the free hand points at the target until the weapon leaves, and the throwing arm swings along that line
+  const a = f.act, th = a && isThrow(a.anim) && a.events.length, at = th ? a.events[0].at : 0, tw = th ? clamp(a.t / 0.08, 0, 1) * (1 - clamp((a.t - at - 0.04) / 0.2, 0, 1)) : 0, want = f._point || (th && a.t < at) ? 1 : 0; f._point = 0;
+  f._pointW = lerp(f._pointW || 0, want, 1 - Math.exp(-dt * (want ? 18 : 12))); if (f._pointW < 0.01) f._pointW = 0;
+  if (tw > 0) {
+    const [y, p] = aimSoft(f, -0.22, 1.565, 0.03), v = LV.b.copy(H.position); v.x += 0.22; v.y -= 1.565; v.z -= 0.03; LV.q.setFromEuler(LINE.e.set(-p * tw, y * tw, 0)); v.applyQuaternion(LV.q);
+    H.position.set(v.x - 0.22, v.y + 1.565, v.z + 0.03); H.rotation.y += y * tw; H.rotation.x -= p * tw;
+    if (f.wid === 'spear') { const [y2, p2] = aimFrom(f, H.position.x, H.position.y, H.position.z, [0, 0]); turnTo(H.rotation, 'x', -p2, tw); turnTo(H.rotation, 'y', y2, tw); turnTo(H.rotation, 'z', 0, tw); } // (a spear flies the way it is held: level over the shoulder, point first)
+  }
+  if (f._pointW > 0) { const [y, p] = aimFrom(f, 0.2, 1.53, 0.05, [0, 0]), c = Math.cos(p) * 0.56, l = f._lh, w = f._pointW; l[0] = lerp(l[0], 0.2 + Math.sin(y) * c, w); l[1] = lerp(l[1], 1.53 + Math.sin(p) * 0.56, w); l[2] = lerp(l[2], 0.05 + Math.cos(y) * c, w); if (f.twohand && f.free) f.free.L = l.slice(0, 3); }
+}
+// coming down from the shoulder: from where it was, not from where the crosshair is now
+function pointBack(f, H, w) { const q = f._lineH; if (!q) return; H.position.x = lerp(H.position.x, q[0], w); H.position.y = lerp(H.position.y, q[1], w); H.position.z = lerp(H.position.z, q[2], w); turnTo(H.rotation, 'x', q[3], w); turnTo(H.rotation, 'y', q[4], w); }
+// Blood for mana: the gauntlet is held up in front of you like a claw and pulls the life out of your own chest, the other hand grips it, the body gives way
+function bleedPose(f, dt, P) {
+  const w = f._bleed; if (!w) return 0; const t = G.time, beat = Math.pow(0.5 + 0.5 * Math.sin(t * 9), 2), shake = Math.sin(t * 53) * 0.012 + Math.sin(t * 37) * 0.01; f._beat = beat;
+  P.U.x += (0.24 + 0.09 * beat + shake) * w; P.U.y += (0.16 + shake * 2) * w; P.U.z += 0.05 * w; P.head.rotation.x = lerp(P.head.rotation.x, 0.3 - 0.16 * beat, w); P.head.rotation.z += 0.09 * w;
+  f._bleedAt = [[-0.13 + shake, 1.47 + 0.03 * beat, 0.4], [-0.1 + shake, 1.24, 0.3 + 0.02 * beat]];
+  if (f.has('vanish')) return 0.7 * w; f._bleedT = (f._bleedT || 0) - dt; if (f._bleedT > 0 || w < 0.5) return 0.7 * w; f._bleedT = 0.016;
+  Net.mute++; const h = f.armR.userData.anchor.getWorldPosition(new V3()), c = f.chest(), d = fwd(f.yaw), from = c.addScaledVector(d, 0.16).add(new V3(rand(-0.13, 0.13), rand(-0.3, 0.12), rand(-0.13, 0.13))), life = rand(0.2, 0.32);
+  G.fx.particle(from, h.clone().sub(from).divideScalar(life), Math.random() < 0.72 ? 0xff1838 : 0xb050ff, rand(0.014, 0.032), life, 0); // from the heart into the gauntlet
+  if (Math.random() < 0.3) G.fx.particle(h, new V3(rand(-0.5, 0.5), rand(0.2, 1), rand(-0.5, 0.5)), 0xa060ff, 0.025, 0.35, -1);
+  Net.mute--; return 0.7 * w;
+}
+// after the pose has settled: the hand goes exactly where it has to be
+const PQ = { a: new THREE.Quaternion(), b: new THREE.Quaternion(), p: new THREE.Vector3() };
+function armOut(f, arm, x, y, z, w) {
+  const low = arm.userData.low; PQ.a.copy(arm.quaternion); PQ.p.copy(arm.position); const e = low.rotation.x; f.armTo(arm, x, y, z); if (w > 0.995) return;
+  PQ.b.copy(arm.quaternion); arm.quaternion.copy(PQ.a).slerp(PQ.b, w); arm.position.lerp(PQ.p, 1 - w); low.rotation.x = lerp(e, low.rotation.x, w);
+}
+{
+  const old = Fighter.prototype.reachGrips;
+  Fighter.prototype.reachGrips = function () {
+    old.call(this); if (!this.alive || (this.act && this.act.kind === 'climb')) return;
+    if (this._palm > 0 && isPalm(this)) { const L = this._palmAt[2], s = LV.b.copy(this.armR.position); s.y -= WAIST; s.applyQuaternion(this.upper.quaternion); s.y += WAIST; const [y, p0] = aimSoft(this, s.x, s.y, s.z), p = p0 + this._palmAt[1], c = Math.cos(p) * L; armOut(this, this.armR, s.x + Math.sin(y) * c, s.y + Math.sin(p) * L, s.z + Math.cos(y) * c, this._palm); }
+    if (this._bleed > 0) { const [r, l] = this._bleedAt; armOut(this, this.armR, ...r, this._bleed); if (!this.handPot.visible) armOut(this, this.armL, ...l, this._bleed); }
+    if (this.gemGlow && isPalm(this)) this.gemGlow.scale.setScalar(1 + Math.sin(G.time * 8) * 0.15 + 2.2 * Math.max(0, this._kick || 0) * this._palm + (this.charging ? 0.7 : 0) + this._bleed * (0.8 + 1.4 * (this._beat || 0)));
+  };
+}

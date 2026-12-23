@@ -6,7 +6,7 @@ const LOAD = { down: 0.22, pouch: 0.34, pour: 0.5, rod: 0.62, ram: [0.8, 1.0], u
 const loadClock = (f) => (f.wid === 'musket' && f.reload > 0 && !f.has('stance') ? RELOAD - f.reload : -1);
 // from when to when the gun is down to be loaded (a skill shot, or the round being fired, keeps it at the shoulder)
 const loading = (f) => { const t = loadClock(f), a = f.act; return t >= LOAD.down && t < LOAD.up + 0.08 && !(a && ['ability', 'dodge', 'drink'].includes(a.kind)); };
-const LOAD_CUES = [[LOAD.down, 'rl_open', 0.7], [LOAD.pour, 'rl_pour', 0.6], [LOAD.ram[0], 'rl_ram', 0.8], [LOAD.ram[1], 'rl_ram', 0.95], [LOAD.cock, 'rl_cock', 0.7], [LOAD.ready, 'rl_ready', 0.9]];
+const LOAD_CUES = [[LOAD.down, 'rl_open', 0.8], [LOAD.pouch + 0.02, 'rl_paper', 0.6], [LOAD.pour - 0.02, 'rl_pour', 0.7], [LOAD.rod + 0.04, 'rl_rod', 0.6], [LOAD.ram[0], 'rl_ram', 0.8], [LOAD.ram[1], 'rl_ram', 0.95], [LOAD.cock, 'rl_cock', 0.7], [LOAD.ready, 'rl_ready', 0.9]];
 function loadSounds(f, was) { // `was` = the clock a frame ago
   const t = loadClock(f), t1 = t < 0 ? (f.reload <= 0 && was > LOAD.cock ? RELOAD : -1) : t; if (t1 < 0 || was < 0 || t1 < was || !f.alive) return;
   for (const [at, name, vol] of LOAD_CUES) if (was < at && t1 >= at) Sfx3(f, name, vol);
@@ -28,10 +28,10 @@ const mixAt = (keys, t) => { // keys: [time, x, y, z ...] with a soft step betwe
   return keys[keys.length - 1].slice(1);
 };
 // the gun: x, y, z, pitch, yaw. Butt low, barrel upright in front of you
-const GUN_LOAD = [0.06, 0.62, 0.34, -1.42, 0.12], GUN_CARRY = [-0.16, 1.14, 0.2, -0.3, 0.6];
+const GUN_LOAD = [0.06, 0.64, 0.42, -1.45, 0.12], GUN_CARRY = [-0.2, 1.16, 0.22, -0.26, 0.62];
 function loadPose(f, U) {
   const t = loadClock(f), H = f.hold, r = LOAD.ram, end = LOAD.up + 0.08;
-  const g = mixAt([[LOAD.down, -0.14, 1.6, 0.34, -0.2, 0.08], [LOAD.pouch, ...GUN_LOAD], [LOAD.up, ...GUN_LOAD], [end, ...GUN_CARRY]], t);
+  const g = mixAt([[LOAD.down, -0.14, 1.6, 0.34, -0.2, 0.08], [LOAD.pouch, ...GUN_LOAD], [LOAD.up - 0.06, ...GUN_LOAD], [LOAD.up, -0.1, 1.0, 0.44, -0.95, 0.35], [end, ...GUN_CARRY]], t); // (up and forward first, so that the butt comes round the coat and not through it)
   const jolt = Math.max(0, 1 - Math.abs(t - r[0]) / 0.05) + Math.max(0, 1 - Math.abs(t - r[1]) / 0.05);
   H.position.set(g[0], g[1] - 0.03 * jolt, g[2]); H.rotation.set(g[3], g[4], 0);
   const top = (z) => { const v = new V3(0, 0, z).applyQuaternion(new THREE.Quaternion().setFromEuler(H.rotation)).add(H.position); return [v.x, v.y, v.z]; };
@@ -59,7 +59,7 @@ function tossPose(f, a, U) {
   const hand = t < w ? seg(q.ready, q.wind, t / w) : t < at ? q.wind.map((v, i) => lerp(v, q.out[i], Math.pow((t - w) / (at - w), 1.5))) : seg(q.out, q.down, clamp((t - at) / 0.16, 0, 1));
   const tw = t < w ? q.uy[0] * (t / w) : t < at ? lerp(q.uy[0], q.uy[1], (t - w) / (at - w)) : q.uy[1] * (1 - clamp((t - at - 0.1) / (a.dur - at - 0.1), 0, 1));
   const be = t < w ? q.ux[0] * (t / w) : t < at ? lerp(q.ux[0], q.ux[1], (t - w) / (at - w)) : q.ux[1] * (1 - clamp((t - at - 0.1) / (a.dur - at - 0.1), 0, 1));
-  H.position.set(lerp(GUN_CARRY[0], 0.3, k), lerp(GUN_CARRY[1], 0.86, k), lerp(GUN_CARRY[2], 0.08, k)); H.rotation.set(lerp(GUN_CARRY[3], -0.75, k), lerp(GUN_CARRY[4], -0.15, k), 0);
+  H.position.set(lerp(GUN_CARRY[0], 0.38, k), lerp(GUN_CARRY[1], 0.86, k), lerp(GUN_CARRY[2], 0.08, k) + 1.1 * k * (1 - k)); H.rotation.set(lerp(GUN_CARRY[3], -0.75, k) - 3.0 * k * (1 - k), /* (it passes upright in front of the body, not through the coat) */ lerp(GUN_CARRY[4], -0.15, k), 0);
   U.y = tw; U.x = be; f.free.R = k > 0.3 || t < 0.1 ? hand : null;
 }
 // What is in the throwing hand until it leaves it
@@ -107,7 +107,7 @@ G.throwTrap = (f) => {
 };
 // it lands where it hit something: open, and ready a moment later
 G.trapLand = (owner, at, sk) => {
-  const mine = G.hazards.filter(h => h.type === 'trap' && h.owner === owner); while (mine.length >= trapMax(owner)) { const h = mine.shift(); scene.remove(h.mesh); G.hazards.splice(G.hazards.indexOf(h), 1); }
+  const mine = G.hazards.filter(h => h.type === 'trap' && h.owner === owner); while (mine.length >= trapMax(owner)) { const h = mine.shift(); dropMesh(h.mesh); G.hazards.splice(G.hazards.indexOf(h), 1); }
   const p = at.clone(); Phys.resolve(p, 0.4); p.y = groundH(p.x, p.z); const g = G.hazardMesh('trap', p, 1.1, owner.team); scene.add(g);
   G.hazards.push({ id: G.netId = (G.netId || 0) + 1, type: 'trap', sk, owner, pos: p, r: 1.1, t: TRAP.wait, arm: TRAP.arm, mesh: g }); const s0 = G.curSkill; G.curSkill = sk; Sfx3At(p, 'trapSet'); G.curSkill = s0; G.fx.dust(p);
 };
@@ -130,11 +130,12 @@ const waitFor = (f, k) => { const ab = f.kit[f.wid][k]; return Math.max(0, f.cds
 
 // ================= the gun at the shoulder =================
 // Butt in the shoulder, cheek on the stock, eyes along the barrel. The gun turns about the butt, so it stays in the shoulder looking up and down.
-const BUTT = [-0.125, 1.772, 0.035], STOCK = 0.47;
+const BUTT = [-0.135, 1.742, 0.035], STOCK = 0.47;
 function shoulderPose(f, a, pitch, kick, kt, U) {
+  f._gunUp = { kick, big: a && a.anim === 'brace', wind: a && a.anim === 'brace' && kt < 0 ? clamp(a.t / a.events[0].at, 0, 1) : 0, now: a && a.anim === 'shoot' && a.events.length ? clamp((a.t + 1 / 60) / Math.max(a.events[0].at, 1 / 60), 0, 1) : 0 }; // (pointGun in handcast.js lines it up with the crosshair)
   const H = f.hold, big = a && a.anim === 'brace', w = big ? clamp(a.t / a.events[0].at, 0, 1) : 0, c = Math.cos(pitch), s = Math.sin(pitch), back = kick * (big ? 0.26 : 0.15), l = STOCK - back - (big && kt < 0 ? 0.05 * w : 0);
   H.position.set(BUTT[0], BUTT[1] + s * l + kick * 0.03 - (big && kt < 0 ? 0.03 * w : 0), BUTT[2] + c * l); H.rotation.set(-pitch - kick * (big ? 0.6 : 0.3), 0.015, 0); f.gripL = 0.3; f.gripAt = -0.06;
-  U.y = -0.5 - kick * 0.14; U.x = 0.1 - kick * (big ? 0.42 : 0.2) - pitch * 0.25 + (big && kt < 0 ? 0.12 * w : 0); f.head.rotation.x = 0.06 - pitch * 0.55; f._cheek = 0.14; // (cheek to the stock)
+  U.y = -0.5 - kick * 0.14; U.x = 0.1 - kick * (big ? 0.42 : 0.2) - pitch * 0.25 + (big && kt < 0 ? 0.12 * w : 0); f.head.rotation.x = 0.06 - pitch * 0.55; f._cheek = 0.2; // (cheek to the stock)
 }
 // Stopping Shot: feet wide apart, weight low, then the blast shoves the whole body back a step
 const BRACE = { at: 0.25, dur: 0.72 };
@@ -144,12 +145,12 @@ function bracePose(a, b, LL, LR, KL, KR) {
 }
 // Where a musket ball starts and which way it goes: from the gun at the shoulder to the point under the crosshair. (Not from the chest: what the barrel clears, the ball clears.)
 function gunRay(f) {
-  const c = f.chest(); if (f.wid !== 'musket') return { o: c, dir: f.aimDir.clone(), far: 60 };
-  const y = f.aimYaw != null && f.isPlayer ? f.aimYaw : f.faceYaw ?? f.yaw, o = new V3(f.pos.x - Math.cos(y) * 0.11, f.pos.y + (f.has('stance') ? 1.14 : 1.49), f.pos.z + Math.sin(y) * 0.11);
+  const c = f.chest(); if (f.wid !== 'musket') return handRay(f) || { o: c, dir: f.aimDir.clone(), far: 60 };
+  const y = f.aimYaw != null && f.isPlayer ? f.aimYaw : f.faceYaw ?? f.yaw, o = new V3(f.pos.x - Math.cos(y) * 0.11, f.pos.y + (f.has('stance') ? 1.07 : 1.42), f.pos.z + Math.sin(y) * 0.11);
   if (!Phys.clear(c, o)) o.copy(c); const far = Math.max(2, f.aimPoint ? f.aimPoint.distanceTo(c) : 20), dir = c.addScaledVector(f.aimDir, far).sub(o); return { o, far: dir.length(), dir: dir.normalize() };
 }
 // Something solid close in front of the barrel, nearer than what the crosshair is on (or right at the muzzle)
-function gunBlocked(f) { if (f.wid !== 'musket' || !f.alive) return false; const r = gunRay(f), t = Phys.ray3(r.o, r.dir, r.far + 0.2).t; return t < r.far - 0.7 && t < 14 || t < 1.3; }
+function gunBlocked(f) { if (!f.alive || !shoots(f)) return false; const r = gunRay(f), t = Phys.ray3(r.o, r.dir, r.far + 0.2).t; return t < r.far - 0.7 && t < 14 || t < (f.wid === 'musket' ? 1.3 : 0.3); }
 // The round in the gun shows on the barrel: green = burning powder, bright red = the heavy charge
 const ROUND = { overload: 0xff0008, emberload: 0x00e020 };
 function gunGlow(f) {

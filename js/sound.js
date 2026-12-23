@@ -25,7 +25,7 @@ const Sfx = {
       // two rooms (generated): the short stone echo for everything, and a big dark hall behind the big sounds
       const room = (sec, pow, early, dark) => {
         const n = Math.floor(c.sampleRate * sec), ir = c.createBuffer(2, n, c.sampleRate);
-        for (let ch = 0; ch < 2; ch++) { const x = ir.getChannelData(ch); let y = 0; for (let i = 0; i < n; i++) { const u = i / n, k = dark ? 0.5 * Math.pow(1 - u, 2) + 0.035 : 1; y += ((Math.random() * 2 - 1) - y) * k; x[i] = y * Math.pow(1 - u, pow) * (i < c.sampleRate * early ? 0.3 : 1); } }
+        for (let ch = 0; ch < 2; ch++) { const x = ir.getChannelData(ch); let y = 0; for (let i = 0; i < n; i++) { const u = i / n, k = dark ? 0.5 * Math.pow(1 - u, 2) + 0.035 : 0.3 * Math.pow(1 - u, 2) + 0.06; y += ((Math.random() * 2 - 1) - y) * k; x[i] = y * Math.pow(1 - u, pow) * (i < c.sampleRate * early ? 0.3 : 1); } }
         return ir;
       };
       this.rooms = [room(1.6, 3.2, 0.02, false), room(2.8, 2.6, 0.035, true)];
@@ -38,7 +38,7 @@ const Sfx = {
     const n = this.chans = max >= want ? want : 2; if (this.end) this.end.disconnect(); this.live = [];
     try { c.destination.channelCount = Math.max(2, n); c.destination.channelInterpretation = n > 2 ? 'discrete' : 'speakers'; } catch (e) { }
     const G = (v) => { const g = c.createGain(); g.gain.value = v; return g; };
-    const strong = () => { const k = c.createDynamicsCompressor(); k.threshold.value = -9; k.knee.value = 6; k.ratio.value = 5; k.attack.value = 0.006; k.release.value = 0.16; k.channelCount = 2; k.channelCountMode = 'explicit'; const w = c.createWaveShaper(); w.curve = CLIP; const pre = G(0.5); k.connect(pre); pre.connect(w); const eq = (type, f, gain, q) => { const b = c.createBiquadFilter(); b.type = type; b.frequency.value = f; b.gain.value = gain; if (q) b.Q.value = q; return b; }, lo = eq('lowshelf', 130, -7), mud = eq('peaking', 190, -2.5, 0.8); lo.connect(mud); mud.connect(k); return [lo, w]; }; // (lets the first crack through, then holds it)
+    const strong = () => { const k = c.createDynamicsCompressor(); k.threshold.value = -9; k.knee.value = 6; k.ratio.value = 5; k.attack.value = 0.006; k.release.value = 0.16; k.channelCount = 2; k.channelCountMode = 'explicit'; const w = c.createWaveShaper(); w.curve = CLIP; const pre = G(0.5); k.connect(pre); pre.connect(w); const eq = (type, f, gain, q) => { const b = c.createBiquadFilter(); b.type = type; b.frequency.value = f; b.gain.value = gain; if (q) b.Q.value = q; return b; }, lo = eq('lowshelf', 120, -5), mud = eq('peaking', 210, -2.5, 0.8), bite = eq('peaking', 3300, -2, 0.8), air = eq('highshelf', 4500, -4.5); lo.connect(mud); mud.connect(bite); bite.connect(air); air.connect(k); /* (the tone of the whole game: light clean bass, clear middle, a top that falls away smoothly) */ return [lo, w]; }; // (lets the first crack through, then holds it)
     this.master = G(this.volume); this.wet = G(0.16); this.hall = G(0.2); const echo = G(1);
     [this.wet, this.hall].forEach((w, i) => { const v = c.createConvolver(); v.buffer = this.rooms[i]; w.connect(v); v.connect(echo); });
     if (n === 2) { const [k, w] = strong(); this.master.connect(k); echo.connect(this.master); w.connect(c.destination); this.end = w; this.bus = null; this.lfe = null; this.music = G(1); this.music.connect(c.destination); return; }
@@ -73,37 +73,44 @@ const Sfx = {
     // sounds that are still ringing stay with whoever makes them, and turn round you as you turn
     for (let i = this.live.length - 1; i >= 0; i--) {
       const v = this.live[i]; if (t > v.end) { this.live.splice(i, 1); continue; }
-      if (v.sp) this.spread(v, t); else if (v.p.positionX) { v.p.positionX.setTargetAtTime(v.pos.x, t, 0.02); v.p.positionY.setTargetAtTime(v.pos.y + 1.2, t, 0.02); v.p.positionZ.setTargetAtTime(v.pos.z, t, 0.02); }
+      if (v.sp) this.spread(v, t); else if (v.p.positionX) { v.k.gain.setTargetAtTime(this.dist(this.bearing(v.pos)[0], v.ref, v.move), t, 0.025); v.p.positionX.setTargetAtTime(v.pos.x, t, 0.02); v.p.positionY.setTargetAtTime(v.pos.y + 1.2, t, 0.02); v.p.positionZ.setTargetAtTime(v.pos.z, t, 0.02); }
     }
   },
   // where a place is from your ears: metres, and degrees (0 = straight ahead, + = right, 180 = behind)
   bearing(pos) { const H = this.head || { x: 0, y: 1.2, z: 0, fx: 0, fz: -1 }, x = pos.x - H.x, y = pos.y + 1.2 - H.y, z = pos.z - H.z; return [Math.hypot(x, y, z), Math.atan2(-x * H.fz + z * H.fx, x * H.fx + z * H.fz) * 180 / Math.PI]; },
+  // How much of a sound reaches you (user: louder when closer): full within 2 m, then falling all the way. ref = how far it carries (a sword 3, a gun 11).
+  // At 5 / 10 / 20 m a sword is at 43 / 22 / 10 %, a gun at 74 / 51 / 31 %. move = steps, gear, rolls: gone at 18 m
+  dist(d, ref, move) { const e = Math.max(0, d - 2), end = move ? 18 : ref * 13, f = clamp(1 - (d / end) ** 2, 0, 1); return f / (1 + (move ? 1.7 : 1.3) * e / ref); },
+  // your own body is the quietest: you hear it all the time
+  cue(def, vol, pos) {
+    let v = (vol ?? 1) * (def.gain || 1); const H = this.head; if (def.move && pos && H && Math.hypot(pos.x - H.x, pos.z - H.z) < 0.5) v *= def.step ? 0.5 : 0.7;
+    return this.out(pos, v, def.reverb, def.ref, def.move);
+  },
   // surround: share one sound between the two speakers on either side of its direction (very close: from everywhere a bit)
   spread(v, t) {
-    const [d, az] = this.bearing(v.pos), R = RING[this.chans], N = R.length, near = clamp(1.25 - d / 1.6, 0, 1), k = Math.min(1, v.ref / (v.ref + 1.1 * Math.max(0, d - v.ref))), g = new Array(N).fill(near * near * 0.4);
+    const [d, az] = this.bearing(v.pos), R = RING[this.chans], N = R.length, near = clamp(1.25 - d / 1.6, 0, 1), k = this.dist(d, v.ref, v.move), g = new Array(N).fill(near * near * 0.4);
     for (let i = 0; i < N; i++) { const a = R[i][1], w = (((R[(i + 1) % N][1] - a) % 360) + 360) % 360, u = (((az - a) % 360) + 360) % 360; if (u < w) { const q = u / w * Math.PI / 2; g[i] += Math.cos(q); g[(i + 1) % N] += Math.sin(q); break; } }
     const l = Math.sqrt(g.reduce((s, x) => s + x * x, 0));
     g.forEach((x, i) => { const y = x / l * k; if (t == null) v.sp[i].gain.value = y; else v.sp[i].gain.setTargetAtTime(y, t, 0.025); });
   },
   // The output for one sound, placed at pos (or straight to the front for interface sounds)
-  out(pos, vol, reverb, ref) {
+  out(pos, vol, reverb, ref, move) {
     const c = this.ctx; const g = c.createGain(); g.gain.value = vol; g.big = 0;
     if (!pos) { g.connect(this.master); return g; }
     ref = ref || 3; const [d, az] = this.bearing(pos); let from = g, cut = d > 9 ? Math.max(2200, 20000 * Math.exp(-(d - 9) / 17)) : 0, back = this.chans === 2 && Math.abs(az) > 105;
     if (this.head && this.walls && !Phys.clear(this.head, { x: pos.x, y: Math.max(pos.y + 1.2, groundH(pos.x, pos.z) + 0.4), z: pos.z })) { cut = 850; g.gain.value = vol * 0.75; } // behind a wall
     else if (back) cut = Math.min(cut || 20000, 6500); // (two channels: what is behind you sounds a little duller, as it does with real ears)
     if (cut) { from = c.createBiquadFilter(); from.type = 'lowpass'; from.frequency.value = cut; from.Q.value = 0.5; g.connect(from); }
-    const v = { pos, ref, end: c.currentTime + 3 };
+    const v = { pos, ref, move, end: c.currentTime + 3 }, near = this.dist(d, ref, move);
     if (this.bus) { v.sp = RING[this.chans].map(([ch]) => { const s = c.createGain(); from.connect(s); s.connect(this.bus[ch]); return s; }); this.spread(v); }
     else {
-      const p = v.p = c.createPanner(); p.panningModel = this.far || this.spk === 'stereo' ? 'equalpower' : 'HRTF'; p.distanceModel = 'inverse'; p.refDistance = ref; // (ref = how far it carries at full strength)
-      p.rolloffFactor = 1.1; p.maxDistance = 90;
+      const p = v.p = c.createPanner(); p.panningModel = this.far || this.spk === 'stereo' ? 'equalpower' : 'HRTF'; p.rolloffFactor = 0; const k = v.k = c.createGain(); k.gain.value = near; // (the loudness is ours: dist)
       if (p.positionX) { p.positionX.value = pos.x; p.positionY.value = pos.y + 1.2; p.positionZ.value = pos.z; } else p.setPosition(pos.x, pos.y + 1.2, pos.z);
-      from.connect(p); p.connect(this.master);
+      from.connect(k); k.connect(p); p.connect(this.master);
     }
     this.live.push(v); if (this.live.length > 60) this.live.shift();
-    if (reverb !== 0) { const s = c.createGain(); s.gain.value = reverb ?? 0.5; from.connect(s); s.connect(this.wet); }
-    g.carry = Math.min(1, ref * 1.6 / Math.max(ref * 1.6, d)); g.from = from; // (how much of it reaches you: for the hall and the bass speaker)
+    g.carry = Math.pow(near, 0.75); g.from = from; // (how much of it reaches the hall and the bass speaker: that falls too, a little slower)
+    if (reverb !== 0) { const s = c.createGain(); s.gain.value = (reverb ?? 0.5) * g.carry; from.connect(s); s.connect(this.wet); }
     return g;
   },
   // building blocks ----------------------------------------------------------------
@@ -151,15 +158,17 @@ const Sfx = {
     const now = performance.now();
     if (this.last[name] && now - this.last[name] < 28) return; // same sound twice in one frame
     const def = SOUNDS[name]; if (!def) return;
+    if (pos && this.head && this.dist(this.bearing(pos)[0], def.ref || 3, def.move) < 0.012) return; // (too far to hear)
     this.far = false; this.walls = typeof G !== 'undefined' && !!G.map;
     if (pos && G.war) { // twenty fighters: what is far off is left out, and only so many sounds start at once (close ones always do)
       const d = camera.position.distanceTo(pos), slot = Math.floor(now / 100); if (d > (def.ref || 3) * 13) return;
-      if (this.slot !== slot) { this.slot = slot; this.inSlot = 0; } if (d > 7 && this.inSlot >= 4) return; this.inSlot++; this.far = d > 12;
+      if (def.soft) { if (this.softAt !== slot) { this.softAt = slot; this.softs = 0; } if (d > 18 || (d > 6 && this.softs >= 2)) return; this.softs++; } // (steps and gear never take the place of a blow)
+      if (this.slot !== slot) { this.slot = slot; this.inSlot = 0; } if (d > 7 && this.inSlot >= 4) return; if (!def.soft) this.inSlot++; this.far = d > 12;
     }
     this.last[name] = now;
     if (pos && def.ref >= 4.5 && this.music && this.bearing(pos)[0] < 16) { const q = this.music.gain, n = this.ctx.currentTime; q.cancelScheduledValues(n); q.setTargetAtTime(0.45, n, 0.015); q.setTargetAtTime(1, n + 0.22, 0.25); } // (the music steps back for a big one)
     const t = this.ctx.currentTime + 0.005;
-    def(this, this.out(pos, (vol ?? 1) * (def.gain || 1), def.reverb, def.ref), t);
+    def(this, this.cue(def, vol, pos), t);
   }
 };
 

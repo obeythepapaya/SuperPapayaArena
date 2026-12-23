@@ -82,7 +82,7 @@ const TreeUI = {
     all('.lwK', e => e.onclick = () => { this.open = 'q'; this.tab = G.pickSlot = +e.dataset.i; this.slot = +e.dataset.k; tick(); refreshCards(); });
     all('.tl', e => { e.onmouseenter = () => say(e.dataset.id); e.onmouseleave = () => say(base); e.onclick = () => skills ? this.assign(w, nodeOf(w, e.dataset.id)) : this.pickWeapon(e.dataset.id); });
     all('.xt', e => { e.onmouseenter = () => say(e.dataset.id); e.onmouseleave = () => say(base); e.onclick = () => this.learn(w, nodeOf(w, e.dataset.id)); });
-    all('.pr', e => e.onclick = () => { G.playerWeapons = CLASSES.find(c => c.id === e.dataset.id).wids.slice(); Sfx.init(); Sfx.play('swap', 0.8); refreshCards(); saveSettings(); });
+    all('.pr', e => e.onclick = () => { G.playerWeapons = CLASSES.find(c => c.id === e.dataset.id).wids.slice(); Sfx.init(); Sfx.play('take_' + G.playerWeapons[0], 0.8); refreshCards(); saveSettings(); });
     if (skills) $('useSug').onclick = () => this.set(w, starterTree(w));
   },
   render() {
@@ -97,7 +97,7 @@ const TreeUI = {
     $('wrow').innerHTML = all.map(w => { const i = G.playerWeapons.indexOf(w); return `<div class="wc${i >= 0 ? ' on' : ''}${i === this.tab ? ' cur' : ''}" data-w="${w}">${i >= 0 ? `<b>${i + 1}</b>` : ''}<span>${WEAPONS[w].icon}</span>${WEAPONS[w].name}</div>`; }).join('');
     const lean = FOCUS.on && !FOCUS.more; if (lean) this.more = false; $('moreW').classList.toggle('hidden', lean); box.classList.toggle('focus', FOCUS.on); box.classList.toggle('two', FOCUS.on && !!TREES[G.playerWeapons[this.tab]] && TREES[G.playerWeapons[this.tab]].nodes.some(n => !n.sk && nodeShown(n)));
     $('classGrid').classList.toggle('hidden', !this.more); $('picks').classList.toggle('hidden', !this.more); $('moreW').textContent = this.more ? 'Hide the other weapons' : 'More weapons';
-    document.querySelectorAll('.cls').forEach(e => e.onclick = () => { G.playerWeapons = CLASSES.find(c => c.id === e.dataset.id).wids.slice(); G.pickSlot = 0; this.tab = 0; this.slot = 0; Sfx.init(); Sfx.play('swap', 0.8); refreshCards(); saveSettings(); });
+    document.querySelectorAll('.cls').forEach(e => e.onclick = () => { G.playerWeapons = CLASSES.find(c => c.id === e.dataset.id).wids.slice(); G.pickSlot = 0; this.tab = 0; this.slot = 0; Sfx.init(); Sfx.play('take_' + G.playerWeapons[0], 0.8); refreshCards(); saveSettings(); });
     document.querySelectorAll('.wc').forEach(e => e.onclick = () => this.pickWeapon(e.dataset.w));
     // ---- the tree of the chosen tab
     const w = G.playerWeapons[this.tab], W = WEAPONS[w];
@@ -117,7 +117,7 @@ const TreeUI = {
     this.info(w, this.hover && nodeOf(w, this.hover));
   },
   pickWeapon(w) { // goes in the slot you are choosing for; if the other slot has it, the two trade places
-    const at = G.playerWeapons.indexOf(w), i = this.tab; Sfx.init(); Sfx.play('swap', 0.8); if (at === i) return;
+    const at = G.playerWeapons.indexOf(w), i = this.tab; Sfx.init(); Sfx.play('take_' + w, 0.8); if (at === i) return;
     if (at >= 0) G.playerWeapons[at] = G.playerWeapons[i]; G.playerWeapons[i] = w; G.pickSlot = i; this.slot = 0; this.hover = null; refreshCards(); saveSettings();
   }
 };

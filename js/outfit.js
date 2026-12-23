@@ -16,11 +16,18 @@ const Tex = {
     const cv = document.createElement('canvas'); cv.width = w; cv.height = h; draw(cv.getContext('2d'), w, h);
     const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; if (rep) t.repeat.set(rep, rep); t.anisotropy = 4; t.encoding = THREE.sRGBEncoding; return (this.c[key] = t);
   },
+  // now and then: painted capes, skirts and faces that nobody wears any more leave the graphics card (they are painted again when needed)
+  tidy(now) {
+    if (now < (this.at || 0)) return; this.at = now + 45000; const extra = Object.keys(this.c).filter(k => /^(cape|skirt|tab|face|eye)_/.test(k)); if (extra.length < 50) return;
+    const worn = new Set(), see = (o) => { for (const m of Array.isArray(o.material) ? o.material : [o.material]) if (m) for (const k of ['map', 'bumpMap', 'emissiveMap']) if (m[k]) worn.add(m[k]); }; for (const f of [...G.fighters, G.show]) if (f) f.group.traverse(o => { if (o.material) see(o); });
+    for (const k of extra) if (!worn.has(this.c[k])) { this.c[k].dispose(); delete this.c[k]; }
+  },
   noise(g, w, h, lo, hi) { const d = g.createImageData(w, h); for (let i = 0; i < d.data.length; i += 4) { const v = lo + Math.random() * (hi - lo); d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 255; } g.putImageData(d, 0, 0); },
   cloth() { return this.make('cloth', 128, 128, (g, w, h) => { this.noise(g, w, h, 196, 238); for (let i = 0; i < w; i += 4) { g.fillStyle = i % 8 ? 'rgba(255,255,255,.07)' : 'rgba(0,0,0,.08)'; g.fillRect(i, 0, 2, h); g.fillRect(0, i, w, 2); } }, 7); },
   leather() { return this.make('leather', 128, 128, (g, w, h) => { this.noise(g, w, h, 190, 230); for (let i = 0; i < 260; i++) { g.strokeStyle = `rgba(${Math.random() < 0.5 ? '0,0,0' : '255,240,220'},.13)`; g.beginPath(); const x = Math.random() * w, y = Math.random() * h; g.moveTo(x, y); g.lineTo(x + rand(-9, 9), y + rand(-9, 9)); g.stroke(); } }, 2); },
   metal() { return this.make('metal', 128, 128, (g, w, h) => { this.noise(g, w, h, 226, 248); for (let i = 0; i < 90; i++) { g.strokeStyle = `rgba(${Math.random() < 0.6 ? '30,30,36' : '255,255,255'},${rand(0.06, 0.22)})`; g.lineWidth = rand(0.4, 1.3); g.beginPath(); const x = Math.random() * w, y = Math.random() * h, a = Math.random() * TAU, l = rand(4, 26); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); } }, 1); },
-  fur() { return this.make('fur', 128, 128, (g, w, h) => { g.fillStyle = '#b8b0a4'; g.fillRect(0, 0, w, h); for (let i = 0; i < 1500; i++) { const v = Math.floor(rand(90, 255)); g.strokeStyle = `rgba(${v},${v},${v},.5)`; g.beginPath(); const x = Math.random() * w, y = Math.random() * h; g.moveTo(x, y); g.lineTo(x + rand(-3, 3), y + rand(5, 13)); g.stroke(); } }, 2); },
+  locks() { return this.make('locks', 128, 128, (g, w, h) => { g.fillStyle = '#cfc6c0'; g.fillRect(0, 0, w, h); g.lineCap = 'round'; g.filter = 'blur(1.6px)'; for (let i = 0; i < 46; i++) { const up = i % 5 < 3, x = Math.random() * w, y = Math.random() * h, l = rand(70, 120), k = rand(-3, 3); g.strokeStyle = up ? `rgba(255,240,214,${rand(0.12, 0.34)})` : `rgba(92,66,104,${rand(0.08, 0.24)})`; g.lineWidth = rand(4, 13); for (const ox of [0, -w, w]) for (const oy of [0, -h]) { g.beginPath(); g.moveTo(x + ox, y + oy); g.quadraticCurveTo(x + ox + k, y + oy + l / 2, x + ox, y + oy + l); g.stroke(); } } }, 2); }, // hair: smooth shining strands, few and wide
+  fur() { return this.make('fur', 128, 128, (g, w, h) => { g.fillStyle = '#bdb4b0'; g.fillRect(0, 0, w, h); g.lineCap = 'round'; for (let i = 0; i < 150; i++) { const up = Math.random() < 0.5, x = Math.random() * w, y = Math.random() * h, l = rand(26, 64), k = rand(-7, 7); g.strokeStyle = up ? `rgba(255,244,222,${rand(0.15, 0.5)})` : `rgba(92,70,104,${rand(0.12, 0.42)})`; g.lineWidth = rand(2, 7); for (const ox of [0, -w, w]) for (const oy of [0, -h]) { g.beginPath(); g.moveTo(x + ox, y + oy); g.quadraticCurveTo(x + ox + k, y + oy + l / 2, x + ox + k * 0.4, y + oy + l); g.stroke(); } } }, 2); }, // broad strokes along the hair
   mail() { return this.make('mail', 64, 64, (g, w, h) => { g.fillStyle = '#4a4a4e'; g.fillRect(0, 0, w, h); for (let y = 0; y < h + 8; y += 8) for (let x = 0; x < w + 8; x += 8) { g.strokeStyle = '#c4c6cc'; g.lineWidth = 1.6; g.beginPath(); g.arc(x + (y % 16 ? 4 : 0), y, 3.6, 0, TAU); g.stroke(); } }, 4); },
   css(hex, k) { const c = new THREE.Color(hex); if (k != null) c.multiplyScalar(k); return `rgb(${[c.r, c.g, c.b].map(v => Math.round(clamp(v, 0, 1) * 255)).join(',')})`; },
   // a hanging piece of cloth in the team color: folds, worn lower edge, a border and an emblem
@@ -67,7 +74,7 @@ function bakeParts(root, solid, outlineMat, skip) {
   const jobs = [];
   (function walk(o, joint, mat4) {
     for (const c of o.children.slice()) {
-      if (skip.has(c)) continue;
+      if (skip.has(c) || c.userData.whole) continue;
       if (c.isMesh) { c.updateMatrix(); const m = mat4.clone().multiply(c.matrix); if (solid.has(c.material)) jobs.push([joint, c, m]); walk(c, joint, m); }
       else walk(c, c, new THREE.Matrix4());
     }
@@ -285,82 +292,36 @@ Fighter.prototype.moveSkirt = function (dt, speed) {
     const self = this, put = (geo, mt, p, x, y, z, o) => { const q = new THREE.Mesh(geo, mt); q.castShadow = true; q.position.set(x || 0, y || 0, z || 0); if (o) { if (o.s) q.scale.set(...o.s); if (o.r) q.rotation.set(...o.r); } p.add(q); return q; };
     const rod = (r0, r1, z0, z1, mt, p, seg) => put(new THREE.CylinderGeometry(r1, r0, z1 - z0, seg || 10), mt, p, 0, 0, (z0 + z1) / 2, { r: [Math.PI / 2, 0, 0] });
     const mark = (p, zt, zb) => { const t = new THREE.Object3D(); t.position.z = zt; p.add(t); const b = new THREE.Object3D(); b.position.z = zb; p.add(b); set.tip = t; set.base = b; };
-    const glow = (c, o) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false });
+    const glow = (c, o) => new THREE.MeshBasicMaterial({ color: glowOf(this, c), transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false });
     const muzzle = (p, x, y, z) => { const g = new THREE.Group(); g.position.set(x, y, z); p.add(g); set.muzzle = g; };
     const mat = (c, o) => { const x = stdMat(c, o); self.mats.push(x); return x; };
     const oneHand = () => { const s = new THREE.Group(); s.rotation.x = Math.PI / 2 - 0.35; R.add(s); set.blade = s; return s; };
     const wraps = (p, r, z0, z1, n, mt) => { for (let i = 0; i < n; i++) put(new THREE.TorusGeometry(r, 0.006, 4, 12), mt, p, 0, 0, lerp(z0, z1, i / (n - 1)), { r: [0, 0.18, 0] }); };
     const B = Shape3.blade, ball = (r, a, b) => new THREE.SphereGeometry(r, a || 10, b || 8);
     if (!m.steel.map) { m.steel.map = Tex.metal(); m.wood.map = Tex.leather(); m.wood.bumpMap = Tex.leather(); m.wood.bumpScale = 0.003; }
+    const part = (names, p) => Paint.part(this, names, Paint.of(this), p);
     switch (w) {
-      case 'gsword': {
-        set.twohand = true;
-        put(B([[0.33, 0.062, 0.018], [0.46, 0.05, 0.017], [0.5, 0.066, 0.019], [1.4, 0.052, 0.015], [1.72, 0.044, 0.012], [1.93, 0, 0.001]]), m.steel, hold); put(B([[0.36, 0.014, 0.0215], [1.3, 0.01, 0.0185], [1.36, 0, 0.012]]), m.dark, hold); // blade with a dark fuller
-        for (const s of [-1, 1]) { put(B([[0, 0.028, 0.028], [0.16, 0.02, 0.02], [0.26, 0.034, 0.026], [0.3, 0, 0]]), m.gold, hold, s * 0.01, 0, 0.3, { r: [0, s * 1.32, 0] }); put(B([[0, 0.02, 0.01], [0.09, 0, 0]]), m.steel, hold, s * 0.05, 0, 0.47, { r: [0, s * 1.0, 0] }); }
-        put(ball(0.05), m.gold, hold, 0, 0, 0.3, { s: [1.1, 0.8, 0.8] }); rod(0.026, 0.03, -0.14, 0.28, m.leather, hold); wraps(hold, 0.03, -0.12, 0.25, 11, m.dark); put(ball(0.05, 14, 10), m.gold, hold, 0, 0, -0.17, { s: [1, 0.6, 1] }); put(new THREE.OctahedronGeometry(0.022), mat(TEAM_COLORS[this.team], { roughness: 0.2 }), hold, 0, 0.032, -0.17);
-        set.grips = [-0.08, 0.16]; set.holdTilt = -0.8; mark(hold, 1.9, 0.4); return true;
-      }
-      case 'gaxe': { // a long haft, one great crescent and a smaller one behind it
-        set.twohand = true; rod(0.027, 0.025, -0.42, 1.52, m.wood, hold); wraps(hold, 0.03, -0.3, 0.42, 15, m.leather); put(ball(0.045), m.steel, hold, 0, 0, -0.44, { s: [1, 1, 0.8] });
-        const moon = (k) => { const h = new THREE.Shape(); h.moveTo(-0.07 * k, 0); h.lineTo(-0.08 * k, 0.12 * k); h.quadraticCurveTo(-0.12 * k, 0.26 * k, -0.4 * k, 0.36 * k); h.quadraticCurveTo(-0.02, 0.56 * k, 0.38 * k, 0.34 * k); h.quadraticCurveTo(0.12 * k, 0.26 * k, 0.08 * k, 0.12 * k); h.lineTo(0.07 * k, 0); h.lineTo(-0.07 * k, 0); const g = new THREE.ExtrudeGeometry(h, { depth: 0.024, bevelEnabled: true, bevelThickness: 0.012, bevelSize: 0.014, bevelSegments: 2, curveSegments: 10 }); g.translate(0, 0, -0.012); return g; };
-        const hd = set.edge = new THREE.Group(); hold.add(hd); put(moon(1), m.steel, hd, 0, 0, 1.24, { r: [0, -Math.PI / 2, 0] }); put(moon(0.62), m.dark, hd, 0, 0, 1.24, { r: [0, Math.PI / 2, Math.PI] });
-        rod(0.05, 0.05, 1.13, 1.35, m.gold, hold, 8); put(B([[0, 0.032, 0.03], [0.05, 0.036, 0.03], [0.24, 0, 0.001]]), m.steel, hold, 0, 0, 1.5); put(new THREE.OctahedronGeometry(0.036), mat(TEAM_COLORS[this.team], { roughness: 0.2 }), hold, 0.045, 0, 1.24); put(new THREE.OctahedronGeometry(0.036), mat(TEAM_COLORS[this.team], { roughness: 0.2 }), hold, -0.045, 0, 1.24);
-        set.grips = [-0.25, 0.2]; set.holdTilt = -0.95; mark(hold, 1.6, 0.9); return true;
-      }
-      case 'hammer': { // an iron block with two studded faces
-        set.twohand = true; rod(0.029, 0.027, -0.42, 1.5, m.wood, hold); wraps(hold, 0.032, -0.3, 0.42, 15, m.leather); put(ball(0.05), m.gold, hold, 0, 0, -0.44, { s: [1, 1, 0.8] });
-        const cy = (r0, r1, h, mt, y, seg) => put(new THREE.CylinderGeometry(r1, r0, h, seg || 8), mt, hold, 0, y, 1.33, { r: [0, Math.PI / 8, 0] });
-        cy(0.135, 0.135, 0.34, m.dark, 0); for (const q of [-1, 1]) { cy(0.185, 0.185, 0.13, m.steel, q * 0.23); cy(q > 0 ? 0.185 : 0.13, q > 0 ? 0.13 : 0.185, 0.05, m.steel, q * 0.32); cy(0.152, 0.152, 0.035, m.gold, q * 0.145); for (let i = 0; i < 5; i++) { const a = i / 5 * TAU, r = i ? 0.075 : 0; put(new THREE.ConeGeometry(0.03, 0.06, 4), m.steel, hold, Math.cos(a) * r, q * 0.37, 1.33 + Math.sin(a) * r, { r: [q > 0 ? 0 : Math.PI, 0, 0] }); } }
-        rod(0.06, 0.05, 1.46, 1.56, m.gold, hold, 8); rod(0.045, 0.06, 1.06, 1.2, m.gold, hold, 8); for (const x of [-1, 1]) put(new THREE.OctahedronGeometry(0.05), mat(TEAM_COLORS[this.team], { roughness: 0.2 }), hold, x * 0.125, 0, 1.33);
-        set.grips = [-0.25, 0.2]; set.holdTilt = -0.95; mark(hold, 1.6, 0.9); return true;
-      }
+      // the shapes themselves are made in Blender (js/paintdata.js), in one painted material per fighter
+      case 'gsword': set.twohand = true; part('gsword', hold); set.grips = [0.15, -0.09]; set.holdTilt = -0.8; mark(hold, 1.9, 0.4); return true;
+      case 'gaxe': case 'hammer': // a long haft; the head of the axe turns with the swing
+        set.twohand = true; part(w, hold); if (w === 'gaxe') { set.edge = new THREE.Group(); hold.add(set.edge); part('gaxeH', set.edge); } set.grips = [0.26, -0.24]; set.holdTilt = -0.95; mark(hold, 1.6, 0.9); return true;
       case 'sns': {
-        const s = oneHand(); put(B([[0.1, 0.038, 0.013], [0.75, 0.031, 0.011], [0.95, 0.022, 0.008], [1.07, 0, 0.001]]), m.steel, s); put(B([[0.12, 0.01, 0.0155], [0.66, 0.007, 0.0135], [0.7, 0, 0.01]]), m.dark, s);
-        for (const x of [-1, 1]) put(B([[0, 0.022, 0.022], [0.11, 0.016, 0.018], [0.15, 0.024, 0.02], [0.17, 0, 0]]), m.gold, s, 0, 0, 0.09, { r: [0, x * 1.45, 0] });
-        rod(0.02, 0.023, -0.1, 0.08, m.leather, s); wraps(s, 0.023, -0.08, 0.06, 6, m.dark); put(ball(0.036, 12, 9), m.gold, s, 0, 0, -0.12, { s: [1, 0.7, 1] }); mark(s, 1.05, 0.25);
-        const sh = new THREE.Group(); L.add(sh); sh.position.set(0.06, 0.1, 0.05); set.shield = sh;
-        const f = (v) => v < 0.45 ? 0.31 : 0.31 * Math.sqrt(Math.max(0, 1 - Math.pow((v - 0.45) / 0.55, 2.1))), H = 0.84, tc = TEAM_COLORS[this.team];
-        const pt = Tex.make('shield_' + tc, 256, 256, (g, W, h) => { g.fillStyle = Tex.css(tc); g.fillRect(0, 0, W, h); g.fillStyle = Tex.css(tc, 0.45); g.fillRect(W / 2, 0, W / 2, h * 0.45); g.fillRect(0, h * 0.45, W / 2, h); g.fillStyle = '#d8b25a'; g.fillRect(W / 2 - 9, 0, 18, h); g.fillRect(0, h * 0.45 - 9, W, 18); g.beginPath(); g.arc(W / 2, h * 0.45, 40, 0, TAU); g.fill(); g.fillStyle = Tex.css(tc, 0.7); g.beginPath(); g.arc(W / 2, h * 0.45, 30, 0, TAU); g.fill(); for (let i = 0; i < 70; i++) { g.strokeStyle = `rgba(${Math.random() < 0.5 ? '20,14,8' : '220,210,190'},${rand(0.15, 0.5)})`; g.lineWidth = rand(0.6, 2); const x = Math.random() * W, y = Math.random() * h; g.beginPath(); g.moveTo(x, y); g.lineTo(x + rand(-26, 26), y + rand(-26, 26)); g.stroke(); } });
-        const fm = new THREE.MeshStandardMaterial({ map: pt, roughness: 0.5, metalness: 0.25, envMapIntensity: 0.6 }); this.mats.push(fm); put(Shape3.shield(f, H, 0.75), fm, sh, 0, 0, 0.03); put(Shape3.shield(f, H, 0.75, true), m.wood, sh, 0, 0, 0.03);
-        const pts = []; for (let i = 0; i <= 12; i++) { const v = i / 12, x = f(v); pts.push(new V3(x, H * (0.45 - v), 0.018 - x * x * 0.75)); } for (let i = 11; i >= 0; i--) { const v = i / 12, x = -f(v); pts.push(new V3(x, H * (0.45 - v), 0.018 - x * x * 0.75)); }
-        put(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0.2), 60, 0.018, 6), m.armor, sh); const top = []; for (let i = 0; i <= 8; i++) { const x = (i / 8 * 2 - 1) * 0.31; top.push(new V3(x, H * 0.45, 0.018 - x * x * 0.75)); } put(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(top), 16, 0.018, 6), m.armor, sh);
-        put(ball(0.07, 14, 10), m.steel, sh, 0, 0, 0.035, { s: [1, 1, 0.7] }); for (const [x, y] of [[-0.24, 0.3], [0.24, 0.3], [-0.26, 0.02], [0.26, 0.02], [0, -0.38]]) put(ball(0.014, 8, 6), m.gold, sh, x, y, 0.036 - x * x * 0.75);
-        return true;
+        const s = oneHand(); part('sns', s); mark(s, 1.05, 0.25); const sh = new THREE.Group(); L.add(sh); sh.position.set(0.06, 0.1, 0.05); set.shield = sh; part('shield', sh); return true;
       }
-      case 'hatchet': {
-        const s = oneHand(); rod(0.021, 0.019, -0.06, 0.6, m.wood, s, 8); wraps(s, 0.022, -0.02, 0.14, 7, m.leather); put(ball(0.028), m.wood, s, 0, 0, -0.06);
-        const sp = new THREE.Shape(); sp.moveTo(-0.045, 0); sp.lineTo(-0.055, 0.07); sp.quadraticCurveTo(-0.06, 0.13, -0.17, 0.19); sp.quadraticCurveTo(-0.02, 0.26, 0.1, 0.2); sp.quadraticCurveTo(0.05, 0.12, 0.045, 0.05); sp.lineTo(0.045, 0); sp.lineTo(-0.045, 0);
-        const g = new THREE.ExtrudeGeometry(sp, { depth: 0.022, bevelEnabled: true, bevelThickness: 0.008, bevelSize: 0.008, bevelSegments: 1, curveSegments: 6 }); g.translate(0, 0, -0.011); const hd = set.edge = new THREE.Group(); s.add(hd); put(g, m.steel, hd, 0, 0.0, 0.5, { r: [0, -Math.PI / 2, 0] });
-        put(B([[0, 0.02, 0.02], [0.1, 0, 0]]), m.steel, hd, 0, -0.02, 0.5, { r: [Math.PI / 2, 0, 0] }); rod(0.034, 0.034, 0.455, 0.545, m.steel, s, 8); mark(s, 0.62, 0.15); return true;
-      }
-      case 'spear': {
-        set.twohand = true; rod(0.026, 0.024, -0.72, 1.6, m.wood, hold); wraps(hold, 0.028, -0.2, 0.42, 14, m.leather); wraps(hold, 0.028, 1.34, 1.5, 6, m.gold); put(B([[0, 0.024, 0.024], [0.16, 0, 0]]), m.steel, hold, 0, 0, -0.72, { r: [0, Math.PI, 0] });
-        rod(0.034, 0.026, 1.5, 1.66, m.steel, hold, 8); put(B([[1.62, 0.02, 0.016], [1.74, 0.068, 0.017], [1.82, 0.06, 0.015], [2.06, 0, 0.001]]), m.steel, hold); for (const s of [-1, 1]) put(B([[0, 0.02, 0.012], [0.09, 0.013, 0.008], [0.13, 0, 0]]), m.steel, hold, s * 0.02, 0, 1.58, { r: [0, s * 1.15, 0] });
-        const tm = mat(TEAM_COLORS[this.team], { roughness: 0.9 }); for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; put(new THREE.ConeGeometry(0.018, 0.16, 5), tm, hold, Math.cos(a) * 0.026, Math.sin(a) * 0.026, 1.42, { r: [Math.PI / 2 + Math.sin(a) * 0.25, 0, -Math.cos(a) * 0.25] }); }
-        set.grips = [-0.1, 0.3]; mark(hold, 2.0, 1.35); return true;
-      }
-      case 'musket': {
-        set.twohand = true; const iron = mat(0x4a4c52, { roughness: 0.35, metalness: 0.85 }), wal = mat(0x5e351a, { roughness: 0.55 }); wal.map = Tex.leather();
-        rod(0.029, 0.021, 0.12, 1.25, iron, hold, 12); rod(0.033, 0.031, 0.1, 0.42, iron, hold, 8); rod(0.026, 0.026, 1.215, 1.25, iron, hold, 12); const bore = rod(0.013, 0.013, 1.2, 1.253, m.dark, hold); bore.userData.noLine = true;
-        put(new THREE.BoxGeometry(0.05, 0.05, 0.98), wal, hold, 0, -0.03, 0.52); rod(0.007, 0.007, 0.35, 1.2, m.wood, hold, 6).position.y = -0.062; // stock under the barrel, ramrod
-        const sh = new THREE.Shape(); sh.moveTo(0.16, 0.022); sh.lineTo(-0.06, 0.012); sh.quadraticCurveTo(-0.16, -0.01, -0.26, -0.012); sh.lineTo(-0.47, -0.02); sh.lineTo(-0.48, -0.19); sh.quadraticCurveTo(-0.3, -0.14, -0.14, -0.105); sh.quadraticCurveTo(-0.02, -0.075, 0.16, -0.058); sh.lineTo(0.16, 0.022);
-        const g = new THREE.ExtrudeGeometry(sh, { depth: 0.036, bevelEnabled: true, bevelThickness: 0.011, bevelSize: 0.009, bevelSegments: 2, curveSegments: 6 }); g.translate(0, 0, -0.018); put(g, wal, hold, 0, 0, 0, { r: [0, -Math.PI / 2, 0] }); put(new THREE.BoxGeometry(0.052, 0.18, 0.014), m.gold, hold, 0, -0.105, -0.485, { r: [0.05, 0, 0] });
-        put(new THREE.BoxGeometry(0.012, 0.055, 0.17), iron, hold, -0.031, -0.012, 0.1); put(new THREE.BoxGeometry(0.014, 0.07, 0.022), iron, hold, -0.036, 0.04, 0.055, { r: [-0.5, 0, 0] }); put(new THREE.BoxGeometry(0.016, 0.02, 0.045), iron, hold, -0.036, 0.075, 0.08); put(new THREE.BoxGeometry(0.014, 0.05, 0.014), iron, hold, -0.036, 0.035, 0.145, { r: [0.35, 0, 0] }); // lock: hammer with the flint, striker
-        put(new THREE.TorusGeometry(0.042, 0.006, 5, 14, Math.PI), m.gold, hold, 0, -0.075, 0.04, { r: [0, Math.PI / 2, Math.PI] }); for (const z of [0.5, 0.78, 1.0]) put(new THREE.BoxGeometry(0.062, 0.078, 0.022), m.gold, hold, 0, -0.016, z); put(new THREE.BoxGeometry(0.006, 0.014, 0.02), m.gold, hold, 0, 0.03, 1.2);
-        set.grips = [-0.05, 0.45]; muzzle(hold, 0, 0, 1.25); return true;
-      }
+      case 'hatchet': { const s = oneHand(); part('hatchet', s); const hd = set.edge = new THREE.Group(); s.add(hd); part('hatchetH', hd); mark(s, 0.62, 0.15); return true; }
+      case 'spear': set.twohand = true; part('spear', hold); set.grips = [-0.1, 0.3]; mark(hold, 2.0, 1.35); return true;
+      case 'musket': set.twohand = true; part('musket', hold); set.grips = [-0.05, 0.45]; muzzle(hold, 0, 0, 1.25); return true;
       case 'fire': {
-        set.twohand = true; const char = mat(0x3a2418, { roughness: 0.75 }); char.map = Tex.leather(); char.bumpMap = Tex.leather(); char.bumpScale = 0.006; const ember = mat(0xff6a1a, { emissive: 0xff5a10, roughness: 0.5 }); ember.emissiveIntensity = 1.3;
-        for (let i = 0; i < 3; i++) { const pts = []; for (let k = 0; k <= 16; k++) { const z = -0.72 + k / 16 * 1.72, a = k * 0.62 + i * TAU / 3; pts.push(new V3(Math.cos(a) * 0.016, Math.sin(a) * 0.016, z)); } put(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 48, 0.0185, 6), char, hold); } // three roots twisted together
-        rod(0.012, 0.012, -0.6, 1.0, ember, hold, 6); wraps(hold, 0.037, -0.22, 0.4, 12, m.leather); put(B([[0, 0.03, 0.03], [0.14, 0, 0]]), m.gold, hold, 0, 0, -0.7, { r: [0, Math.PI, 0] }); rod(0.042, 0.05, 0.92, 1.0, m.gold, hold, 12);
-        for (let i = 0; i < 4; i++) { const a = i / 4 * TAU + 0.4, c = Math.cos(a), s = Math.sin(a); put(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0.03, 0.96], [0.13, 1.06], [0.16, 1.2], [0.11, 1.33], [0.05, 1.42]].map(([r, z]) => new V3(c * r, s * r, z))), 14, 0.014, 5), m.gold, hold); } // claw around the fire
-        const gem = new THREE.Mesh(new THREE.IcosahedronGeometry(0.078, 1), new THREE.MeshBasicMaterial({ color: 0xffd28a })); gem.position.z = 1.2; hold.add(gem); const gl = new THREE.Mesh(ball(0.2, 14, 10), glow(0xff6a00, 0.32)); gl.position.z = 1.2; hold.add(gl); set.gemGlow = gl;
+        set.twohand = true; part('fire', hold);
+        const gem = new THREE.Mesh(new THREE.IcosahedronGeometry(0.078, 1), new THREE.MeshBasicMaterial({ color: glowOf(this, 0xffd28a) })); gem.position.z = 1.2; hold.add(gem); const gl = new THREE.Mesh(ball(0.2, 14, 10), glow(0xff6a00, 0.32)); gl.position.z = 1.2; hold.add(gl); set.gemGlow = gl;
         for (const [r, h, c, o] of [[0.1, 0.42, 0xff5a10, 0.5], [0.06, 0.3, 0xffc24a, 0.7]]) { const fl = new THREE.Mesh(new THREE.ConeGeometry(r, h, 9, 1, true).translate(0, h * 0.42, 0), glow(c, o)); fl.rotation.x = Math.PI / 2; gl.add(fl); }
         muzzle(hold, 0, 0, 1.25); set.grips = [-0.1, 0.3]; set.holdTilt = -1.15; return true;
       }
       case 'ice': case 'void': {
         // an armored gauntlet on the right arm (the left hand stays bare), from fingertip to elbow: crystals growing out of the ice ones, claws and a dark heart on the void ones
-        const I = w === 'ice', c = I ? 0x8fdcff : 0xa060ff, plate = mat(I ? 0xb8d4e8 : 0x33283f, { roughness: 0.28, metalness: 0.8 }), core = mat(c, { emissive: c, roughness: 0.15, metalness: 0.1 }); plate.map = Tex.metal(); core.emissiveIntensity = I ? 0.55 : 1.1; const edge = I ? m.steel : mat(0x8a6ab8, { roughness: 0.3, metalness: 0.9 });
+        const I = w === 'ice', c = glowOf(this, I ? 0x8fdcff : 0xa060ff), plate = mat(I ? 0xb8d4e8 : 0x1c1526, { roughness: 0.28, metalness: 0.8 }), core = mat(c, { emissive: c, roughness: 0.15, metalness: 0.1 }); plate.map = Tex.metal(); core.emissiveIntensity = I ? 0.55 : 1.1; const edge = I ? m.steel : mat(0x8a6ab8, { roughness: 0.3, metalness: 0.9 });
+        if (this.skel) { buildGauntlet(this, w, set, plate, core, edge); muzzle(R, 0, -0.07, 0); }
+        else {
         for (const a of [R]) {
           const g = new THREE.Group(); a.add(g); const s = a === R ? -1 : 1; g.scale.setScalar(1.12);
           put(Shape3.lathe([[0.05, 0.02], [0.06, 0.08], [0.076, 0.17], [0.1, 0.25], [0.094, 0.255], [0.07, 0.17]], 16), plate, g); for (const [r, y] of [[0.101, 0.25], [0.071, 0.14], [0.058, 0.045]]) put(new THREE.TorusGeometry(r, 0.0075, 6, 20), edge, g, 0, y, 0, { r: [Math.PI / 2, 0, 0] });
@@ -372,7 +333,8 @@ Fighter.prototype.moveSkirt = function (dt, speed) {
           const h = new THREE.Mesh(ball(0.12, 12, 8), glow(c, 0.22)); h.position.y = -0.05; a.add(h); if (a === R) set.gemGlow = h;
         }
         muzzle(R, 0, -0.1, 0.2);
-        if (!I) { const s = oneHand(), bm = (q, o) => new THREE.MeshBasicMaterial({ color: q, transparent: true, opacity: o }); const b1 = new THREE.Mesh(B([[0.08, 0.02, 0.01], [0.2, 0.045, 0.012], [0.9, 0.034, 0.01], [1.2, 0, 0.001]]), bm(0xb060ff, 0.95)); b1.scale.set(1.75, 1.75, 1.06); s.add(b1); const k1 = new THREE.Mesh(B([[0.06, 0.03, 0.03], [0.2, 0.062, 0.034], [0.9, 0.048, 0.03], [1.2, 0, 0.004]]), bm(0x0d0216, 1)); s.add(k1); const h = new THREE.Mesh(B([[0.02, 0.08, 0.05], [0.2, 0.15, 0.06], [0.95, 0.11, 0.05], [1.4, 0, 0.001]]), glow(0x7a30ff, 0.38)); s.add(h); s.visible = false; set.vblade = s; mark(s, 1.15, 0.2); }
+        }
+        if (!I) { const s = oneHand(); buildRiftBlade(this, s); s.visible = false; set.vblade = s; mark(s, 1.3, 0.2); }
         return true;
       }
     }
@@ -394,3 +356,32 @@ const WICON = {
   void: ['#b070ff', '<path d="M9 30V21L4.5 14 8 14 10.5 17 10 6 13.5 13.500H14.500L16 3 17.5 13.500H18.500L22 5 21.5 15H22.500L27 9 25.5 21 22 25.500V30Z" fill="#b98aff"/><ellipse cx="16.8" cy="21.5" rx="5" ry="3.4" fill="#1a0a2e"/><circle cx="16.8" cy="21.5" r="1.7" fill="#f0c8ff"/>']
 };
 const wIc = (w, cls) => { const i = WICON[w]; return i ? `<span class="wic ${cls || ''}" style="--w:${i[0]}" title="${WEAPONS[w].name}"><svg viewBox="0 0 32 32" fill="none">${i[1]}</svg></span>` : `<span class="wic em ${cls || ''}" style="--w:${WEAPONS[w].color || '#ccc'}" title="${WEAPONS[w].name}">${WEAPONS[w].icon}</span>`; };
+
+// ---------- the gauntlets: cut out of the skin of the hand and the forearm, so they sit on the fingers, bend at the wrist and turn with the arm ----------
+function buildGauntlet(f, w, set, plate, core, edge) {
+  const H = Human, P = H.P, I = w === 'ice', elbow = P.shY - P.armA, wrist = elbow - P.armW, arm = f.armR, FE = f.look.body === 1, over = f.foreOut || 0; // (over: how thick the sleeve or plate below it is)
+  const p = (v, n) => v.part[n] || 0, fore = (v) => p(v, 'farm') + p(v, 'hand'), Y = (v) => v.r[1], me = (v) => -0.05 - v.r[0], top = elbow - 0.035;
+  // how far out: tight on the fingers, a little more on the back of the hand, then opening toward the elbow over the sleeve
+  const base = (v) => { const u = clamp((Y(v) - wrist) / (top - wrist), 0, 1), h = clamp((wrist + 0.012 - Y(v)) / 0.03, 0, 1); return lerp(lerp(0.017 + over, 0.05 + over * 0.4, u * u), 0.0075, h); }, band = (y, h) => (v) => [me(v), fore(v) - 0.35, Y(v) - y + h, y + h - Y(v)], out = (d) => (v) => base(v) + d;
+  const front = (v) => v.r[2] - P.shZ, ang = (v) => Math.atan2(front(v), -v.r[0] - P.shX); // (round the arm; 0 = straight out to the side)
+  const G0 = new THREE.Group(); f.group.add(G0); set.roots.push(G0); G0.userData.skin = true;
+  const add = (key, list, m) => { const q = m.clone(); f.mats.push(q); H.wear(f, H.piece('gaunt_' + w + key + over + (FE ? 'F' : ''), list, FE), q); for (const l of f.skins) G0.add(l[l.length - 1]); return q; };
+  add('plate', [[(v) => mn3(me(v), fore(v) - 0.35, top - Y(v)), out(0), H.flat(2), true], // glove and vambrace in one
+    [band(wrist + 0.055, 0.028), out(0.009), H.flat(2), true], [band(wrist + 0.118, 0.03), out(0.011), H.flat(2), true], [band(wrist + 0.185, 0.032), out(0.013), H.flat(2), true], // plates over it, like the tail of a lobster
+    [(v) => [me(v), p(v, 'hand') - 0.6, wrist - 0.018 - Y(v), Y(v) - wrist + 0.078, 0.95 - Math.abs(ang(v))], (v) => 0.0155, H.flat(2), true]], plate); // the back of the hand
+  add('edge', [[band(top - 0.008, 0.009), out(0.006), H.flat(2), true], [band(wrist + 0.012, 0.0085), out(0.009), H.flat(2), true], [band(wrist + 0.087, 0.005), out(0.0135), H.flat(2), true], [band(wrist + 0.152, 0.005), out(0.0155), H.flat(2), true]], edge);
+  add('core', [[(v) => [me(v), fore(v) - 0.35, Y(v) - wrist - 0.03, top - 0.02 - Y(v), 0.17 - Math.abs(ang(v))], out(0.0165), H.flat(2), true]], core); // a vein of light from the wrist to the elbow
+  // what grows out of it hangs on the bones, from the outer side of the forearm
+  const put = (geo, mt, par, x, y, z, r, s) => { const q = new THREE.Mesh(geo, mt); q.castShadow = true; q.position.set(x, y, z); if (r) q.rotation.set(...r); if (s) q.scale.set(...s); par.add(q); return q; };
+  const low = new THREE.Group(), hand = new THREE.Group(); arm.userData.tw[0].add(low); arm.userData.hand.add(hand); set.roots.push(low, hand); const o = over;
+  if (I) for (const [a, y, h, r, lean] of [[0.15, -0.075, 0.24, 0.028, 0.75], [0.75, -0.105, 0.17, 0.021, 0.7], [-0.6, -0.1, 0.19, 0.022, 0.7], [0.3, -0.16, 0.13, 0.017, 0.8], [-0.35, -0.175, 0.1, 0.014, 0.8]]) { // crystals, leaning back toward the elbow
+    const R0 = 0.06 + o + (y + 0.2) * 0.16, g = new THREE.Group(); g.position.set(-Math.cos(a) * R0, y, Math.sin(a) * R0); g.rotation.y = a; low.add(g); put(new THREE.CylinderGeometry(0.001, r, h, 5), core, g, -Math.cos(lean) * h * 0.36, Math.sin(lean) * h * 0.36, 0, [0, 0.4, Math.PI / 2 - lean]);
+  } else for (const [a, y, h] of [[0, -0.085, 0.15], [0, -0.15, 0.12], [0, -0.215, 0.09]]) { // hooked thorns
+    const R0 = 0.062 + o + (y + 0.2) * 0.16, g = new THREE.Group(); g.position.set(-Math.cos(a) * R0, y, Math.sin(a) * R0); g.rotation.y = a; low.add(g);
+    put(new THREE.ConeGeometry(0.017, h, 6), edge, g, -h * 0.3, h * 0.3, 0, [0, 0, Math.PI / 4]);
+  }
+  // the heart on the back of the hand, with a soft light round it
+  const gem = put(I ? new THREE.OctahedronGeometry(0.02) : new THREE.SphereGeometry(0.017, 12, 8), core, hand, -0.036, -0.052, -0.006, null, [0.6, 1.3, 1]);
+  const halo = new THREE.Mesh(new THREE.SphereGeometry(0.03, 12, 8), new THREE.MeshBasicMaterial({ color: glowOf(f, I ? 0x8fdcff : 0xa060ff), transparent: true, opacity: 0.13, blending: THREE.AdditiveBlending, depthWrite: false })); halo.position.copy(gem.position); hand.add(halo); set.gemGlow = halo;
+}
+const mn3 = (...a) => Math.min(...a);

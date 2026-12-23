@@ -223,7 +223,7 @@ WEAPONS.fire = {
         const p = f.getAimGround(18);
         f.startAct({ kind: 'ability', dur: 0.5, anim: 'cast2', moveMul: 0.3, lockFace: true, range: 18, events: [{ at: 0.2, fn: () => {
           G.fx.telegraph(p, GEYSER_R, 0.6, 0xff6a00);
-          G.later(0.6, () => { G.fx.pillar(p, GEYSER_R / 2.6); Sfx3At(p, 'geyser'); G.aoe(f, p, GEYSER_R, 210, { stun: 1.0, knockUp: 7, knockdown: true, kind: 'magic' }); });
+          G.later(0.6, () => { G.fx.pillar(p, GEYSER_R / 2.6); Sfx3At(p, 'geyser'); G.aoe(f, p, GEYSER_R, 210, { stun: 1.0, knockUp: 7, knockdown: true, kind: 'magic', unblockable: true }); });
         } }] });
         return true;
       } },

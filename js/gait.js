@@ -1,0 +1,56 @@
+'use strict';
+// How a fighter walks and runs. Looks only: speed, turning and hits know nothing of this.
+//
+// One stride of one leg goes from 0 (the heel lands in front) over about 0.38 running / 0.6 walking (the toes push off behind) to 1. The other leg is
+// half a stride behind. Walking and running have their own curves; in between they are mixed. On top of that every weapon has its own way to move.
+const Gait = (() => {
+  const D = Math.PI / 180;
+  // ten moments of a stride, in degrees: hip (+ = leg in front), knee (+ = bent), and how far the toes point down
+  const CURVE = {
+    run: { hip: [36, 24, 9, -8, -18, -12, 12, 38, 50, 46], knee: [20, 38, 36, 24, 20, 62, 102, 100, 62, 26], toe: [-8, 0, 0, 12, 38, 34, 18, 4, -4, -10] },
+    walk: { hip: [27, 20, 10, 0, -10, -14, -4, 16, 30, 31], knee: [5, 17, 15, 8, 6, 15, 44, 62, 42, 11], toe: [-12, 0, 0, 2, 12, 26, 18, 4, -6, -12] }
+  };
+  const at = (c, u) => { const x = (u - Math.floor(u)) * 10, i = Math.floor(x), t = x - i, a = c[(i + 9) % 10], b = c[i % 10], d = c[(i + 1) % 10], e = c[(i + 2) % 10]; return (b + 0.5 * t * (d - a + t * (2 * a - 5 * b + 4 * d - e + t * (3 * (b - d) + e - a)))) * D; }; // (a smooth line through the ten)
+  // The ways to move:
+  //   cad  how quick the steps are (a heavy weapon: fewer, longer ones)   len  how long   crouch  how low   lean  how far forward
+  //   sway  the hips from side to side   twist  the shoulders against the hips   bob  up and down   arm  how much a free arm swings   wide  feet apart
+  //   one  running, the right hand carries it alone and the left arm swings along (hold: the staff's place then: x, y, z, tilt, roll)
+  //   run, walk: where the weapon is carried on the way, a pose as in swing.js; pump: how it moves with the steps [x, y, z, yaw, pitch]
+  const BASE = { cad: 1, len: 1, crouch: 0.06, lean: 0.07, sway: 0.03, twist: 0.2, bob: 1, arm: 1, wide: 0 };
+  const STYLE = {
+    // over the right shoulder in both hands, long strong strides
+    gsword: { cad: 0.92, len: 1.06, crouch: 0.05, lean: 0.1, sway: 0.035, twist: 0.2, bob: 1.05, run: [-0.17, 1.27, 0.32, 0.3, 2.1, 0, -0.16, 0.06], walk: [-0.05, 1.17, 0.32, 0, 1.05, 0, -0.1, 0.03], pump: [0.012, 0.03, 0.03, 0.03, 0.07] },
+    // slanting across the body in both hands, a wide prowling run
+    gaxe: { cad: 0.94, len: 1.04, crouch: 0.13, lean: 0.16, sway: 0.05, twist: 0.24, bob: 1, wide: 0.05, run: [0.02, 1.2, 0.34, -1.15, 0.66, 0, -0.06, 0.1], walk: [0.02, 1.19, 0.32, -0.8, 0.72, 0, -0.06, 0.05], pump: [0.015, 0.02, 0.035, 0.07, 0.04] },
+    // the weight on the shoulder: heavy, stamping, rolling from side to side
+    hammer: { cad: 0.86, len: 1.0, crouch: 0.09, lean: 0.12, sway: 0.075, twist: 0.17, bob: 1.35, wide: 0.05, run: [-0.18, 1.3, 0.36, 0.35, 2.05, 0, -0.16, 0.09], walk: [0, 1.2, 0.32, -0.4, 0.95, 0, -0.08, 0.04], pump: [0.012, 0.045, 0.02, 0.03, 0.1] },
+    // level at the hip, point forward, light quick feet
+    spear: { cad: 1.05, len: 1, crouch: 0.08, lean: 0.12, sway: 0.025, twist: 0.2, bob: 0.9, run: [-0.24, 1.14, 0.03, 0.45, 0.11, 0, -0.56, 0.06], walk: [-0.24, 1.1, 0.04, 0.4, 0.2, 0, -0.45, 0.04], pump: [0.006, 0.02, 0.03, 0.03, 0.03] },
+    // behind the shield, the sword low and back
+    sns: { cad: 1, len: 0.98, crouch: 0.1, lean: 0.11, sway: 0.03, twist: 0.14, bob: 0.95, run: [-0.44, 1.04, -0.02, -0.5, -0.32, 0, -0.3, 0.07], walk: [-0.41, 1.06, 0.2, 0.1, 0.35, 0, -0.2, 0.03], pump: [0.01, 0.03, 0.11, 0.08, 0.1] },
+    // a hunter: low, leaning far forward, arms pumping
+    hatchet: { cad: 1.08, len: 1.04, crouch: 0.12, lean: 0.2, sway: 0.03, twist: 0.3, bob: 0.95, arm: 1.35, run: [-0.4, 1.1, 0.12, 0.05, 0.75, 0, -0.06, 0.1], walk: [-0.4, 1.05, 0.22, 0.1, 0.62, 0, -0.08, 0.05], pump: [0.03, 0.05, 0.24, 0.12, 0.3] },
+    // the gun across the chest, short even steps, the body quiet
+    musket: { cad: 1.08, len: 0.93, crouch: 0.1, lean: 0.1, sway: 0.02, twist: 0.12, bob: 0.7, pump: [0.014, 0.022, 0.012, 0.05, 0.04] },
+    // the staff swings along at the side
+    fire: { cad: 0.98, len: 1, crouch: 0.05, lean: 0.09, sway: 0.03, twist: 0.2, bob: 0.9, one: 1, hold: [-0.43, 1.24, 0.2, -1.05, 0.1], pump: [0.01, 0.02, 0.1, 0.04, 0.12] },
+    // upright and gliding, the arms trailing behind
+    ice: { cad: 0.96, len: 1.05, crouch: 0.05, lean: 0.13, sway: 0.022, twist: 0.14, bob: 0.6, arm: 0.45, glide: 1 },
+    // hunched and stalking, the claw held ready
+    void: { cad: 1.02, len: 1.03, crouch: 0.15, lean: 0.21, sway: 0.045, twist: 0.2, bob: 0.75, arm: 0.6, wide: 0.03, claw: 1 }
+  };
+  for (const k in STYLE) STYLE[k] = { ...BASE, ...STYLE[k] };
+  const of = (f) => STYLE[f.wid] || BASE, THIGH = 0.48, SHIN = 0.42, O = [{}, {}];
+  // how high the hips are over the lower foot
+  const stand = (LL, LR, KL, KR) => Math.max(THIGH * Math.cos(LL.x) + SHIN * Math.cos(LL.x + KL.x), THIGH * Math.cos(LR.x) + SHIN * Math.cos(LR.x + KR.x)) - THIGH - SHIN;
+  // walk = the stride as an angle (a foot lands at 90 and at 270 degrees); go, run = 0 to 1; amp = how much of a full stride
+  function legs(f, walk, go, run, amp, back, LL, LR, KL, KR) {
+    const S = of(f), u = walk / TAU - 0.75, toe = f._toe || (f._toe = [0, 0]), c = S.crouch * go * (0.6 + 0.4 * run), k = amp * S.len * (back ? 0.8 : 1);
+    for (const [i, s] of [[0, 0], [1, 0.5]]) { const o = O[i], m = (n) => lerp(at(CURVE.walk[n], u + s), at(CURVE.run[n], u + s), run); o.h = m('hip') * k; o.k = m('knee') * lerp(1, k, 0.6) * Math.min(1, amp * 1.6); toe[i] = m('toe') * go * (back ? -0.3 : 1); }
+    LL.x = -O[0].h - c; LR.x = -O[1].h - c; KL.x = O[0].k + c * 1.9; KR.x = O[1].k + c * 1.9;
+    // the hips come down on a landing foot, rise over it and, running, leave the ground for a moment
+    const h = (((u * 2) % 1) + 1) % 1, fly = h > 0.7 ? Math.sin((h - 0.7) / 0.3 * Math.PI) : 0;
+    return stand(LL, LR, KL, KR) * lerp(1, S.bob, 0.5) + fly * 0.045 * run * S.bob * amp;
+  }
+  return { of, legs, stand, STYLE };
+})();

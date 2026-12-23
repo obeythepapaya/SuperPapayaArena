@@ -24,7 +24,7 @@ function throwPose(q, from, rest, t, at, dur, mix, P) {
   return k;
 }
 // The thick part of the head round the shaft: the thrower sees the axe from behind, edge on, and without it that is just a stick
-const axePoll = (steel) => { const b = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.13, 0.13), steel); b.position.set(0, 0.2, 0.01); return b; };
+const flyingAxe = (tint, glow) => { const m = Paint.thrown('hatchet+hatchetH', tint, glow); m.rotation.set(-Math.PI / 2, Math.PI, 0, 'YXZ'); m.position.y = -0.3; return m; }; // (upright, the edge to the front)
 // The axes in the air. The group flies along +z. (rate = radians per ms: slow enough to see head and handle trade places)
 const THROWN = {
   axeBig: { s: 1.75, streak: 0xffc048, len: 4.6, w: 0.5, rate: 0.015 },
@@ -42,9 +42,7 @@ Object.assign(Effects.prototype, {
   },
   thrownAxe(model) {
     const q = THROWN[model], g = new THREE.Group(), tilt = new THREE.Group(), ax = new THREE.Group(), t0 = performance.now();
-    const steel = new THREE.MeshStandardMaterial({ color: q.tint || 0xd6dbe2, metalness: q.tint ? 0.4 : 0.85, roughness: 0.3, emissive: q.streak, emissiveIntensity: 0.12 });
-    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.026, 0.56, 6), new THREE.MeshStandardMaterial({ color: 0x6b4426, roughness: 0.8 })); ax.add(shaft);
-    const head = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.06, 0.05, 5, 1, false, -0.9, 1.8), steel); head.position.set(0, 0.2, 0.02); head.rotation.set(0, 0, Math.PI / 2); ax.add(head, axePoll(steel));
+    const shaft = flyingAxe(q.tint, q.streak); ax.add(shaft);
     shaft.onBeforeRender = () => { ax.rotation.x = (performance.now() - t0) * q.rate; };
     const blur = new THREE.Mesh(new THREE.RingGeometry(0.14, 0.34, 24), this.mat(q.streak, 0.24)); blur.rotation.y = Math.PI / 2;
     tilt.add(ax, blur); tilt.scale.setScalar(q.s); g.add(tilt, this.streak(q.streak, q.len, q.w));

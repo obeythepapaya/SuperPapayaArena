@@ -8,7 +8,7 @@
 //   twist / lean = shoulders against the hips (looks only)
 const SWINGS = {
   // two hands
-  sweep: { w: [-0.34, 1.28, 0.02, -2.1, 0.3, 0, -0.8, 0], s: [[-0.26, 1.24, 0.34, -1.05, 0.05, 0, -0.35, 0.08], [-0.04, 1.2, 0.46, 0, -0.06, 0, 0.1, 0.14], [0.16, 1.18, 0.38, 1.1, -0.08, 0, 0.55, 0.1], [0.24, 1.18, 0.2, 1.9, 0.02, 0, 0.8, 0.04]] },
+  sweep: { w: [-0.34, 1.28, 0.02, -2.1, 0.3, 0, -0.8, 0], s: [[-0.26, 1.24, 0.34, -1.05, 0.05, 0, -0.35, 0.08], [-0.04, 1.2, 0.46, 0, -0.06, 0, 0.1, 0.14], [0.2, 1.24, 0.44, 1.1, -0.04, 0, 0.4, 0.06], [0.36, 1.4, 0.32, 1.9, 0.15, 0, 0.45, 0.02]] }, // (ends high past the left shoulder: room for the left elbow)
   sweep2: { w: [0.24, 1.3, 0.12, 2.1, 0.3, 0, 0.8, 0], s: [[0.12, 1.26, 0.38, 1.05, 0.08, 0, 0.4, 0.08], [-0.08, 1.22, 0.46, 0, -0.04, 0, -0.05, 0.14], [-0.26, 1.2, 0.34, -1.1, -0.06, 0, -0.5, 0.1], [-0.36, 1.2, 0.08, -1.9, 0.04, 0, -0.75, 0.04]] },
   chop: { w: [-0.14, 1.78, -0.02, -0.12, 2.25, 0, -0.3, -0.14], s: [[-0.12, 1.82, 0.24, -0.08, 1.45, 0, -0.15, 0], [-0.08, 1.5, 0.46, 0, 0.4, 0, 0, 0.22], [-0.04, 1.16, 0.46, 0.05, -0.4, 0, 0.12, 0.36], [-0.02, 1.04, 0.4, 0.08, -0.62, 0, 0.16, 0.4]] },
   poke: { w: [-0.28, 1.16, -0.3, 0.05, 0.02, 0, -0.55, -0.04], s: [[-0.24, 1.2, 0.05, 0.03, 0.02, 0, -0.2, 0.08], [-0.16, 1.24, 0.5, 0, 0.01, 0, 0.35, 0.2], [-0.12, 1.25, 0.72, 0, 0, 0, 0.55, 0.26], [-0.13, 1.25, 0.66, 0, 0, 0, 0.5, 0.24]] },
@@ -18,7 +18,7 @@ const SWINGS = {
   // a diagonal blow with both hands: from high over the right shoulder down to the left knee
   cleave: { w: [-0.3, 1.76, 0, -0.9, 1.75, 0, -0.55, -0.12], s: [[-0.24, 1.72, 0.28, -0.6, 0.95, 0, -0.3, 0.06], [-0.1, 1.36, 0.48, 0, 0.05, 0, 0.08, 0.22], [0.1, 1.08, 0.42, 0.7, -0.5, 0, 0.45, 0.32], [0.16, 1.0, 0.28, 1.15, -0.62, 0, 0.6, 0.34]] },
   // reaching out with the axe at full arm's length, then raking it back past the hip
-  reap: { w: [-0.3, 1.34, -0.12, 0.12, 0.45, 0, -0.5, -0.06], s: [[-0.22, 1.42, 0.34, 0.06, 0.24, 0, -0.1, 0.14], [-0.12, 1.4, 0.76, 0, 0.02, 0, 0.4, 0.3], [-0.2, 1.22, 0.4, -0.04, -0.06, 0, 0, 0.1], [-0.3, 1.1, -0.06, -0.12, 0.1, 0, -0.45, -0.1]] },
+  reap: { w: [-0.3, 1.12, -0.16, 0.16, 0.2, 0, -0.5, 0.1], s: [[-0.22, 0.98, 0.34, 0.08, -0.22, 0, -0.1, 0.34], [-0.1, 0.8, 0.74, 0, -0.27, 0, 0.42, 0.5], [-0.18, 0.84, 0.4, -0.04, -0.36, 0, 0.05, 0.3], [-0.3, 0.96, -0.02, -0.1, -0.36, 0, -0.42, 0.06]] },
   // a slap shot: drawn back behind the shoulder, the head skims the ground in front of the feet and flies up on the other side
   puck: { w: [-0.36, 1.26, -0.16, -2.3, 0.5, 0, -0.85, 0.04], s: [[-0.3, 1.02, 0.26, -1.25, -0.55, 0, -0.45, 0.3], [-0.08, 0.98, 0.48, 0, -0.64, 0, 0.1, 0.38], [0.16, 1.2, 0.42, 1.0, -0.05, 0, 0.55, 0.16], [0.26, 1.5, 0.18, 1.7, 0.6, 0, 0.85, -0.02]] },
   // one hand
@@ -35,10 +35,12 @@ const SWING_MULTI_SKIP = ['spin', 'shoot', 'cast', 'throw', 'dash', 'roll', 'whe
 // How far from the middle of the body the end of the swing reaches (m): a little past the metal, and the trail is drawn to it.
 // two = both hands on it. rest = how it is held between attacks. charge = the swing a charged heavy starts from.
 const MELEE = {
-  gsword: { reach: 3.05, two: true, rest: [-0.2, 1.06, 0.26, 0.3, 0.95, 0, -0.12, 0.03], charge: 'chop' },
-  gaxe: { reach: 2.95, two: true, rest: [-0.2, 1.04, 0.24, 0.45, 0.9, 0, -0.12, 0.03], charge: 'sweep' },
-  hammer: { reach: 2.9, two: true, rest: [-0.2, 1.02, 0.22, 0.45, 0.95, 0, -0.12, 0.03], charge: 'chop' },
-  spear: { reach: 3.6, two: true, rest: [-0.24, 1.08, 0.04, 0.22, 0.16, 0, -0.35, 0.05], charge: 'sweep' },
+  // guard = how it blocks. grip = where the hands are along it [right, left]: at rest, blocking, swinging. As people really hold them (user, 2026-12-23): the right
+  // hand up by the cross guard or toward the head, the left one down at the pommel or the butt; wide apart to block, closer together to swing. On a spear the left leads.
+  gsword: { reach: 3.05, two: true, rest: [-0.03, 1.17, 0.32, 0, 0.9, 0, -0.1, 0.03], guard: [0.02, 1.24, 0.43, -0.95, 0.72, 0, 0.06, 0.05], grip: [[0.15, -0.09], [0.15, -0.09], [0.15, -0.09]], charge: 'chop' },
+  gaxe: { reach: 2.95, two: true, rest: [0.02, 1.2, 0.32, -0.6, 0.72, 0, -0.06, 0.04], guard: [0.02, 1.3, 0.45, -1.25, 0.32, 0, 0.04, 0.05], grip: [[0.24, -0.22], [0.33, -0.28], [0.12, -0.18]], charge: 'sweep' },
+  hammer: { reach: 2.9, two: true, rest: [0.02, 1.2, 0.32, -0.45, 0.82, 0, -0.06, 0.03], guard: [0.02, 1.32, 0.45, -1.2, 0.42, 0, 0.04, 0.05], grip: [[0.22, -0.2], [0.33, -0.28], [0.12, -0.18]], charge: 'chop' },
+  spear: { reach: 3.6, two: true, rest: [-0.25, 1.1, 0.12, 0.28, 0.2, 0, -0.28, 0.05], guard: [-0.2, 1.14, 0.34, 0.95, 0.5, 0, -0.12, 0.05], grip: [[-0.1, 0.34], [-0.1, 0.4], [-0.1, 0.3], [-0.08, 0.14]], charge: 'sweep' },
   sns: { reach: 2.5, rest: [-0.4, 1.12, 0.26, 0.2, 0.62, 0, -0.18, 0.03], charge: 'thrust' },
   rapier: { reach: 2.75, rest: [-0.38, 1.18, 0.32, 0.12, 0.2, 0, -0.35, 0.02], charge: 'thrust' },
   hatchet: { reach: 2.3, rest: [-0.4, 1.12, 0.28, 0.15, 1.0, 0, -0.12, 0.06], charge: 'slash' },
@@ -127,6 +129,23 @@ function segToAxis(a, b, x, z, y0, y1, at) {
   return Math.hypot(at.x - x, at.y - (y0 + h * t), at.z - z);
 }
 const _ba = new THREE.Vector3(), _bb = new THREE.Vector3(), _bc = new THREE.Vector3();
+// Slight melee tracking: while a blow winds up and lands it bends a little after the enemy in front of it, so someone who only steps to the side is still hit.
+// A roll, a wall, turning the camera away or simply being too far round the side shakes it off. (rate = how fast it can turn, radians a second; max = how far in all)
+const TRACK = { rate: 2, max: 0.42, cone: 0.7, far: 1.4, skill: 0.75, bot: 0.5 }, NO_TRACK = new Set(['spin', 'gspin', 'dashspin', 'axSpin', 'lowspin', 'wheel', 'roll', 'plant']);
+function trackAct(f, a) {
+  if (!['light', 'heavy', 'ability'].includes(a.kind) || !a.lockFace || a.guide || a.steer || !(a.range < 5) || !a.events.length || isThrow(a.anim) || NO_TRACK.has(a.anim) || (a.dash && a.dash.dirVec)) return;
+  if (!STEEL.has(f.wid) && !f.has('voidblade')) return;
+  a.track = { to: Math.max(...a.events.map(e => e.at)), sum: 0, e: null };
+}
+function trackStep(f, a, dt) {
+  const T = a.track; if (!T || a.t > T.to || f.has('stun')) return; const own = f.isPlayer || f.human, look = own ? f.aimYaw ?? f.faceYaw : f.yaw;
+  const fits = (e) => e.alive && !e.pylon && !e.has('vanish') && !(e.act && e.act.kind === 'dodge') && d2(f.pos, e.pos) < a.range * MELEE_REACH + TRACK.far && Math.abs(wrapAngle(yawTo(f.pos, e.pos) - look)) < TRACK.cone;
+  if (T.e && !fits(T.e)) { T.to = -1; return; } // (shaken off: this blow goes straight on)
+  if (!T.e) { let b = TRACK.cone; for (const e of G.targets(f)) { if (!fits(e)) continue; const w = Math.abs(wrapAngle(yawTo(f.pos, e.pos) - f.yaw)); if (w < b && Phys.los(f.pos, e.pos)) { b = w; T.e = e; } } if (!T.e) return; }
+  if (d2(f.pos, T.e.pos) < 0.5) return; const r = TRACK.rate * (a.kind === 'ability' ? TRACK.skill : 1) * (own ? 1 : TRACK.bot) * dt;
+  const w = clamp(clamp(wrapAngle(yawTo(f.pos, T.e.pos) - f.yaw), -r, r), -TRACK.max - T.sum, TRACK.max - T.sum); if (!w) return;
+  T.sum += w; f.yaw += w; if (a.dash && a.dash.dir) a.dash.dir.applyAxisAngle(UP, w); // (a step forward bends with it)
+}
 // Called every step of the fight while a swing is out: tests the blade's path since the last step, in slices small enough
 // that a fast blade can't pass through anyone, whatever the frame rate. Everybody is hit at most once per swing.
 function sweepSwing(f, a, t0, t1) {

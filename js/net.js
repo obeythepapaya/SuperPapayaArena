@@ -64,7 +64,7 @@ const Net = (() => {
   for (const m of FXN) {
     const orig = Effects.prototype[m]; if (!orig) continue;
     Effects.prototype[m] = function (...a) {
-      if (depth === 0) N.rec('fx', m, ...a);
+      if (depth === 0) { const id = Dye.now || Dye.id(); N.rec(id ? 'fx:' + id : 'fx', m, ...a); } // (with the skin of whoever does it)
       depth++; try { return orig.apply(this, a); } finally { depth--; }
     };
   }
@@ -165,7 +165,7 @@ const Net = (() => {
     const iv = setInterval(() => { if (!mine()) clearInterval(iv); else tryRe(); }, 5000);
     me0.on('connection', (conn) => {
       if (!mine()) return conn.close();
-      const fr = { pub: me0 === qPeer, conn, name: 'Friend', team: 0, wids: ['sns', 'musket'], picks: {}, f: null, inp: null, inpAt: 0, q: [], ack: 0, hello: false };
+      const fr = { pub: me0 === qPeer, conn, name: 'Friend', team: 0, wids: ['sns', 'musket'], picks: {}, look: 'std', f: null, inp: null, inpAt: 0, q: [], ack: 0, hello: false };
       let came = false; setTimeout(() => { // (only in a war: there the other one is told the same thing on their side)
         if (came || peer !== me0 || !N.world || performance.now() - (wireHost.told || -1e9) < 60000) return; wireHost.told = performance.now();
         G.msg('', 'Someone tried to join, but your connections could not reach each other (a VPN on either side often causes this)', 8);
@@ -191,7 +191,7 @@ const Net = (() => {
       }
       case 'hello': case 'gear':
         if (d.name != null) fr.name = esc(d.name) || 'Friend';
-        if (okWids(d.wids)) { fr.wids = d.wids.slice(); fr.picks = okPicks(d.picks, fr.wids); }
+        fr.look = Look.clean(d.look); if (okWids(d.wids)) { fr.wids = d.wids.slice(); fr.picks = okPicks(d.picks, fr.wids); }
         if (N.world) { if (d.t === 'hello' && !fr.hello) { fr.hello = true; seatFriend(fr, d.seat); } else if (d.t === 'gear' && fr.f) { fr.gearNew = true; if (inCamp(fr.f)) respawn(fr.f); } break; }
         if (d.t === 'hello' && !fr.hello) {
           if (hostPass && String(d.pass || '') !== hostPass) { // locked lobby: wrong password
@@ -236,7 +236,7 @@ const Net = (() => {
   }
   // The friends' fighters for a new match (game.js adds the host and bots)
   N.friendFighters = (ffa) => friends.filter(fr => fr.hello && fr.conn.open).map((fr, i) => {
-    const f = new Fighter(ffa ? 1 + i : fr.team, fr.wids.slice(), fr.name, true, fr.picks);
+    const f = new Fighter(ffa ? 1 + i : fr.team, fr.wids.slice(), fr.name, true, fr.picks, fr.look);
     f.human = true; fr.f = f; fr.inp = null; fr.q = [];
     new RemoteCtrl(f, fr);
     return f;
@@ -279,7 +279,7 @@ const Net = (() => {
   // each friend sees their own team as team 0 (blue): their team and team 0 trade places on their screen
   const flipT = (fr, t) => { const m = fr.f ? fr.f.team : fr.team; return t < 0 ? t : t === m ? 0 : t === 0 ? m : t; };
   const flipSc = (fr) => G.scores.map((s, t) => G.scores[flipT(fr, t)]);
-  const rosterOf = (fr, f) => ({ name: f.name, team: flipT(fr, f.team), wids: f.wids, human: !!f.human, gone: f.gone ? 1 : 0, picks: Object.fromEntries(f.wids.map(w => [w, f.nodes[w] || ['q', 'r', 'f'].map(k => f.kit[w][k].id)])) });
+  const rosterOf = (fr, f) => ({ name: f.name, team: flipT(fr, f.team), wids: f.wids, human: !!f.human, gone: f.gone ? 1 : 0, look: Look.text(f.look), picks: Object.fromEntries(f.wids.map(w => [w, f.nodes[w] || ['q', 'r', 'f'].map(k => f.kit[w][k].id)])) });
   N.sendStart = () => {
     evs = [];
     friends.forEach(fr => {
@@ -320,7 +320,7 @@ const Net = (() => {
     const e = evs; evs = [];
     for (const fr of friends) {
       if (!fr.f || !fr.conn.open) continue;
-      const hz = G.hazards.map(h => [h.id, h.type, r2(h.pos.x), r2(h.pos.y), r2(h.pos.z), h.r, flipT(fr, h.owner.team), r2(h.t), h.pylon ? r2(h.hp) : 0]);
+      const hz = G.hazards.map(h => [h.id, h.type, r2(h.pos.x), r2(h.pos.y), r2(h.pos.z), h.r, flipT(fr, h.owner.team), r2(h.t), h.pylon ? r2(h.hp) : 0, ...(h.skin ? [h.skin] : [])]);
       try { fr.conn.send({ t: 's', st: G.state, sT: r2(G.stateT), rt: r2(G.roundTime), sc: flipSc(fr), rd: G.round, f: fs, pj, hz, e, a: fr.ack }); } catch (er) { }
     }
   }
@@ -346,7 +346,7 @@ const Net = (() => {
       hostConn.on('open', () => {
         N.active = N.isClient = true; code = c; $$('mpMsg').textContent = '';
         showLobby(true); info('Connected · waiting for the host to start the match…');
-        send({ t: 'hello', name: N.name, wids: G.playerWeapons, picks: pickMap(), pass: joinPass });
+        send({ t: 'hello', name: N.name, wids: G.playerWeapons, picks: pickMap(), look: Purse.look, pass: joinPass });
       });
       hostConn.on('data', fromHost);
       hostConn.on('close', hostGone);
@@ -492,7 +492,7 @@ const Net = (() => {
   N.debug = () => ({ open: !!(peer && peer.open), disconnected: !!(peer && peer.disconnected), destroyed: !!(peer && peer.destroyed), id: peer && peer.id, friends: friends.length, host: !!(hostConn && hostConn.open) });
   N.gearChanged = () => {
     if (G.world) return; // (sent when you go back to the war)
-    if (N.isClient) send({ t: 'gear', name: N.name, wids: G.playerWeapons, picks: pickMap() });
+    if (N.isClient) send({ t: 'gear', name: N.name, wids: G.playerWeapons, picks: pickMap(), look: Purse.look });
     else if (N.isHost && G.state === 'menu') pushLobby();
   };
 
@@ -500,8 +500,8 @@ const Net = (() => {
   let cProj = new Map(), cHaz = new Map(); N.pylons = () => [...cHaz.values()].filter(h => h.type === 'totem' && h.t > 0);
   let seq = 0, pending = [], lastSend = 0, ack = 0, me = null;
   function clearClient() {
-    for (const p of cProj.values()) scene.remove(p.mesh);
-    for (const h of cHaz.values()) scene.remove(h.mesh);
+    for (const p of cProj.values()) dropMesh(p.mesh);
+    for (const h of cHaz.values()) dropMesh(h.mesh);
     cProj.clear(); cHaz.clear(); G.fx.clear();
     for (const x of G.floats) x.el.remove(); G.floats = [];
     pending = [];
@@ -535,10 +535,10 @@ const Net = (() => {
     }
   }
   function startClient(m) {
-    for (const f of G.fighters) { scene.remove(f.group); if (f.trail) scene.remove(f.trail.mesh); if (f.hbox) scene.remove(f.hbox); }
+    for (const f of G.fighters) dropFighter(f);
     if (G.world) clearArena(); clearClient();
     G.world = !!m.world; G.flip = !!m.flip; G.war = !!m.war; G.map = useMap(scene, G.war ? 'war' : m.map === 'crags' ? 'crags' : 'temple');
-    G.fighters = m.roster.map((r, i) => { const f = new Fighter(r.team, r.wids, esc(r.name), i === m.you, r.picks); f.human = r.human; f.gone = !!r.gone; return f; });
+    G.fighters = m.roster.map((r, i) => { const f = new Fighter(r.team, r.wids, esc(r.name), i === m.you, r.picks, r.look); f.human = r.human; f.gone = !!r.gone; return f; });
     me = G.player = G.fighters[m.you];
     takeMe();
     for (const f of G.fighters) scene.add(f.group);
@@ -557,7 +557,7 @@ const Net = (() => {
   // someone's place in the war changed hands (a player came or left, or has new weapons)
   function seatClient(m) {
     if (!G.fighters[m.i] || !Array.isArray(m.p)) return;
-    const mine = G.fighters[m.i] === me, f = new Fighter(m.r.team, m.r.wids, esc(m.r.name), mine, m.r.picks); f.human = m.r.human; f.gone = !!m.r.gone;
+    const mine = G.fighters[m.i] === me, f = new Fighter(m.r.team, m.r.wids, esc(m.r.name), mine, m.r.picks, m.r.look); f.human = m.r.human; f.gone = !!m.r.gone;
     replaceFighter(m.i, f, true); f.reset(new V3(m.p[0], m.p[1], m.p[2]), m.p[3]); f.net = null;
     if (mine) { me = f; takeMe(); G.camYaw = f.yaw; G.camPitch = 0.22; pending = []; }
   }
@@ -632,28 +632,28 @@ const Net = (() => {
       }
       c.pos.set(p[1], p[2], p[3]); c.vel.set(p[4], p[5], p[6]);
     }
-    for (const [id, c] of cProj) if (!seen.has(id)) { scene.remove(c.mesh); cProj.delete(id); }
+    for (const [id, c] of cProj) if (!seen.has(id)) { dropMesh(c.mesh); cProj.delete(id); }
     // ground hazards
     const hs = new Set();
     for (const h of m.hz) {
       hs.add(h[0]);
       let c = cHaz.get(h[0]);
-      if (!c) { const pos = new V3(h[2], h[3], h[4]); c = { type: h[1], pos, r: h[5], t: h[7], mesh: G.hazardMesh(h[1], pos, h[5], h[6]) }; scene.add(c.mesh); cHaz.set(h[0], c); }
+      if (!c) { const pos = new V3(h[2], h[3], h[4]); c = { type: h[1], pos, r: h[5], t: h[7], skin: typeof h[9] === 'string' ? h[9] : null, mesh: null }; c.mesh = Dye.with(c.skin, () => G.hazardMesh(h[1], pos, h[5], h[6])); scene.add(c.mesh); cHaz.set(h[0], c); }
       c.t = h[7]; if (h[1] === 'totem') c.mesh.userData.hp = h[8] ?? 1;
     }
-    for (const [id, c] of cHaz) if (!hs.has(id)) { scene.remove(c.mesh); cHaz.delete(id); }
+    for (const [id, c] of cHaz) if (!hs.has(id)) { dropMesh(c.mesh); cHaz.delete(id); }
     // events
     for (const ev of m.e) {
       try { play(ev); } catch (er) { }
     }
   }
   function play(ev) {
-    const [type, ...raw] = ev; const a = raw.map(dec);
+    const [kind, ...raw] = ev, [type, dye] = String(kind).split(':'); const a = raw.map(dec);
     switch (type) {
       case 'fx': {
         const [name, ...args] = a;
         if (!FXN.includes(name) || !args[0]) return; // (the first argument is always a place or a fighter)
-        G.fx[name](...args);
+        G.as(dye && Object.prototype.hasOwnProperty.call(SKINS, dye) ? { look: { skin: dye } } : null, () => G.fx[name](...args)); // (dyed the same way as on the host)
         if (name === 'explosion' && args[0] && camera.position.distanceTo(args[0]) < 14) G.shake = Math.min(1, G.shake + 0.3);
         break;
       }
@@ -669,7 +669,7 @@ const Net = (() => {
         const [src, tgt, blocked, big] = a; if (!tgt) return; jolt(src, tgt, blocked, big);
         tgt.flash = 1; if (blocked) tgt.blockHit = 1; tgt.lastDmgT = G.time; if (src && src.act && src.act.kind !== 'ability' && MELEE[src.wid]) src.catchT = 0.05; // the blade bites on a friend's screen too
         if (src === me) { G.hitmarker(); G.playerTarget = tgt; G.playerTargetT = G.time; }
-        if (tgt === me) { G.shake = Math.min(1, G.shake + (blocked ? 0.1 : 0.3)); G.hurtFlash(); }
+        if (tgt === me) { G.shake = Math.min(1, G.shake + (blocked ? 0.1 : 0.3)); if (blocked !== 2) G.hurtFlash(); }
         break;
       }
       case 'feed': {
@@ -705,7 +705,7 @@ const Net = (() => {
         if (pending.length) pending[pending.length - 1].dt += dt;
         const p = new V3(n.x, n.y, n.z), sp = f.sp || 0;
         for (const q of pending) { p.x += q.x * sp * q.dt; p.z += q.z * sp * q.dt; }
-        Phys.pylons(p, f.radius); Phys.resolve(p, f.radius);
+        Phys.pylons(p, f.radius); if (!(f.act && f.act.kind === 'climb')) Phys.resolve(p, f.radius, n.y + 0.05);
         const err = Math.hypot(p.x - f.pos.x, p.z - f.pos.z);
         const k2 = err > 3 ? 1 : 1 - Math.exp(-dt * 25);
         f.pos.x += (p.x - f.pos.x) * k2; f.pos.z += (p.z - f.pos.z) * k2; f.pos.y += (n.y - f.pos.y) * kk;
@@ -768,7 +768,7 @@ const Net = (() => {
     if (!N.isHost || !N.q) return; let any = false;
     for (const fr of friends) if (fr.hello && !fr.f && fr.conn.open) {
       const free = (t) => G.fighters.findIndex(f => f.team === t && !f.human); let i = free(fr.team); if (i < 0) i = free(1 - fr.team); if (i < 0) continue;
-      const f = new Fighter(G.fighters[i].team, fr.wids.slice(), fr.name, true, fr.picks); f.human = true; if (!any) flush(); const o = G.fighters[i]; f.reset(o.pos.clone(), o.yaw); replaceFighter(i, f); fr.f = f; fr.team = f.team; fr.inp = null; fr.q = []; new RemoteCtrl(f, fr); any = true;
+      const f = new Fighter(G.fighters[i].team, fr.wids.slice(), fr.name, true, fr.picks, fr.look); f.human = true; if (!any) flush(); const o = G.fighters[i]; f.reset(o.pos.clone(), o.yaw); replaceFighter(i, f); fr.f = f; fr.team = f.team; fr.inp = null; fr.q = []; new RemoteCtrl(f, fr); any = true;
     }
     if (any) N.sendStart(); // (their places on the map come with the round)
   };
@@ -816,7 +816,7 @@ const Net = (() => {
       p.on('error', (e) => fin(e.type === 'peer-unavailable' ? 'none' : 'net'));
       p.on('open', async () => {
         await relaySoon(); if (done) return; const c = p.connect(qId(mode, k), { reliable: true });
-        c.on('open', () => c.send({ t: 'hello', name: N.name, wids: G.playerWeapons, picks: pickMap(), party: party || '' }));
+        c.on('open', () => c.send({ t: 'hello', name: N.name, wids: G.playerWeapons, picks: pickMap(), look: Purse.look, party: party || '' }));
         c.on('data', (d) => {
           if (done) { if (hostConn === c) fromHost(d); return; }
           if (!d || d.t === 'full' || d.t === 'bye') return fin('full'); if (d.t !== 'lobby' || !d.q) return; if (tok !== wTok) return fin('stop');
@@ -925,7 +925,7 @@ const Net = (() => {
       const humans = [0, 1].map(t => G.fighters.filter(x => x.human && x.team === t).length), team = humans[0] <= humans[1] ? 0 : 1;
       const o = G.fighters.filter(x => x.team === team && !x.human && !x.back).sort((a, b) => a.alive - b.alive || a.stats.kills - b.stats.kills)[0];
       if (!o) { fr.conn.send({ t: 'full' }); dropFriend(fr); return; }
-      f = new Fighter(team, fr.wids.slice(), fr.name, true, fr.picks); f.human = true; sitDown(G.fighters.indexOf(o), f); if (stats) f.stats = stats; sendSeat(f); say(stats ? `${fr.name} changed sides to even the teams` : `${fr.name} joined the war`);
+      f = new Fighter(team, fr.wids.slice(), fr.name, true, fr.picks, fr.look); f.human = true; sitDown(G.fighters.indexOf(o), f); if (stats) f.stats = stats; sendSeat(f); say(stats ? `${fr.name} changed sides to even the teams` : `${fr.name} joined the war`);
     }
     fr.f = f; fr.team = f.team; fr.inp = null; fr.inpAt = performance.now(); fr.q = []; fr.gearNew = false; new RemoteCtrl(f, fr); flush();
     fr.live = true;
@@ -936,13 +936,13 @@ const Net = (() => {
   N.regear = (f) => {
     const fr = friends.find(x => x.f === f), i = G.fighters.indexOf(f);
     if (f === G.player && G.gearNew) { G.gearNew = false; const n = new Fighter(f.team, G.playerWeapons.slice(), f.name, true); n.human = true; sitDown(i, n, true); sendSeat(n); return n; }
-    if (fr && fr.gearNew) { fr.gearNew = false; const n = new Fighter(f.team, fr.wids.slice(), fr.name, true, fr.picks); n.human = true; sitDown(i, n, true); fr.f = n; new RemoteCtrl(n, fr); sendSeat(n); return n; }
+    if (fr && fr.gearNew) { fr.gearNew = false; const n = new Fighter(f.team, fr.wids.slice(), fr.name, true, fr.picks, fr.look); n.human = true; sitDown(i, n, true); fr.f = n; new RemoteCtrl(n, fr); sendSeat(n); return n; }
     return f;
   };
   N.applyGear = () => {
     const now = gearNow(); if (now === gearSent || !G.player) return; gearSent = now;
     G.msg('', 'Your new weapons come with your next life (at once if you are in your camp)', 3);
-    if (N.isClient) send({ t: 'gear', name: N.name, wids: G.playerWeapons, picks: pickMap() });
+    if (N.isClient) send({ t: 'gear', name: N.name, wids: G.playerWeapons, picks: pickMap(), look: Purse.look });
     else { G.gearNew = true; if (inCamp(G.player)) respawn(G.player); }
   };
   N.worldTick = () => {
@@ -972,7 +972,7 @@ const Net = (() => {
       p.on('error', (e) => fin(e.type === 'peer-unavailable' ? 'none' : 'net'));
       p.on('open', async () => {
         await relaySoon(); if (done) return; const c = p.connect(warId(), { reliable: true }); gearSent = gearNow();
-        c.on('open', () => c.send({ t: 'hello', name: N.name, wids: G.playerWeapons, picks: pickMap(), seat }));
+        c.on('open', () => c.send({ t: 'hello', name: N.name, wids: G.playerWeapons, picks: pickMap(), look: Purse.look, seat }));
         c.on('data', (d) => {
           if (done) { if (hostConn === c) { lastWord = performance.now(); fromHost(d); } return; }
           if (!d || d.t === 'full') return fin('full'); if (d.t !== 'start') return; if (tok !== wTok) return fin('stop');

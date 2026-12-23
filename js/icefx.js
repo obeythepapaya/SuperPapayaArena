@@ -28,7 +28,7 @@ function moleUp(f) {
   f.startAct({ kind: 'ability', dur: 0.5, anim: 'iPull', moveMul: 0, tail: { from: 0.34, mul: 0.6 }, // (you stay planted until the spike stands)
     lockFace: true, range: 11, events: [{ at: 0.05, fn: () => {
     const p = m.p; G.fx.megaSpike(p, f.yaw); Sfx3At(p, 'iceSpike'); G.shakeAt(f, 0.15);
-    for (const e of G.targets(f)) if (d2(e.pos, p) < MOLE.r + e.radius && Math.abs(e.pos.y - p.y) < 2.6 && Phys.los(p, e.pos)) G.damage(f, e, MOLE.pop, { kind: 'magic', heavy: true, stagger: true, launch: 0.8, knockUp: 9.5, root: 1.2 });
+    for (const e of G.targets(f)) if (d2(e.pos, p) < MOLE.r + e.radius && Math.abs(e.pos.y - p.y) < 2.6 && Phys.los(p, e.pos)) G.damage(f, e, MOLE.pop, { unblockable: true, kind: 'magic', heavy: true, stagger: true, launch: 0.8, knockUp: 9.5, root: 1.2 });
   } }] });
   f.act.sk = sk;
 }
@@ -48,8 +48,8 @@ function hailStart(f) {
     if (t >= snd) { snd = t + 0.3; const k = rand(-L, R); Sfx3At(new V3(p.x + s.x * k, p.y, p.z + s.z * k), 'hailFall', 0.8); } // (you hear it along its whole width)
     for (const e of G.targets(f)) {
       const x = e.pos.x - p.x, z = e.pos.z - p.z, k = x * s.x + z * s.z, w = x * d.x + z * d.z; if (Math.abs(w) > HAIL.deep + e.radius || k < -L - e.radius || k > R + e.radius || Math.abs(e.pos.y - p.y) > 3) continue;
-      const last = seen.get(e); if (last == null) { if (G.damage(f, e, HAIL.first, { kind: 'magic', stun: HAIL.stun, slow: { mul: 0.6, t: 2 } })) seen.set(e, G.time); else seen.set(e, G.time - 0.25); }
-      else if (G.time - last >= 0.5) { seen.set(e, G.time); G.damage(f, e, HAIL.tick, { kind: 'magic', slow: { mul: 0.6, t: 1 }, quiet: true, noStagger: true }); }
+      const last = seen.get(e); if (last == null) { if (G.damage(f, e, HAIL.first, { unblockable: true, kind: 'magic', stun: HAIL.stun, slow: { mul: 0.6, t: 2 } })) seen.set(e, G.time); else seen.set(e, G.time - 0.25); }
+      else if (G.time - last >= 0.5) { seen.set(e, G.time); G.damage(f, e, HAIL.tick, { unblockable: true, kind: 'magic', slow: { mul: 0.6, t: 1 }, quiet: true, noStagger: true }); }
     }
   };
   const go = () => { const was = G.curSkill; G.curSkill = sk; step(); G.curSkill = was; if (G.time - t0 < HAIL.dur) G.later(0.05, go); }; G.later(HAIL.wait, go);

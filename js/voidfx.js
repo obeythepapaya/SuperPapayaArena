@@ -14,7 +14,7 @@ const ORB = { size: 2, hit: 3.27, out: 1.12, hang: 0.03, speed: 14, back: 12, hi
 // It turns green: from here on it hurts nobody; where it ends (with you, or where you press again) it sinks into the ground and heals. (A new number, so that friends' screens draw it anew.)
 function orbTurn(p) {
   if (p.ret) return; p.ret = true; p.retT = 0; p.hit.clear(); p.o = Object.assign({}, p.o, { model: 'orbHeal', color: 0x40e080, color2: 0xc8ffd8 }); p.id = 'h' + p.id;
-  scene.remove(p.mesh); p.mesh = G.fx.projMesh(p.o); p.mesh.position.copy(p.pos); scene.add(p.mesh); G.fx.burst(p.pos, 0x60ff9a, 14, 4); Sfx3At(p.pos, 'heal', 0.6);
+  dropMesh(p.mesh); p.mesh = G.fx.projMesh(p.o); p.mesh.position.copy(p.pos); scene.add(p.mesh); G.fx.burst(p.pos, 0x60ff9a, 14, 4); Sfx3At(p.pos, 'heal', 0.6);
 }
 const orbKey = (f, p) => ['q', 'r', 'f'].find(k => f.kit.void && f.kit.void[k] === p.sk);
 const orbUp = (f) => !!(f.hk.void && f.hk.void.n.has('vo_det'));
@@ -26,7 +26,7 @@ function orbPool(f, at) {
 function orbBoom(f) {
   for (const p of G.projectiles) if (p.owner === f && p.o.back && p.life > 0) {
     const up = orbUp(f);
-    if (p.ret) orbPool(f, p.pos); else p.o = Object.assign({}, p.o, { explode: { r: ORB.boomR * (up ? 1.3 : 1), dmg: ORB.boom * (up ? 1.4 : 1), opts: { kind: 'magic' } } });
+    if (p.ret) orbPool(f, p.pos); else p.o = Object.assign({}, p.o, { explode: { r: ORB.boomR * (up ? 1.3 : 1), dmg: ORB.boom * (up ? 1.4 : 1), opts: { kind: 'magic', unblockable: true } } });
     p.life = 0;
   }
 }
@@ -144,19 +144,59 @@ function woundFx(f, dt) {
   if (f.woundT <= 0) { f.woundT = 0.09; Net.mute++; G.fx.particle(f.chest().add(new V3(rand(-0.3, 0.3), rand(-0.3, 0.2), rand(-0.3, 0.3))), new V3(rand(-0.4, 0.4), 0.3, rand(-0.4, 0.4)), pick([0xff3f9c, 0xc02070]), rand(0.05, 0.08), 0.6, 7); Net.mute--; }
 }
 
-// ---------- the blade lives on mana ----------
-const RIFT_BLADE = { drain: 7 }; // mana a second; none comes back while it is out. At 0 it is gone
-function bladeMana(f, dt) {
-  f.mana = Math.max(0, f.mana - RIFT_BLADE.drain * dt);
-  if (f.mana <= 0) { delete f.st.voidblade; G.fx.burst(f.chest(), 0xb080ff, 12, 3); Sfx3(f, 'voidcast', 0.4); }
+// ---------- the blade and mana ----------
+// Holding the blade costs nothing and mana comes back as always. Only skills can end it: with the blade out a void skill may take your last mana
+// even when it costs more than you have; that leaves you at 0, and at 0 the blade is gone.
+const lacksMana = (f, ab) => !!ab.mana && f.mana < ab.mana && !(f.has('voidblade') && ab.wid === 'void' && ab.key !== 'Rift Blade' && f.mana >= 1) && !bladeOut(f, ab);
+function bladeMana(f) { if (f.mana <= 0) { f.mana = 0; bladeAway(f); } }
+// Pressed again the blade is put away: back to shooting, and only now its cooldown starts (user, 2026-12-23). The same when the last mana ends it.
+const BLADE_MIN = 0.5; // seconds it is out before a second press counts (a double tap does not put it away again)
+function bladeOut(f, ab) { return ab.key === 'Rift Blade' && f.has('voidblade'); }
+const bladeFresh = (f) => f.st.voidblade.max - f.st.voidblade.t < BLADE_MIN;
+function bladeAway(f) {
+  delete f.st.voidblade; const K = f.kit.void; for (const k in K) if (K[k] && K[k].key === 'Rift Blade') f.cdsBy.void[k] = K[k].cd;
+  G.fx.burst(f.chest(), 0xb080ff, 12, 3); Sfx3(f, 'voidcast', 0.4);
 }
 const RIFT_R = 4.5 + 7; // the torn ground: its old radius and four character lengths more
 // ---------- right mouse without the blade: health into mana ----------
-const BLOOD = { hp: 0.06, mana: 22, stop: 0.12 }; // a second: this share of your full health for this much mana; it never takes the last 12 %
+const BLOOD = { hp: 0.045, mana: 22, stop: 0.12 }; // a second: this share of your full health for this much mana; it never takes the last 12 %
 function bloodMana(f, dt) {
   if (f.mana >= 100 || f.hp <= f.maxHp * BLOOD.stop) return false;
   f.hp = Math.max(f.maxHp * BLOOD.stop, f.hp - f.maxHp * BLOOD.hp * dt); f.mana = Math.min(100, f.mana + BLOOD.mana * dt);
   f.chanTick = (f.chanTick || 0) - dt;
-  if (f.chanTick <= 0) { f.chanTick = 0.16; const c = f.chest(), d = fwd(f.yaw); for (let i = 0; i < 3; i++) G.fx.particle(c.clone().add(new V3(rand(-0.25, 0.25), rand(-0.3, 0.2), rand(-0.25, 0.25))), new V3(d.x * 1.6, rand(0.4, 1.4), d.z * 1.6), i ? 0xff2a50 : 0xa060ff, 0.07, 0.4, -1); if ((f.chanN = (f.chanN || 0) + 1) % 4 === 1) Sfx3(f, 'voidcast', 0.25); }
+  if (f.chanTick <= 0) { f.chanTick = 0.62; Sfx3(f, 'drain'); } // (what it looks like: bleedPose in handcast.js)
   return true;
+}
+
+// ================= the Rift Blade: two curved prongs of light out of one fist =================
+// Each prong is a thin lens: deep color in the middle, nearly white along its edges, with streaks of energy running up it. (x = width, z = along the blade)
+const RIFT = { len: 1.36, out: [[0.02, 0.05], [0.1, 0.075], [0.158, 0.2], [0.17, 0.42], [0.15, 0.72], [0.105, 1.05], [0.04, 1.36]], inn: [[0.012, 0.1], [0.045, 0.125], [0.062, 0.24], [0.072, 0.44], [0.07, 0.72], [0.058, 1.03], [0.04, 1.36]] };
+let riftTex = null;
+function riftStreaks() { // (one small picture for all blades, tiled along the prong)
+  if (riftTex) return riftTex; const c = document.createElement('canvas'); c.width = 32; c.height = 128; const g = c.getContext('2d'); g.fillStyle = '#b4b4b4'; g.fillRect(0, 0, 32, 128);
+  for (let i = 0; i < 26; i++) { const x = (i * 7.3) % 32, y = (i * 37) % 128, h = 18 + (i * 13) % 34, v = i % 3 ? 255 : 90; for (const o of [0, -128]) { const q = g.createLinearGradient(0, y + o, 0, y + o + h); q.addColorStop(0, `rgba(${v},${v},${v},0)`); q.addColorStop(0.5, `rgba(${v},${v},${v},.55)`); q.addColorStop(1, `rgba(${v},${v},${v},0)`); g.fillStyle = q; g.fillRect(x, y + o, 1.6 + i % 3, h); } }
+  riftTex = new THREE.CanvasTexture(c); riftTex.wrapS = riftTex.wrapT = THREE.RepeatWrapping; return riftTex;
+}
+function riftProng(side, long, fat, thick, inner, edge) { // fat = how far it is blown up round its middle line (the glow), inner/edge = colors
+  const N = 26, M = 6, line = (l) => new THREE.CatmullRomCurve3(l.map(([x, z]) => new THREE.Vector3(x, 0, z))).getPoints(N), A = line(RIFT.out), B = line(RIFT.inn), P = [], C = [], U = [], I = [], c = new THREE.Color();
+  for (const up of [1, -1]) { const at = P.length / 3; for (let i = 0; i <= N; i++) for (let j = 0; j <= M; j++) { const u = j / M, e = Math.abs(2 * u - 1), k = 0.5 + (u - 0.5) * fat, a = A[i], b = B[i]; P.push(side * lerp(b.x, a.x, k), up * thick * (1 - e * e) * Math.min(1, (N - i) / 5 + 0.1), lerp(b.z, a.z, k) * long); c.copy(inner).lerp(edge, Math.pow(e, thick > 0.02 ? 3 : 7)); C.push(c.r, c.g, c.b); U.push(u, i / N * 2.2); }
+    for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) { const q = at + i * (M + 1) + j, r = q + M + 1; up * side > 0 ? I.push(q, r, q + 1, q + 1, r, r + 1) : I.push(q, q + 1, r, q + 1, r + 1, r); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I); return g;
+}
+function buildRiftBlade(f, s) {
+  const base = new THREE.Color(glowOf(f, 0x9a4dff)), deep = base.clone().multiplyScalar(0.55), white = base.clone().lerp(new THREE.Color(0xffffff), 0.72), none = new THREE.Color(0), fire = s.userData.fire = new THREE.Group(); s.add(fire);
+  const map = s.userData.map = riftStreaks(); // (one for all: every blade runs at the same pace)
+  const put = (g, m, order) => { const q = new THREE.Mesh(g, m); q.renderOrder = order; fire.add(q); return q; };
+  const body = new THREE.MeshBasicMaterial({ vertexColors: true, map, transparent: true, opacity: 0.94, side: THREE.DoubleSide, depthWrite: false }), halo = s.userData.halo = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.5, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+  for (const [side, long] of [[1, 1], [-1, 0.93]]) { put(riftProng(side, long, 1, 0.013, deep, white), body, 2); put(riftProng(side, long, 2.1, 0.03, base.clone().multiplyScalar(0.7), none), halo, 3); }
+  // what the hand holds: a dark grip through the fist and a small crescent the light comes out of
+  const dark = new THREE.MeshStandardMaterial({ color: 0x17111f, roughness: 0.35, metalness: 0.75 }), lit = new THREE.MeshBasicMaterial({ color: white }); f.mats.push(dark);
+  const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.02, 0.17, 10), dark); grip.rotation.x = Math.PI / 2; grip.position.z = -0.015; s.add(grip);
+  const guard = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.015, 8, 20, Math.PI * 0.8), dark); guard.rotation.set(Math.PI / 2, 0, 0); guard.rotation.z = Math.PI * 0.1; guard.position.z = 0.075; guard.scale.set(1.1, 0.55, 1); s.add(guard);
+  const spark = new THREE.Mesh(new THREE.SphereGeometry(0.02, 10, 8), lit); spark.position.z = 0.1; spark.scale.set(1.5, 0.7, 1); s.add(spark);
+}
+// every frame: it shoots out of the fist when drawn, and the energy keeps running up it
+function riftGlow(f, dt) {
+  const s = f.vblade, on = f.has('voidblade'), d = s.userData; if (!on) { s.visible = false; d.out = 0; return; } s.visible = true; if (!d.fire) return;
+  d.out = Math.min(1, (d.out || 0) + dt / 0.16); const k = 1 - Math.pow(1 - d.out, 3); d.fire.scale.set(0.35 + 0.65 * k, 1, Math.max(0.02, k)); d.map.offset.y = -G.time * 1.7 % 1; d.halo.opacity = (0.24 + 0.05 * Math.sin(G.time * 23) + 0.03 * Math.sin(G.time * 41)) * (1 + (1 - d.out) * 1.2);
 }

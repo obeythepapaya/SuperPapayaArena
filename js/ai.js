@@ -55,7 +55,7 @@ class Bot {
       const side = new V3(away.z, 0, -away.x).multiplyScalar(Math.random() < 0.5 ? 1 : -1);
       const dir = act.proj ? side : side.multiplyScalar(0.8).add(away.multiplyScalar(0.6));
       f.tryDodge(dir);
-    } else if (rmbMode(f) === 'block' && !(f.wid === 'hatchet' && f.has('axegrip')) && !act.proj && Math.random() < this.d.block * 0.5) { this.blockT = rand(0.4, 0.7); }
+    } else if (rmbMode(f) === 'block' && !(f.wid === 'hatchet' && f.has('axegrip')) && Math.random() < this.d.block * (act.proj ? 0.35 : 0.5)) { this.blockT = rand(0.4, 0.7); }
   }
 
   update(dt) {
@@ -116,6 +116,9 @@ class Bot {
         const free = (s) => { let b = 0; for (const a of [0.7, 1.15]) { const c = Math.cos(a), n = Math.sin(a) * s; b += Phys.rayT(f.pos.x, f.pos.z, mv.x * c + mv.z * n, mv.z * c - mv.x * n, 9); } return b; }, l = free(1), r = free(-1);
         if (Math.abs(l - r) > 0.5) this.avoidSide = l > r ? 1 : -1; this.avoidT = 1.3;
       }
+      // climb: after somebody who stands higher, or straight over something low that is in the way
+      this.climbT = (this.climbT || 0) - dt;
+      if (ahead < 1.5 && this.climbT <= 0 && !f.act && f.yOff < 0.1) { this.climbT = 0.35; const q = Phys.ledge(f, to); if (q && ((t.pos.y - f.pos.y > 0.9 && d < 9) || (q.vault && d > 3 && Math.random() < 0.5)) && f.tryClimb(to)) return; }
       if (ahead < 2.4) mv.add(new V3(mv.z, 0, -mv.x).multiplyScalar(this.avoidSide * 1.4)).normalize();
       // stuck detection
       this.stuckT += dt;
@@ -181,7 +184,7 @@ class Bot {
     if ((!f.act || chain) && !t.pylon && f.has('stance') === false) {
       for (const k of ['q', 'r', 'f']) {
         const ab = f.kit[f.wid][k]; const ai = ab.ai;
-        if (waitFor(f, k) > 0 || ai.reactive || (ab.mana && f.mana < ab.mana)) continue;
+        if (waitFor(f, k) > 0 || ai.reactive || bladeOut(f, ab) || lacksMana(f, ab) || (f.has('voidblade') && ab.mana >= f.mana && d < 5)) continue; // (keeps the blade in a close fight)
         if (d < ai.min || d > ai.max) continue;
         if (ai.cond && !ai.cond(f, t)) continue;
         if (!los && k !== 'f' && !ai.noLos) continue;

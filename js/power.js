@@ -121,12 +121,12 @@ Sfx.setRoom = function (id) {
       const n = Math.floor(sr * sec), ir = c.createBuffer(2, n, sr);
       for (let ch = 0; ch < 2; ch++) {
         const x = ir.getChannelData(ch); let y = 0; for (let i = Math.floor(sr * 0.03); i < n; i++) { const u = i / n; y += ((Math.random() * 2 - 1) - y) * (dark[0] * Math.pow(1 - u, 2) + dark[1]); x[i] = y * tail * Math.exp(-pow * u) * (1 - u) * Math.min(1, (i / sr - 0.03) / 0.05); }
-        for (const [ms, v, w, soft] of taps) { const at = Math.floor(sr * (ms + (ch ? w : -w)) / 1000), len = Math.floor(sr * soft); let z = 0; for (let i = 0; i < len && at + i < n; i++) { z += ((Math.random() * 2 - 1) - z) * 0.45; x[at + i] += z * v * Math.pow(1 - i / len, 1.5); } }
+        for (const [ms, v, w, soft] of taps) { const at = Math.floor(sr * (ms + (ch ? w : -w)) / 1000), len = Math.floor(sr * soft); let z = 0; for (let i = 0; i < len && at + i < n; i++) { z += ((Math.random() * 2 - 1) - z) * 0.3; x[at + i] += z * v * Math.pow(1 - i / len, 1.5); } }
       }
       return ir;
     };
-    R[id] = war ? [mk(0.7, [[38, 0.7, 5, 0.02]], 0.35, 6, [0.6, 0.06]), mk(3.2, [[165, 1.0, 14, 0.06], [330, 0.75, -26, 0.09], [540, 0.55, 34, 0.13], [830, 0.4, -40, 0.18], [1250, 0.26, 55, 0.26], [1800, 0.16, -60, 0.35]], 0.12, 5, [0.3, 0.05])]
-      : [mk(1.9, [[23, 0.8, 4, 0.012], [41, 0.6, -6, 0.015]], 0.7, 6, [0.7, 0.1]), mk(4.2, [[58, 0.9, 7, 0.03], [97, 0.8, -11, 0.035], [151, 0.65, 15, 0.045], [236, 0.5, -19, 0.06], [390, 0.4, 24, 0.09], [610, 0.28, -30, 0.13]], 0.5, 6.5, [0.42, 0.06])];
+    R[id] = war ? [mk(0.7, [[38, 0.7, 5, 0.02]], 0.35, 6, [0.28, 0.05]), mk(3.2, [[165, 1.0, 14, 0.06], [330, 0.75, -26, 0.09], [540, 0.55, 34, 0.13], [830, 0.4, -40, 0.18], [1250, 0.26, 55, 0.26], [1800, 0.16, -60, 0.35]], 0.12, 5, [0.3, 0.05])]
+      : [mk(1.9, [[23, 0.8, 4, 0.012], [41, 0.6, -6, 0.015]], 0.7, 6, [0.32, 0.06]), mk(4.2, [[58, 0.9, 7, 0.03], [97, 0.8, -11, 0.035], [151, 0.65, 15, 0.045], [236, 0.5, -19, 0.06], [390, 0.4, 24, 0.09], [610, 0.28, -30, 0.13]], 0.5, 6.5, [0.42, 0.06])];
   }
   this.rooms = R[id]; this.build(); if (typeof Music !== 'undefined' && Music.rewire) Music.rewire();
 };

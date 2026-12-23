@@ -202,7 +202,7 @@ const EXTRA = {
         const p = f.getAimGround(16);
         f.startAct({ kind: 'ability', dur: 0.5, anim: 'cast2', moveMul: 0.3, lockFace: true, range: 16, events: [{ at: 0.2, fn: () => {
           Sfx3At(p, 'fireDash');
-          zone(f, p, 3.5, 4, 0xff6a1a, 0.5, () => { for (let i = 0; i < 6; i++) { const a = Math.random() * TAU; G.fx.particle(new V3(p.x + Math.cos(a) * 3.4, p.y + 0.2, p.z + Math.sin(a) * 3.4), new V3(0, rand(2, 4), 0), pick([0xff7a1a, 0xffb040]), 0.12, 0.5, -1); } G.aoe(f, p, 3.5, 30, { kind: 'magic', burn: { dps: 20, t: 2 }, quiet: true, noStagger: true }); }, 0.3);
+          zone(f, p, 3.5, 4, 0xff6a1a, 0.5, () => { for (let i = 0; i < 6; i++) { const a = Math.random() * TAU; G.fx.particle(new V3(p.x + Math.cos(a) * 3.4, p.y + 0.2, p.z + Math.sin(a) * 3.4), new V3(0, rand(2, 4), 0), pick([0xff7a1a, 0xffb040]), 0.12, 0.5, -1); } G.aoe(f, p, 3.5, 30, { unblockable: true, kind: 'magic', burn: { dps: 20, t: 2 }, quiet: true, noStagger: true }); }, 0.3);
         } }] });
         return true;
       } },
@@ -241,12 +241,12 @@ const EXTRA = {
         f.startAct({ kind: 'ability', dur: 0.5, anim: 'stabX', moveMul: 0.3, lockFace: true, range: 15, events: [{ at: 0.2, fn: () => {
           Sfx3At(p, 'voidcast');
           zone(f, p, 4, 3, 0x5a20a0, 0.1, () => { for (const e of G.enemiesOf(f)) { const d = d2(e.pos, p); if (d < 4 && d > 0.4 && Phys.los(p, e.pos) && !e.has('defiant') && !e.has('tomb')) e.knock.addScaledVector(new V3(p.x - e.pos.x, 0, p.z - e.pos.z).normalize(), 2.2); } }, 0.3);
-          G.later(3, () => { G.fx.explosion(new V3(p.x, p.y + 1, p.z), 4, 0x8040e0); Sfx3At(p, 'boom'); G.aoe(f, p, 4, 120, { kind: 'magic' }); });
+          G.later(3, () => { G.fx.explosion(new V3(p.x, p.y + 1, p.z), 4, 0x8040e0); Sfx3At(p, 'boom'); G.aoe(f, p, 4, 120, { unblockable: true, kind: 'magic' }); });
         } }] });
         return true;
       } },
     { name: 'Void Lance', cd: 10, mana: 15, icon: '🔱', desc: 'A fast lance of void that pierces every enemy in a line and heals you for 30% of the damage.', ai: { min: 4, max: 22 },
-      use: (f) => abShoot(f, { anim: 'stabX', at: 0.18, sound: 'voidcast', p: { speed: 60, dmg: 140, radius: 0.45, life: 0.5, pierce: true, scale: 1.3, color: 0xa060ff, color2: 0x301050, model: 'fireball', opts: { lifesteal: 0.3, kind: 'magic' } } }) }
+      use: (f) => abShoot(f, { anim: 'palm', at: 0.18, sound: 'voidcast', p: { speed: 60, dmg: 140, radius: 0.45, life: 0.5, pierce: true, scale: 1.3, color: 0xa060ff, color2: 0x301050, model: 'fireball', opts: { lifesteal: 0.3, kind: 'magic' } } }) }
   ]
 };
 
