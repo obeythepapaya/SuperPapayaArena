@@ -41,7 +41,7 @@ const SKILLFX = {
   void_0: { col: 0xc060ff, flo: ['unsheathe', 0.5], map: { voidcast: 'sk_riftBlade' } },
   void_6: { col: 0x7030d0, pose: 'vOpen', map: { voidcast: 'sk_riftGround' } },
   void_7: { col: 0xb080ff, pose: 'vScream', cue: 'sk_inhale', map: { voidcast: 'sk_scream' } },
-  void_1: { col: 0x8a50ff, pose: 'vOrb', map: { voidcast: 'sk_orb' } },
+  void_1: { col: 0x8a50ff, pose: 'vOrb', map: { voidcast: 'sk_orb', meteor: 'sk_voidBoom', boom: 'sk_voidBoom' } },
   void_2: { col: 0xff60d0, pose: 'vTether', map: { voidcast: 'sk_tether' } },
   void_8: { col: 0xe060c0, pose: 'vClaw', map: { voidcast: 'sk_rip' } },
   fire_0: { col: 0xff5a10, pose: 'fUplift', cue: 'sk_bubble' },

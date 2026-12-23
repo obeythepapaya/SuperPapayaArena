@@ -312,6 +312,26 @@
   .trF { display:flex; gap:14px; margin-top:10px; min-height:74px; } .trKeys { display:flex; gap:8px; } .kS { position:relative; width:86px; padding:6px 4px; text-align:center; border:1px solid var(--gold); border-radius:8px; background:rgba(120,90,30,.25); font-size:22px; cursor:pointer; } .kS span { display:block; font-size:10.5px; line-height:1.15; margin-top:3px; } .kS i { left:-5px; top:-6px; } .kS.empty { opacity:.45; }
   #trInfo { flex:1; display:flex; gap:12px; align-items:flex-start; padding:6px 10px; border-radius:8px; background:rgba(0,0,0,.3); } .trI { font-size:32px; } #trInfo b { font-family:Cinzel,serif; font-size:16px; color:var(--gold); } .trK { color:var(--dim); font-size:12px; margin:0 12px 0 10px; } #trInfo .ok { color:#8fe0a0; font-size:12px; } #trInfo .no { color:#ff9a7a; font-size:12px; } .trD { font-size:13px; line-height:1.4; margin-top:3px; } .trHint { color:var(--dim); font-size:13px; }
   @media (max-width:880px){ #classes { grid-template-columns:1fr 1fr; } .trB { grid-template-columns:1fr; } .trF { flex-direction:column; } .nd { width:104px; } }
+  /* start screen: three modes */
+  .modes { display:grid; grid-template-columns:repeat(3,1fr); gap:18px; width:100%; margin:14px 0 16px; }
+  .mode { position:relative; display:flex; flex-direction:column; justify-content:flex-end; min-height:350px; padding:18px; border-radius:14px; border:1px solid rgba(232,198,106,.35); overflow:hidden; background:#1a120b center/cover no-repeat; transition:border-color .15s, transform .15s; }
+  .mode:hover { border-color:var(--gold); transform:translateY(-3px); } .mode::before { content:''; position:absolute; inset:0; background:linear-gradient(180deg, rgba(12,8,5,.05) 25%, rgba(12,8,5,.93) 68%); } .mode > * { position:relative; }
+  #crowd { min-height:30px; text-align:center; font-size:15px; color:var(--dim); } #crowdN.hot { color:#9be8a6; font-weight:600; } #crowdN.hot::before { content:''; display:inline-block; width:9px; height:9px; border-radius:50%; background:#58d86c; margin-right:8px; box-shadow:0 0 8px #58d86c; }
+  .mode .cnt { position:absolute; left:14px; top:14px; padding:4px 11px; border-radius:20px; font-size:13px; font-weight:600; background:rgba(12,8,5,.8); color:var(--ink); border:1px solid rgba(255,255,255,.16); } .mode .cnt.hot { color:#9be8a6; border-color:#58d86c; } #qCrowd { margin-top:10px; color:var(--dim); font-size:14px; }
+  .m1 { background-image:url(img/teams.jpg); } .m2 { background-image:url(img/duel.jpg); } .m3 { background-image:url(img/arena.jpg); }
+  .mode h3, .frB h3 { font:700 24px/1.15 Cinzel,serif; color:var(--gold); margin:0 0 6px; } .mode p, .frB p { margin:0 0 14px; font-size:14.5px; line-height:1.45; color:var(--ink); } .mode p { min-height:42px; }
+  .btn.go { font-size:18px; padding:11px 22px; background:linear-gradient(180deg,#e9b44f,#a8701e); color:#1a0f05; border-color:#ffd98a; letter-spacing:.06em; } .btn.go:hover { filter:brightness(1.12); } .btn.glow { box-shadow:0 0 0 3px #fff6, 0 0 24px #ffc860; }
+  .mode .btn { width:100%; } .two { display:flex; gap:8px; } .two .btn { padding-left:6px; padding-right:6px; } .two .btn:not(.go) { font-size:13px; background:rgba(40,30,20,.95); }
+  .more { display:flex; gap:10px; flex-wrap:wrap; justify-content:center; margin-bottom:14px; } .fold { width:100%; max-width:860px; margin-top:10px; border:1px solid rgba(232,198,106,.2); border-radius:10px; background:rgba(18,13,9,.6); padding:0 14px; } .fold[open] { padding-bottom:14px; } .fold summary { cursor:pointer; padding:10px 0; font:700 15px Cinzel,serif; color:var(--gold); text-align:center; }
+  .pgT { font:700 30px/1.2 Cinzel,serif; color:var(--gold); letter-spacing:.06em; text-align:center; margin:2px 0 16px; } .fr2 { display:grid; grid-template-columns:1fr 1fr; gap:16px; width:100%; max-width:860px; } .frB { padding:20px; border-radius:12px; border:1px solid rgba(232,198,106,.35); background:rgba(18,13,9,.9); text-align:center; }
+  .frB .mpRow #mpCode { width:120px; font-size:20px; text-align:center; letter-spacing:.2em; text-transform:uppercase; }
+  #qTeams { display:flex; align-items:center; justify-content:center; gap:20px; flex-wrap:wrap; margin:10px 0 20px; } .qT { display:flex; gap:10px; } .qV { font:700 28px Cinzel,serif; color:var(--gold); }
+  .qS { width:118px; padding:16px 6px 14px; text-align:center; border-radius:11px; border:2px solid var(--t); background:rgba(18,13,9,.92); font-size:26px; } .qS b { display:block; margin-top:8px; font:600 14px system-ui,sans-serif; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .qS.me { box-shadow:0 0 16px var(--t); } .qS.none { border-style:dashed; opacity:.5; }
+  #qText { font-size:18px; min-height:28px; text-align:center; } #qText b { color:var(--gold); font-size:22px; } .qBtns { display:flex; gap:10px; flex-wrap:wrap; justify-content:center; margin-top:20px; }
+  @media (max-width:820px){ .modes, .fr2 { grid-template-columns:1fr; } .mode { min-height:220px; } .qS { width:92px; } }
+  #mpInfo .mpCode { display:block; font-size:46px; line-height:1.15; letter-spacing:.18em; margin-left:.18em; } #mpInfo { text-align:center; } .mpChk input { width:auto !important; flex:none; } #mpFillRow { margin-bottom:6px; } #mp #modeRow { flex-wrap:wrap; }
+  #pgQueue { margin-top:6vh; } #qTeams { margin:22px 0 30px; } #chatLog { min-height:120px; }
+  @media (min-width:1750px) and (min-height:950px){ #menu .page { zoom:1.28; } } /* (big screens) */
   /* the simple weapon screen */
   .simple > #wslots, .simple > #wrow, .simple > #classes, .simple > #trees, .simple > .hint, .simple > #moreW, .simple > #picks, .simple > #classGrid { display:none; }
   #pgGear:not(.simple) > #load, #pgGear:not(.simple) > #gearPick { display:none; }
@@ -340,19 +360,21 @@
 
 <div id="menu">
   <h1>PAPAYA WORLD</h1>
-  <div class="tag">Arena · Ruins of Hollowmere · first to 3 rounds · <span id="ver">v65-all</span></div>
+  <div class="tag">Free in your browser · nothing to download · <span id="ver">v66-all</span></div>
   <div id="devMenu" style="display:none"></div>
   <button class="btn" id="newVer" type="button" style="display:none;margin:8px auto 0">New version is out: click to update</button>
   <!-- 1. start screen -->
   <div class="page" id="pgHome">
-    <div class="homeBtns">
-      <button class="btn big" id="goWar">JOIN THE OPEN WAR<small>always on · 10 v 10 · first team to 100 kills</small></button>
-      <button class="btn big" id="goEmpty">JOIN THE EMPTY WAR<small>always on · no bots · never ends · players only</small></button>
-      <button class="btn big" id="goBots">PLAY VS BOTS</button>
-      <button class="btn big" id="goOnline">PLAY ONLINE</button>
+    <div id="crowd"><span id="crowdN"></span><button class="btn sm" id="goCrowd" type="button" title="This connects your browser to another player, who can then see your IP address (roughly your city), as in any online match">Show who is online</button></div>
+    <div class="modes">
+      <div class="mode m1"><span class="cnt" id="cT"></span><h3>Free For All Teams</h3><p>One big battlefield, two teams. It never stops: walk in, fight, leave whenever you like.</p><button class="btn go" id="goEmpty">PLAY</button></div>
+      <div class="mode m2"><span class="cnt" id="cD"></span><h3>1v1 Duels</h3><p>You against one other player in the temple. First to 3 rounds.</p><button class="btn go" id="goDuel">PLAY</button></div>
+      <div class="mode m3"><span class="cnt" id="cA"></span><h3>3v3 Arena</h3><p>Three against three. Teams fill up by themselves, or bring your friends.</p><div class="two"><button class="btn go" id="goArena">PLAY</button><button class="btn" id="goOnline">INVITE FRIENDS</button></div></div>
     </div>
+    <div class="more"><button class="btn" id="goBots">Practice and bots</button><button class="btn" id="goWar">Open war (10 v 10 with bots)</button></div>
     <div id="homeMsg"></div>
     <div class="mpRow"><label class="lbl" for="mpName">Your name</label><input id="mpName" class="tin" maxlength="16" spellcheck="false"></div>
+  <details class="fold"><summary>Settings</summary>
   <div class="settings">
     <label>Mouse sensitivity <input id="sens2" type="range" min="0.3" max="2.5" step="0.05" value="1"></label>
     <label>Music <input id="mus" type="range" min="0" max="1" step="0.05" value="0.5"></label>
@@ -361,6 +383,8 @@
     <label>Graphics <select id="gfx"><option value="auto">Automatic</option><option value="0">High</option><option value="1">Medium</option><option value="2">Low (fastest)</option></select></label>
     <label>Field of view <input id="fov" type="range" min="60" max="95" step="1" value="70"></label>
   </div>
+  </details>
+  <details class="fold"><summary>Controls and how fights work</summary>
   <div class="controls">
     <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move &nbsp;·&nbsp; <kbd>Mouse</kbd> look &nbsp;·&nbsp; <kbd>Left click</kbd> light attack (hold for a charged heavy) &nbsp;·&nbsp;
     <kbd>Right click</kbd> block / aim &nbsp;·&nbsp; <kbd>Shift</kbd> dodge roll (45 of 100 stamina) &nbsp;·&nbsp; <kbd>Space</kbd> jump &nbsp;·&nbsp;
@@ -368,40 +392,55 @@
     <div class="note">Dodging gives a moment of invulnerability. Blocking from the front drains stamina; heavy attacks drain it faster. Run out and your guard breaks, and you are exhausted (slower, no dodge or block) until it recovers.
     Light hits make you flinch and stop light attacks and casts; heavy attacks and some skills stagger you for half a second. A fighter with <b>grit</b> (grey-white waves running over the body) cannot be flinched or staggered: melee heavies have it until the blow lands, and so do many skills. Blocking cuts the damage and costs stamina; how much depends on the weapon, shields are best. A hatchet with Throwing Grip on aims with right click instead of blocking. Repeated stuns and roots get shorter, then the target is briefly immune. Daggers deal extra damage from behind.</div>
   </div>
+  </details>
   </div>
   <!-- 2. online lobbies -->
   <div class="page hidden" id="pgOnline">
     <button class="btn back" id="onlineBack">&larr; Back</button>
     <div id="mp">
       <div id="mpStart">
-        <div class="mpHead">Open lobbies</div>
-        <div id="mpGames"><div class="mpEmpty">Looking for open lobbies…</div></div>
-        <div class="mpHead">Create a lobby</div>
-        <div class="mpRow"><input id="mpPass" class="tin" maxlength="20" placeholder="Password (optional)" autocomplete="off" spellcheck="false"><button class="btn" id="hostBtn">Create lobby</button></div>
-        <div class="mpRow"><span class="lbl">Join by code</span><input id="mpCode" class="tin" maxlength="4" placeholder="CODE" spellcheck="false" autocomplete="off"><input id="mpCodePass" class="tin" maxlength="20" placeholder="Password (if locked)" autocomplete="off" spellcheck="false"><button class="btn" id="joinBtn">Join</button></div>
+        <h2 class="pgT">Play with friends</h2>
+        <div class="fr2">
+          <div class="frB"><h3>Start a lobby</h3><p>You get a code and a link to send to your friends. Then find a 3v3 match together.</p><button class="btn go" id="hostBtn">CREATE LOBBY</button></div>
+          <div class="frB"><h3>Join a friend</h3><p>Type the 4-letter code they sent you.</p><div class="mpRow"><input id="mpCode" class="tin" maxlength="4" placeholder="CODE" spellcheck="false" autocomplete="off"><button class="btn go" id="joinBtn">JOIN</button></div></div>
+        </div>
+        <details class="fold"><summary>Open lobbies and passwords</summary>
+          <div id="mpGames"><div class="mpEmpty">Looking for open lobbies…</div></div>
+          <div class="mpRow"><label class="mpChk"><input type="checkbox" id="mpList"> Show my lobby in this list</label></div>
+          <div class="mpRow"><input id="mpPass" class="tin" maxlength="20" placeholder="Password for my lobby" autocomplete="off" spellcheck="false"><input id="mpCodePass" class="tin" maxlength="20" placeholder="Password to join" autocomplete="off" spellcheck="false"></div>
+        </details>
         <label class="mpChk" id="mpHideIpRow" style="display:none"><input type="checkbox" id="mpHideIp"> Hide my IP address from other players (game traffic goes through a relay server; can add a little lag)</label>
-        <div class="mpWarn">Heads up: online play connects your browser straight to the other players, so they can see your IP address (roughly your city and internet provider), and you can see theirs. Play with people you know, and use a password on your lobby.</div>
+        <div class="mpWarn">Heads up: online play connects your browser straight to the other players, so they can see your IP address (roughly your city and internet provider), and you can see theirs. </div>
       </div>
       <div id="mpLobby" class="hidden">
         <div class="mpHead" id="mpLobbyTitle">Your lobby</div>
-        <div id="mpInfo"></div>
+        <div id="mpInfo"></div><button class="btn sm" id="mpLink" type="button">Copy invite link</button>
         <div class="lobbyMain">
           <div id="mpPlayers"></div>
           <div id="mpChat"><div id="chatLog"></div><div class="chatIn"><input id="chatText" class="tin" maxlength="140" placeholder="Say something…" autocomplete="off"><button class="btn" id="chatSend">Send</button></div></div>
         </div>
-        <div id="modeSlotOnline"></div>
+        <details class="fold" id="modeFold"><summary>Play something else with your friends</summary><div id="modeSlotOnline"></div></details>
         <button class="btn" id="mpGear">Choose weapons &amp; skills</button>
         <div class="lobbyFoot">
-          <div class="lfLeft"><button class="btn big" id="mpStartBtn">START MATCH</button><div id="mpWait">The host starts the match. Pick your weapons and skills meanwhile.</div></div>
+          <div class="lfLeft"><label class="mpChk" id="mpFillRow"><input type="checkbox" id="mpFill" checked> Fill open places with other players (off: bots only)</label><button class="btn big" id="mpStartBtn">START MATCH</button><div id="mpWait">The host starts the match. Pick your weapons and skills meanwhile.</div></div>
           <button class="btn" id="mpLeave">Leave lobby</button>
         </div>
       </div>
       <div id="mpMsg"></div>
     </div>
   </div>
+  <!-- looking for a duel or a 3v3 match -->
+  <div class="page hidden" id="pgQueue">
+    <h2 class="pgT" id="qTitle">3V3 ARENA</h2>
+    <div id="qTeams"></div>
+    <div id="qText"></div>
+    <div id="qCrowd"></div>
+    <div class="qBtns"><button class="btn" id="qGear">Choose weapons &amp; skills</button><button class="btn" id="qNow">Start now with bots</button><button class="btn" id="qStop">Cancel</button></div>
+  </div>
   <!-- 3. weapons and skills -->
   <div class="page hidden" id="pgGear">
     <button class="btn back" id="gearBack">&larr; Back</button>
+    <h2 class="pgT" id="gearT"></h2>
     <div id="load"></div>
     <div id="gearPick"></div>
     <div id="wslots"></div>
@@ -434,7 +473,7 @@
     </div>
     <button class="btn big" id="startBtn">ENTER THE ARENA</button>
     <button class="btn big" id="warGo" style="display:none">JOIN THE WAR</button>
-    <div id="warNote" style="display:none"><div id="warMsg"></div>Anyone can walk into this war. Your browser connects straight to the player running it, so the two of you can see each other's IP address (roughly your city and internet provider).</div>
+    <div id="warNote" style="display:none"><div id="warMsg"></div>This is open to everyone. Your browser connects straight to the player running it, so the two of you can see each other's IP address (roughly your city and internet provider).</div>
   </div>
 </div>
 
@@ -491,42 +530,43 @@
   <div id="endScore">3 – 0</div>
   <table id="endTable"></table>
   <div id="endWait" style="display:none">Waiting for the host to start the next match…</div>
-  <div class="row"><button class="btn big" id="rematchBtn">REMATCH</button><button class="btn" id="menuBtn">Change weapons</button></div>
+  <div class="row"><button class="btn big" id="rematchBtn">REMATCH</button><button class="btn" id="menuBtn">Change weapons</button><button class="btn" id="endLeave" style="display:none">Leave</button></div>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="js/util.js?v=203a"></script>
-<script src="js/sound.js?v=203a"></script>
-<script src="js/music.js?v=203a"></script>
-<script src="js/map.js?v=203a"></script>
-<script src="js/arenas.js?v=203a"></script>
-<script src="js/crags.js?v=203a"></script>
-<script src="js/swing.js?v=203a"></script>
-<script src="js/weapons.js?v=203a"></script>
-<script src="js/weapons2.js?v=203a"></script>
-<script src="js/weapons3.js?v=203a"></script>
-<script src="js/trees.js?v=203a"></script>
-<script src="js/fighter.js?v=203a"></script>
-<script src="js/models2.js?v=203a"></script>
-<script src="js/outfit.js?v=203a"></script>
-<script src="js/ai.js?v=203a"></script>
-<script src="js/skillfx.js?v=203a"></script>
-<script src="js/power.js?v=203a"></script>
-<script src="js/poise.js?v=203a"></script>
-<script src="js/effects.js?v=203a"></script>
-<script src="js/throws.js?v=203a"></script>
-<script src="js/voidfx.js?v=203a"></script>
-<script src="js/greatarms.js?v=203a"></script>
-<script src="js/pylon.js?v=203a"></script>
-<script src="js/terrain.js?v=203a"></script>
-<script src="js/icefx.js?v=203a"></script>
-<script src="js/net.js?v=203a"></script>
-<script src="js/perf.js?v=203a"></script>
-<script src="js/game.js?v=203a"></script>
-<script src="js/musket.js?v=203a"></script>
-<script src="js/treeui.js?v=203a"></script>
-<script src="js/hudedit.js?v=203a"></script>
-<script src="js/version.js?v=203a"></script>
+<script src="js/util.js?v=210a"></script>
+<script src="js/sound.js?v=210a"></script>
+<script src="js/music.js?v=210a"></script>
+<script src="js/map.js?v=210a"></script>
+<script src="js/arenas.js?v=210a"></script>
+<script src="js/crags.js?v=210a"></script>
+<script src="js/swing.js?v=210a"></script>
+<script src="js/weapons.js?v=210a"></script>
+<script src="js/weapons2.js?v=210a"></script>
+<script src="js/weapons3.js?v=210a"></script>
+<script src="js/trees.js?v=210a"></script>
+<script src="js/fighter.js?v=210a"></script>
+<script src="js/models2.js?v=210a"></script>
+<script src="js/outfit.js?v=210a"></script>
+<script src="js/ai.js?v=210a"></script>
+<script src="js/skillfx.js?v=210a"></script>
+<script src="js/power.js?v=210a"></script>
+<script src="js/samples.js?v=210a"></script>
+<script src="js/poise.js?v=210a"></script>
+<script src="js/effects.js?v=210a"></script>
+<script src="js/throws.js?v=210a"></script>
+<script src="js/voidfx.js?v=210a"></script>
+<script src="js/greatarms.js?v=210a"></script>
+<script src="js/pylon.js?v=210a"></script>
+<script src="js/terrain.js?v=210a"></script>
+<script src="js/icefx.js?v=210a"></script>
+<script src="js/net.js?v=210a"></script>
+<script src="js/perf.js?v=210a"></script>
+<script src="js/game.js?v=210a"></script>
+<script src="js/musket.js?v=210a"></script>
+<script src="js/treeui.js?v=210a"></script>
+<script src="js/hudedit.js?v=210a"></script>
+<script src="js/version.js?v=210a"></script>
 </body>
 </html>

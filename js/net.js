@@ -84,11 +84,12 @@ const Net = (() => {
     $$('mpLobby').classList.toggle('hidden', !on); $$('mpStart').classList.toggle('hidden', on);
     $$('mpStartBtn').style.display = N.isHost ? '' : 'none';
     $$('mpWait').style.display = N.isClient ? '' : 'none';
-    $$('mpLobbyTitle').textContent = N.isHost ? 'Your lobby' + (hostPass ? ' (locked with a password)' : '') : 'Lobby';
+    $$('mpLobbyTitle').textContent = N.isHost ? 'Your lobby' : 'Lobby'; if (!N.isHost) { $$('mpLink').style.display = $$('mpFillRow').style.display = 'none'; }
     // Practice has no place online
     if (N.active && G.teamSize === 0) { G.teamSize = 1; document.querySelectorAll('.modeBtn').forEach(x => x.classList.toggle('sel', x.dataset.n === '1')); }
     if (typeof showPage === 'function') showPage(G.menuPage === 'pgGear' && on ? 'pgGear' : 'pgOnline');
   }
+  const hf = () => friends.filter(fr => fr.hello); // (in the order of the list everyone sees)
   function lobbyList() {
     const me = { name: N.name, team: 0, wids: G.playerWeapons.slice(), host: true };
     return [me, ...friends.filter(fr => fr.hello).map(fr => ({ name: fr.name, team: fr.team, wids: fr.wids }))];
@@ -99,7 +100,7 @@ const Net = (() => {
       const rows = list.map((p, i) => ({ p, i })).filter(x => x.p.team === team).map(({ p, i }) => {
         const canMove = !p.host && (N.isHost || i === myIdx);
         return `<div class="mpP${i === myIdx ? ' me' : ''}">${p.wids.map(w => WEAPONS[w] ? wIc(w) : '').join('')} <b>${esc(p.name)}</b>${p.host ? ' <span class="mpTag">host</span>' : ''}${canMove ? ` <button class="mpSw" data-i="${i}" title="Switch team">⇄</button>` : ''}</div>`;
-      }).join('') || '<div class="mpP dim">bots</div>';
+      }).join('') || `<div class="mpP dim">${(N.isHost ? G.teamSize : lobby && lobby.size) === 3 ? 'open places fill up by themselves' : 'bots'}</div>`;
       return `<div class="mpTeam" style="border-color:${TEAM_CSS[team]}"><div class="mpTH" style="color:${TEAM_CSS[team]}">${team === 0 ? 'Blue team' : 'Red team'}</div>${rows}</div>`;
     };
     if (G.teamSize === 8 || (lobby && lobby.size === 8)) {
@@ -110,20 +111,23 @@ const Net = (() => {
     box.innerHTML = col(0) + col(1);
     box.querySelectorAll('.mpSw').forEach(b => b.onclick = () => {
       const i = +b.dataset.i;
-      if (N.isHost) { const fr = friends[i - 1]; if (fr) { fr.team = 1 - fr.team; pushLobby(); } }
+      if (N.isHost) { const fr = hf()[i - 1]; if (fr) { fr.team = 1 - fr.team; pushLobby(); } }
       else send({ t: 'team', team: 1 - list[i].team });
     });
   }
   function pushLobby() {
     const list = lobbyList();
-    friends.forEach((fr, j) => { if (fr.conn.open && fr.hello) fr.conn.send({ t: 'lobby', players: list, you: j + 1, size: G.teamSize, playing: inMatch() }); });
+    const Q = N.q, q = Q ? { m: Q.mode, left: Math.max(0, Math.round((Q.at - performance.now()) / 1000)) } : null;
+    hf().forEach((fr, j) => { if (fr.conn.open) fr.conn.send({ t: 'lobby', players: list, you: j + 1, size: G.teamSize, playing: inMatch(), q }); });
+    if (Q) return drawQueue(list, 0, inMatch());
+    $$('mpStartBtn').textContent = G.teamSize === 3 && fillOn() ? 'FIND A 3V3 MATCH' : 'START MATCH'; $$('mpFillRow').style.display = G.teamSize === 3 ? '' : 'none'; $$('mpLink').style.display = '';
     drawPlayers(list, 0);
-    info(`Room code <span class="mpCode">${code}</span> · your lobby is listed under Open lobbies${hostPass ? ' (locked: players need the password)' : ''}. ${friends.length ? friends.length + ' player' + (friends.length > 1 ? 's' : '') + ' joined.' : 'Waiting for players…'} Bots fill empty places (mode below).`);
+    info(`Lobby code <span class="mpCode">${code}</span>${hostPass ? ' (locked: friends need the password)' : ''}`);
   }
 
   // ---------- host ----------
   function hostGame() {
-    if (N.active) return;
+    if (N.active || N.looking) return;
     if (typeof Peer === 'undefined') { $$('mpMsg').textContent = 'Could not load the connection library (no internet?).'; return; }
     code = Array.from({ length: 4 }, () => CODE_CH[Math.floor(Math.random() * CODE_CH.length)]).join('');
     hostPass = String($$('mpPass').value || '').trim().slice(0, 20);
@@ -141,12 +145,13 @@ const Net = (() => {
   }
   function wireHost(me0) {
     // lost the introducer (peerjs.com): friends already in stay connected, but new ones can't find the room until it reconnects
-    const tryRe = () => { if (peer === me0 && me0.disconnected && !me0.destroyed) { try { me0.reconnect(); } catch (e) { } } };
+    const tryRe = () => { if (mine() && me0.disconnected && !me0.destroyed) { try { me0.reconnect(); } catch (e) { } } };
     me0.on('disconnected', tryRe);
-    const iv = setInterval(() => { if (peer !== me0) clearInterval(iv); else tryRe(); }, 5000);
+    const mine = () => peer === me0 || qPeer === me0;
+    const iv = setInterval(() => { if (!mine()) clearInterval(iv); else tryRe(); }, 5000);
     me0.on('connection', (conn) => {
-      if (peer !== me0) return conn.close();
-      const fr = { conn, name: 'Friend', team: 0, wids: ['sns', 'musket'], picks: {}, f: null, inp: null, inpAt: 0, q: [], ack: 0, hello: false };
+      if (!mine()) return conn.close();
+      const fr = { pub: me0 === qPeer, conn, name: 'Friend', team: 0, wids: ['sns', 'musket'], picks: {}, f: null, inp: null, inpAt: 0, q: [], ack: 0, hello: false };
       let came = false; setTimeout(() => { // (only in a war: there the other one is told the same thing on their side)
         if (came || peer !== me0 || !N.world || performance.now() - (wireHost.told || -1e9) < 60000) return; wireHost.told = performance.now();
         G.msg('', 'Someone tried to join, but your connections could not reach each other (a VPN on either side often causes this)', 8);
@@ -164,6 +169,12 @@ const Net = (() => {
   function fromFriend(fr, d) {
     if (!d || typeof d !== 'object') return;
     switch (d.t) {
+      case 'room?': { // the leader of a group of friends asks for places on one team
+        const k = clamp(d.n | 0, 1, 3), t = N.q ? (seats(0) <= seats(1) ? [0, 1] : [1, 0]).find(x => N.q.mode - seats(x) >= k) : undefined;
+        if (t !== undefined) N.q.res.push({ party: String(d.party || ''), n: k, team: t, until: performance.now() + 15000 });
+        if (N.q && t !== undefined && !inMatch()) N.q.at = Math.max(N.q.at, performance.now() + 8000);
+        try { fr.conn.send({ t: 'room', ok: t !== undefined }); } catch (e) { } break;
+      }
       case 'hello': case 'gear':
         if (d.name != null) fr.name = esc(d.name) || 'Friend';
         if (okWids(d.wids)) { fr.wids = d.wids.slice(); fr.picks = okPicks(d.picks, fr.wids); }
@@ -173,10 +184,15 @@ const Net = (() => {
             try { fr.conn.send({ t: 'denied' }); } catch (e) { }
             setTimeout(() => { try { fr.conn.close(); } catch (e) { } }, 400); dropFriend(fr); return;
           }
+          if (N.q) {
+            const r = N.q.res.find(x => x.party && x.party === d.party && x.n > 0 && x.until > performance.now()); if (r) { r.n--; fr.team = r.team; }
+            else { const [s0, s1] = [seats(0), seats(1)], m = N.q.mode; if (s0 >= m && s1 >= m) { fr.conn.send({ t: 'full' }); setTimeout(() => { try { fr.conn.close(); } catch (e) { } }, 500); dropFriend(fr); return; } fr.team = s0 <= s1 ? 0 : 1; }
+          }
           fr.hello = true;
           chatAdd('', `${fr.name} joined`, true); bcastChat('', `${fr.name} joined`, true);
           const n0 = 1 + friends.filter(x => x !== fr && x.team === 0).length, n1 = friends.filter(x => x !== fr && x.team === 1).length;
-          fr.team = n0 <= n1 ? 0 : 1; // join the smaller team
+          if (!N.q) fr.team = G.teamSize === 3 ? (n0 < 3 ? 0 : 1) : n0 <= n1 ? 0 : 1; // friends in a 3v3 lobby play together; otherwise the smaller team
+          else queueJoin(fr);
           if (G.state === 'menu') Sfx.play('tick', 0.8);
         }
         pushLobby(); break;
@@ -199,10 +215,10 @@ const Net = (() => {
     if (N.world) { if (fr.f && G.fighters.includes(fr.f)) { G.msg('', `${fr.name} left the war`, 2); botSeat(G.fighters.indexOf(fr.f)); } sendRanks(); return; }
     if (fr.hello) { chatAdd('', `${fr.name} left`, true); bcastChat('', `${fr.name} left`, true); }
     if (fr.f && G.fighters.includes(fr.f)) { // a bot takes over their fighter
-      const f = fr.f; f.isPlayer = false; f.human = false; f.ctrl = null; new Bot(f, G.diff);
-      G.msg('', `${f.name} left · a bot takes over`, 2.5);
+      const f = fr.f; f.isPlayer = false; f.human = false; f.ctrl = null; new Bot(f, N.q ? 'normal' : G.diff);
+      G.msg('', N.q && N.q.mode === 1 ? `${f.name} left the duel` : `${f.name} left · a bot takes over`, 2.5); if (N.q && N.q.mode === 1) N.q.redo = performance.now() + 2500;
     }
-    if (G.state === 'menu') pushLobby();
+    if (G.state === 'menu' && N.isHost) pushLobby();
   }
   // The friends' fighters for a new match (game.js adds the host and bots)
   N.friendFighters = (ffa) => friends.filter(fr => fr.hello && fr.conn.open).map((fr, i) => {
@@ -303,7 +319,7 @@ const Net = (() => {
 
   // ---------- friend (client) ----------
   function joinGame(c, pass) {
-    if (N.active) return;
+    if (N.active || N.looking) return;
     joinPass = String(pass || '').trim().slice(0, 20);
     c = String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
     if (c.length !== 4) { $$('mpMsg').textContent = 'Type the 4-letter room code your friend sees.'; return; }
@@ -332,9 +348,10 @@ const Net = (() => {
   function send(m) { if (hostConn && hostConn.open) { try { hostConn.send(m); } catch (e) { } } }
   function hostGone() {
     if (!N.isClient) return; if (N.world) return warLost();
-    const was = inMatch();
+    const was = inMatch(), q = N.q;
     leave();
     if (was) toMenu();
+    if (q) { showPage('pgQueue'); setTimeout(() => N.findMatch(q.mode, { note: 'The player running the match left. Looking for a new one…' }), 700); return; }
     $$('mpMsg').textContent = 'The host closed the game.';
   }
   function leave() {
@@ -342,9 +359,10 @@ const Net = (() => {
     if (N.isHost) dirUnreg();
     const cl = $$('chatLog'); if (cl) cl.innerHTML = ''; GameChat.clear();
     const p = peer, w = N.world; peer = null; hostConn = null; friends = []; hostPass = ''; wTok++;
+    const qk = N.q || N.looking, qp = qPeer; qPeer = null; N.q = null; N.looking = 0; if (qp) setTimeout(() => { try { qp.destroy(); } catch (e) { } }, 200);
     N.active = N.isHost = N.isClient = N.world = false; lobby = null; warMsg('');
     if (p) setTimeout(() => { try { p.destroy(); } catch (e) { } }, 200);
-    if (!w && !G.warPick) showLobby(false); $$('mpPlayers').innerHTML = '';
+    if (qk) { $$('mpLobby').classList.add('hidden'); $$('mpStart').classList.remove('hidden'); } else if (!w && !G.warPick) showLobby(false); $$('mpPlayers').innerHTML = '';
   }
   N.leave = leave;
   N.openList = () => dirStart(); // the lobby list connects only once you open the online screen
@@ -353,7 +371,44 @@ const Net = (() => {
   // There is no game server. The first player who opens the game keeps the list (a well-known PeerJS id);
   // lobbies check in every 3 s, entries vanish after 12 s without a check-in. If the keeper leaves, someone
   // else takes over and the lobbies check in again. Passwords never go into the list (only "locked").
-  const DIR_ID = PREFIX + 'lobby-list';
+  const DIR_ID = PREFIX + 'lobby-list-2';
+  // The same keeper counts heads: every page that is connected says every few seconds what it is doing (crowdState), and gets the totals back,
+  // plus the duels and 3v3 matches with an open place, so that a search goes straight there. Being connected shows your IP address to the keeper
+  // like any online play, so it only starts once you ask for it (the button on the start screen) or play online; after that it is remembered.
+  const CROWD_KEY = 'emberfall.crowd', heads = new Map(), myId = Math.random().toString(36).slice(2, 12), badRooms = new Map();
+  let crowd = null, crowdAt = 0, headAt = 0, headS = '';
+  const STATES = ['menu', 'lobby', 'bots', 'q1', 'q3', 'p1', 'p3', 'teams', 'war', 'other'];
+  function crowdState() {
+    if (G.state === 'menu') return N.looking ? 'q' + N.looking : N.q ? (N.q.playing ? 'p' : 'q') + N.q.mode : N.active ? 'lobby' : 'menu';
+    if (G.world) return G.empty ? 'teams' : 'war'; if (N.q) return 'p' + N.q.mode; return N.active ? 'other' : 'bots';
+  }
+  function myHead() { const h = { t: 'here', id: myId, s: crowdState() }; if (N.isHost && N.q && N.q.k) { h.k = N.q.k; h.free = Math.max(0, N.q.mode * 2 - seats(0) - seats(1)); h.m = N.q.mode; } return h; }
+  function cleanHead(d) { return { s: STATES.includes(d.s) ? d.s : 'menu', m: d.m === 1 ? 1 : 3, k: clamp(d.k | 0, 0, 99), free: clamp(d.free | 0, 0, 5), at: Date.now() }; }
+  function tally() {
+    const now = Date.now(), c = { on: 0 }, rooms = { 1: [], 3: [] };
+    for (const [id, h] of heads) { if (now - h.at > 25000) { heads.delete(id); continue; } c.on++; c[h.s] = (c[h.s] || 0) + 1; if (h.k) rooms[h.m].push([h.k, h.free]); }
+    return { t: 'crowd', c, rooms };
+  }
+  function gotCrowd(m) {
+    const c = {}, num = (x) => clamp(x | 0, 0, 9999); c.on = num(m.c && m.c.on); for (const s of STATES) c[s] = num(m.c && m.c[s]);
+    const list = (l) => (Array.isArray(l) ? l : []).slice(0, 60).filter(r => Array.isArray(r) && r[0] >= 1 && r[0] <= 99).map(r => ({ k: r[0] | 0, free: clamp(r[1] | 0, 0, 5) }));
+    crowd = { c, 1: list(m.rooms && m.rooms[1]), 3: list(m.rooms && m.rooms[3]) }; crowdAt = performance.now(); N.drawCrowd();
+  }
+  const rooms = (mode) => (crowd && performance.now() - crowdAt < 15000 ? crowd[mode] : null); // (null: nobody to ask)
+  const okRoom = (mode, k) => !(badRooms.get(mode + '/' + k) > performance.now());
+  // the place to try next: one with open seats, the fullest first; otherwise the first number nobody uses
+  function nextPlace(mode, tried, need) {
+    const l = rooms(mode) || [], open = l.filter(r => r.free >= (need || 1) && !tried.has(r.k) && okRoom(mode, r.k)).sort((a, b) => a.free - b.free || a.k - b.k)[0];
+    if (open) return open.k; for (let k = 1; k <= 40; k++) if (!tried.has(k) && !l.some(r => r.k === k)) return k; return 0;
+  }
+  N.drawCrowd = () => {
+    const on = crowd && performance.now() - crowdAt < 20000, c = on ? crowd.c : {}, put = (id, t, hot) => { const e = $$(id); if (e) { e.textContent = t; e.style.display = t ? '' : 'none'; e.classList.toggle('hot', !!hot); } };
+    $$('goCrowd').style.display = dirPeer ? 'none' : ''; put('crowdN', !dirPeer ? '' : !on ? 'Counting players…' : c.on > 1 ? c.on + ' players online' : 'You are the only one online right now', on && c.on > 1);
+    const two = (q, p) => [q ? q + ' waiting' : '', p ? p + ' playing' : ''].filter(Boolean).join(' · ') || 'Nobody in yet';
+    put('cT', on ? (c.teams ? c.teams + (c.teams > 1 ? ' players' : ' player') + ' fighting' : 'Nobody in yet') : '', c.teams); put('cD', on ? two(c.q1, c.p1) : '', c.q1); put('cA', on ? two(c.q3, c.p3) : '', c.q3);
+    put('qCrowd', on ? `${c.on} online · ${c.q1} waiting for a duel · ${c.q3} waiting for 3v3` : '');
+  };
+  N.crowdStart = (keep) => { if (keep) try { localStorage.setItem(CROWD_KEY, '1'); } catch (e) { } dirStart(); N.drawCrowd(); };
   let dirPeer = null, dirIsMe = false, dirConn = null, dirList = new Map(), shown = [];
   const MODES = { 1: '1 v 1', 2: '2 v 2', 3: '3 v 3', 8: 'Free for all', 10: 'Team war' };
   function myInfo() {
@@ -373,10 +428,12 @@ const Net = (() => {
     p.on('connection', (c) => {
       c.on('data', (d) => {
         if (!d || typeof d !== 'object') return;
+        if (d.t === 'here') { const id = String(d.id || '').slice(0, 12); if (id && (heads.has(id) || heads.size < 500)) { heads.set(id, cleanHead(d)); c.hid = id; } try { c.send(tally()); } catch (e) { } return; }
         if (d.t === 'reg') { const i = cleanInfo(d.info); if (i) dirList.set(i.code, { info: i, at: Date.now() }); }
         else if (d.t === 'unreg') dirList.delete(String(d.code || ''));
         try { c.send({ t: 'lobbies', list: dirLobbies() }); } catch (e) { }
       });
+      c.on('close', () => { if (c.hid) heads.delete(c.hid); });
     });
     p.on('error', (e) => { if (e.type === 'unavailable-id' && dirPeer === p) { try { p.destroy(); } catch (er) { } dirPeer = null; useDir(); } });
     p.on('disconnected', () => { if (!p.destroyed) { try { p.reconnect(); } catch (e) { } } });
@@ -387,14 +444,21 @@ const Net = (() => {
     p.on('open', () => {
       const c = dirConn = p.connect(DIR_ID, { reliable: true });
       c.on('open', dirTick);
-      c.on('data', (d) => { if (d && d.t === 'lobbies' && Array.isArray(d.list)) { shown = d.list.map(cleanInfo).filter(Boolean); drawGames(); } });
+      c.on('data', (d) => { if (d && d.t === 'lobbies' && Array.isArray(d.list)) { shown = d.list.map(cleanInfo).filter(Boolean); drawGames(); } else if (d && d.t === 'crowd') gotCrowd(d); });
       c.on('close', retry); c.on('error', retry);
     });
     p.on('error', (e) => { if (e.type === 'peer-unavailable' || e.type === 'network' || e.type === 'server-error') retry(); });
   }
   function dirUnreg() { if (dirIsMe) dirList.delete(code); else if (dirConn && dirConn.open) try { dirConn.send({ t: 'unreg', code }); } catch (e) { } }
+  function headTick() {
+    const now = performance.now(), h = myHead(), key = [h.s, h.k, h.free].join(); if (key === headS && now - headAt < (inMatch() ? 9000 : 2800)) return; // (at once when something changed)
+    if (dirIsMe) { heads.set(myId, cleanHead(h)); gotCrowd(tally()); } else if (dirConn && dirConn.open) try { dirConn.send(h); } catch (e) { } else return;
+    headAt = now; headS = key;
+  }
+  setInterval(() => { if (dirPeer) headTick(); if (G.state === 'menu') N.drawCrowd(); }, 1000);
   function dirTick() {
-    const mine = N.isHost && !N.world ? myInfo() : null;
+    if (!inMatch()) headTick(); if (N.world || (inMatch() && !N.isHost)) return;
+    const mine = N.isHost && !N.world && !N.q && code && $$('mpList').checked ? myInfo() : null;
     if (dirIsMe) { if (mine) dirList.set(code, { info: cleanInfo(mine), at: Date.now() }); shown = dirLobbies(); drawGames(); }
     else if (dirConn && dirConn.open) { try { dirConn.send(mine ? { t: 'reg', info: mine } : { t: 'list' }); } catch (e) { } }
   }
@@ -404,7 +468,7 @@ const Net = (() => {
     if (box.contains(document.activeElement) && document.activeElement.tagName === 'INPUT') return; // don't wipe a password being typed
     const list = shown.filter(g => !(N.isHost && g.code === code));
     if (!dirPeer) { box.innerHTML = '<div class="mpEmpty">Can\'t reach the lobby list right now. You can still join by code.</div>'; return; }
-    if (!list.length) { box.innerHTML = '<div class="mpEmpty">No open lobbies right now. Create one below!</div>'; return; }
+    if (!list.length) { box.innerHTML = '<div class="mpEmpty">No open lobbies right now. Start one above!</div>'; return; }
     box.innerHTML = list.map(g => `<div class="mpG"><span class="gName">${g.locked ? '🔒 ' : ''}${esc(g.name)}</span><span class="gMeta">${MODES[g.mode] || ''} · ${g.n}/${g.max} players${g.playing ? ' · match on (you join the next one)' : ''}</span>` +
       (g.locked ? `<input class="tin gPass" data-code="${g.code}" maxlength="20" placeholder="Password" autocomplete="off">` : '') +
       `<button class="btn gJoin" data-code="${g.code}"${g.n >= g.max ? ' disabled' : ''}>${g.n >= g.max ? 'Full' : 'Join'}</button></div>`).join('');
@@ -431,9 +495,14 @@ const Net = (() => {
   function fromHost(m) {
     if (!m || typeof m !== 'object') return;
     switch (m.t) {
-      case 'lobby': lobby = m; drawPlayers(m.players, m.you); if (m.playing && G.state === 'menu') info('A match is on · you will join the next one.'); else if (G.state === 'menu') info('Connected · waiting for the host to start the match…'); break;
+      case 'go': { const o = { k: clamp(m.k | 0, 1, 99), party: String(m.party || '').slice(0, 8), note: 'Your group found a match, joining…' }, md = m.mode === 1 ? 1 : 3; leave(); showPage('pgQueue'); setTimeout(() => N.findMatch(md, o), 300); break; }
+      case 'next': N.nextAt = performance.now() + clamp(+m.s || 0, 0, 60) * 1000; break;
+      case 'lobby': lobby = m;
+        if (m.q) { N.q = { mode: m.q.m === 1 ? 1 : 3, at: performance.now() + clamp(+m.q.left || 0, 0, 120) * 1000 }; drawQueue(m.players, m.you, m.playing); if (G.state === 'menu' && G.menuPage !== 'pgGear') showPage('pgQueue'); break; }
+        if (N.q) { N.q = null; if (G.state === 'menu' && G.menuPage !== 'pgGear') showPage('pgOnline'); }
+        drawPlayers(m.players, m.you); if (m.playing && G.state === 'menu') info('A match is on · you will join the next one.'); else if (G.state === 'menu') info('Connected · waiting for the host to start the match…'); break;
       case 'chat': chatAdd(String(m.from || '').slice(0, 16), cleanChat(m.text), !!m.sys); break;
-      case 'full': $$('mpMsg').textContent = 'That lobby is full.'; break;
+      case 'full': leave(); $$('mpMsg').textContent = 'That lobby is full.'; break;
       case 'denied': { leave(); $$('mpMsg').textContent = 'Wrong password for that lobby.'; break; }
       case 'start': startClient(m); break;
       case 'seat': seatClient(m); break;
@@ -583,7 +652,7 @@ const Net = (() => {
         break;
       }
       case 'hit': {
-        const [src, tgt, blocked] = a; if (!tgt) return;
+        const [src, tgt, blocked, big] = a; if (!tgt) return; jolt(src, tgt, blocked, big);
         tgt.flash = 1; if (blocked) tgt.blockHit = 1; tgt.lastDmgT = G.time; if (src && src.act && src.act.kind !== 'ability' && MELEE[src.wid]) src.catchT = 0.05; // the blade bites on a friend's screen too
         if (src === me) { G.hitmarker(); G.playerTarget = tgt; G.playerTargetT = G.time; }
         if (tgt === me) { G.shake = Math.min(1, G.shake + (blocked ? 0.1 : 0.3)); G.hurtFlash(); }
@@ -665,11 +734,137 @@ const Net = (() => {
     updateHud(dt);
   };
 
+  // ---------- quick play: duels and 3v3 with strangers, bots fill what stays empty ----------
+  // Like the wars there are well-known places on the introducer (qId): the first one to look for a match opens place 1 and waits there,
+  // the next ones walk in; when it is full they go on to place 2, and so on. After 20 s bots take the empty places and the match starts;
+  // whoever comes later takes a bot's place (3v3: at the next round, duel: at once, from 0 to 0). After a match the next one starts by itself.
+  // Friends in a lobby keep together: their leader asks a waiting match for places on one team, or opens a place for all of them.
+  const qId = (m, k) => PREFIX + 'q' + m + '-' + k, Q_WAIT = 20000, Q_NEXT = 14000;
+  let qPeer = null; // the public door of a lobby of friends
+  const fillOn = () => $$('mpFill').checked;
+  const seats = (t) => (t === 0 ? 1 : 0) + hf().filter(x => x.team === t).length + (N.q && N.q.res ? N.q.res.filter(r => r.team === t && r.until > performance.now()).reduce((s, r) => s + r.n, 0) : 0);
+  function openQueue(mode, k) { N.q = { mode, k, at: performance.now() + Q_WAIT, res: [], next: 0 }; N.looking = 0; }
+  function queueJoin(fr) {
+    if (G.state === 'menu') N.q.at = 1 + hf().length >= N.q.mode * 2 ? performance.now() + 3000 : Math.max(N.q.at, performance.now() + 6000);
+    else if (N.q.mode === 1) { G.msg('A CHALLENGER', `${fr.name} wants to duel you`, 2.5); N.q.redo = performance.now() + 2500; }
+    else if (G.state !== 'matchEnd') G.msg('', `${fr.name} joins in the next round`, 2.5);
+  }
+  // a new round: whoever is waiting takes a bot's place
+  N.seatWaiting = () => {
+    if (!N.isHost || !N.q) return; let any = false;
+    for (const fr of friends) if (fr.hello && !fr.f && fr.conn.open) {
+      const free = (t) => G.fighters.findIndex(f => f.team === t && !f.human); let i = free(fr.team); if (i < 0) i = free(1 - fr.team); if (i < 0) continue;
+      const f = new Fighter(G.fighters[i].team, fr.wids.slice(), fr.name, true, fr.picks); f.human = true; if (!any) flush(); const o = G.fighters[i]; f.reset(o.pos.clone(), o.yaw); replaceFighter(i, f); fr.f = f; fr.team = f.team; fr.inp = null; fr.q = []; new RemoteCtrl(f, fr); any = true;
+    }
+    if (any) N.sendStart(); // (their places on the map come with the round)
+  };
+  N.nextIn = () => Math.max(0, Math.ceil(((N.isHost && N.q ? N.q.next : N.nextAt || 0) - performance.now()) / 1000));
+  setInterval(() => {
+    const now = performance.now(); if (N.q || N.looking) queueClock();
+    if (!N.isHost || !N.q) return; const q = N.q;
+    if (G.state === 'menu') {
+      if (!qPeer && q.k && !hf().length && now > (q.look || 0)) { // two people waiting for each other in different places: the higher number goes over
+        q.look = now + 2500; const r = (rooms(q.mode) || []).filter(x => x.k < q.k && x.free > 0 && okRoom(q.mode, x.k))[0]; if (r) { const m = q.mode; leave(); N.findMatch(m, { k: r.k, note: 'Found somebody, joining…' }); return; }
+      }
+      if (now > q.at) startMatch(); return;
+    }
+    if (q.redo && now > q.redo) { // duel: somebody came or left
+      q.redo = 0; if (hf().length) startMatch(); else { q.next = 0; q.at = now + Q_WAIT; toMenu(); } return;
+    }
+    if (G.state === 'matchEnd') { if (!q.next) { q.next = now + Q_NEXT; bcast(() => ({ t: 'next', s: Q_NEXT / 1000 })); } else if (now > q.next) startMatch(); } else q.next = 0;
+  }, 250);
+  function queueClock() {
+    const el = $$('qClock'); if (el && !N.looking) el.textContent = N.q.playing ? '' : Math.max(0, Math.ceil((N.q.at - performance.now()) / 1000));
+    if (G.state === 'matchEnd' && N.q) $$('endWait').textContent = `Next match in ${N.nextIn()} s`;
+  }
+  function drawQueue(list, you, playing) {
+    const m = N.q ? N.q.mode : N.looking || 3; if (N.q) N.q.playing = playing;
+    $$('qTitle').textContent = m === 1 ? '1V1 DUELS' : '3V3 ARENA';
+    const seat = (p, i) => p ? `<div class="qS${i === you ? ' me' : ''}"><div>${p.wids.map(w => WEAPONS[w] ? wIc(w) : '').join('')}</div><b>${esc(p.name)}</b></div>` : '<div class="qS none"><div>?</div><b>Open</b></div>';
+    const col = (t) => { const r = list.map((p, i) => ({ p, i })).filter(x => x.p.team === t); return `<div class="qT" style="--t:${TEAM_CSS[t]}">${Array.from({ length: m }, (_, k) => r[k] ? seat(r[k].p, r[k].i) : seat()).join('')}</div>`; };
+    $$('qTeams').innerHTML = col(0) + '<div class="qV">VS</div>' + col(1);
+    const full = list.length >= m * 2;
+    $$('qText').innerHTML = !N.q ? esc2(N.qNote || (m === 1 ? 'Looking for an opponent…' : 'Looking for players…')) : playing ? (m === 1 ? 'You are next: the duel starts in a moment.' : 'This match is on. You take a bot\'s place when the next round starts.') : full ? 'Everyone is here. Starting in <b id="qClock"></b>' : `${m === 1 ? 'Waiting for an opponent' : 'Waiting for players'} · ${m === 1 ? 'you fight a bot meanwhile' : 'bots fill the open places'} in <b id="qClock"></b>`;
+    $$('qNow').style.display = N.isHost && N.q && !playing ? '' : 'none'; if (N.q || N.looking) queueClock();
+  }
+  const esc2 = (s) => String(s).replace(/[<>&]/g, '');
+  const meRow = () => [{ name: N.name || 'You', team: 0, wids: G.playerWeapons.slice() }];
+  // walk into place k: 'ok', 'full', 'none' (nobody there), 'dead' (no link comes about), 'net' (no connection at all), 'stop'
+  function tryQueue(tok, mode, k, party) {
+    return new Promise((res) => {
+      const p = new Peer(peerOpts()); let done = false;
+      const fin = (r) => { if (done) return; done = true; clearTimeout(tm); try { p.destroy(); } catch (e) { } res(r); }, tm = setTimeout(() => fin('dead'), 7000);
+      p.on('error', (e) => fin(e.type === 'peer-unavailable' ? 'none' : 'net'));
+      p.on('open', () => {
+        const c = p.connect(qId(mode, k), { reliable: true });
+        c.on('open', () => c.send({ t: 'hello', name: N.name, wids: G.playerWeapons, picks: pickMap(), party: party || '' }));
+        c.on('data', (d) => {
+          if (done) { if (hostConn === c) fromHost(d); return; }
+          if (!d || d.t === 'full' || d.t === 'bye') return fin('full'); if (d.t !== 'lobby' || !d.q) return; if (tok !== wTok) return fin('stop');
+          done = true; clearTimeout(tm); peer = p; hostConn = c; code = ''; N.active = N.isClient = true; N.isHost = false; N.looking = 0; fromHost(d); res('ok');
+        });
+        const end = () => { if (hostConn === c) hostGone(); else fin('dead'); }; c.on('close', end); c.on('error', end);
+      });
+    });
+  }
+  function openPlace(tok, mode, k) { // -> the open door, 'taken', 'net' or 'stop'
+    return new Promise((res) => {
+      const p = new Peer(qId(mode, k), peerOpts()); let done = false;
+      const fin = (r) => { if (done) return; done = true; clearTimeout(tm); if (r !== p) try { p.destroy(); } catch (e) { } res(r); }, tm = setTimeout(() => fin('net'), 8000);
+      p.on('error', (e) => fin(e.type === 'unavailable-id' ? 'taken' : 'net')); p.on('open', () => fin(tok === wTok ? p : 'stop'));
+    });
+  }
+  N.findMatch = async (mode, o = {}) => {
+    if (N.active || N.looking) return; const tok = ++wTok; N.looking = mode; N.qNote = o.note || ''; G.quickPick = mode; drawQueue(meRow(), 0); showPage('pgQueue');
+    const tried = new Set(); let k = o.k || nextPlace(mode, tried), again = 0; N.crowdStart();
+    if (typeof Peer !== 'undefined') while (k) {
+      const r = await tryQueue(tok, mode, k, o.party); if (tok !== wTok || r === 'ok' || r === 'stop') return;
+      if (r === 'net') break; if (r !== 'none') { tried.add(k); if (r === 'dead') badRooms.set(mode + '/' + k, performance.now() + 90000); k = nextPlace(mode, tried); continue; }
+      const h = await openPlace(tok, mode, k); if (tok !== wTok || h === 'stop') return;
+      if (h === 'net') break; if (h === 'taken') { if (++again > 5) { tried.add(k); k = nextPlace(mode, tried); again = 0; } await sleep(300 + Math.random() * 500); if (tok !== wTok) return; continue; }
+      peer = h; friends = []; code = ''; N.active = N.isHost = true; N.isClient = false; openQueue(mode, k); wireHost(h); pushLobby(); return;
+    }
+    if (tok !== wTok) return; N.looking = 0; G.soloQuick = mode; startMatch(); G.soloQuick = 0; G.msg('NO CONNECTION', 'You are playing with bots only', 4);
+  };
+  // the leader of a lobby looks for a match for everyone in it
+  N.findForLobby = async () => {
+    if (!N.isHost || N.q || N.finding) return; const tok = wTok, n = 1 + hf().length, one = hf().every(f => f.team === 0) && n <= 3; N.finding = true;
+    const note = (t) => { $$('mpMsg').textContent = t; }, same = () => tok === wTok && N.isHost && !inMatch(); note('Looking for a match…'); $$('mpStartBtn').disabled = true;
+    try {
+      if ([0, 1].some(t => seats(t) > 3)) return note('A team has room for three: move somebody over with ⇄.');
+      if (n >= 6) { note(''); return startMatch(); }
+      N.crowdStart(); const tried = new Set(); for (let g = 0, k; g < 40 && (k = nextPlace(3, tried, one ? n : 9)); g++) {
+        tried.add(k); const r = one ? await askRoom(k, n) : 'full?'; if (!same()) return;
+        if (r === 'ok') { for (const fr of hf()) try { fr.conn.send({ t: 'go', mode: 3, k, party: code }); } catch (e) { } const party = code; note(''); await sleep(400); if (!same()) return; leave(); N.findMatch(3, { k, party, note: 'Match found, joining…' }); return; }
+        if (r === 'net') break; if (r !== 'none' && r !== 'full?') continue;
+        const h = await openPlace(tok, 3, k); if (!same()) { if (h && h.destroy) h.destroy(); return; }
+        if (h === 'taken') { if (one) tried.delete(k); await sleep(300); continue; } if (typeof h === 'string') break;
+        note(''); qPeer = h; openQueue(3, k); wireHost(h); showPage('pgQueue'); pushLobby(); return;
+      }
+      note('Could not reach the match finder. You can still play with bots: untick "Fill open places with other players".');
+    } finally { N.finding = false; $$('mpStartBtn').disabled = false; }
+  };
+  function askRoom(k, n) {
+    return new Promise((res) => {
+      const p = new Peer(peerOpts()); let done = false; const fin = (r) => { if (done) return; done = true; clearTimeout(tm); setTimeout(() => { try { p.destroy(); } catch (e) { } }, 100); res(r); }, tm = setTimeout(() => fin('dead'), 6000);
+      p.on('error', (e) => fin(e.type === 'peer-unavailable' ? 'none' : 'net'));
+      p.on('open', () => { const c = p.connect(qId(3, k), { reliable: true }); c.on('open', () => c.send({ t: 'room?', n, party: code })); c.on('data', (d) => fin(d && d.t === 'room' && d.ok ? 'ok' : 'full')); c.on('close', () => fin('dead')); });
+    });
+  }
+  N.startNow = () => { if (N.isHost && N.q && G.state === 'menu') startMatch(); };
+  N.stopFinding = () => {
+    if (N.isHost && qPeer) { // back to the lobby with your friends, strangers go
+      const p = qPeer; qPeer = null; N.q = null; for (const fr of friends.filter(f => f.pub)) { try { fr.conn.send({ t: 'bye' }); } catch (e) { } friends.splice(friends.indexOf(fr), 1); }
+      setTimeout(() => { try { p.destroy(); } catch (e) { } }, 300); showLobby(true); pushLobby(); return;
+    }
+    leave(); showPage('pgHome');
+  };
+
   // ---------- the open war: always on ----------
   // One well-known place on the introducer (warId). Whoever finds nobody there opens it and their browser runs the war,
   // everyone after that walks straight in and takes a bot's place. When the one running it leaves, the next player in line carries
   // on from what is on their screen (places, score, numbers) and the others come back to their own fighter.
-  // The empty war is a second place of the same kind, where nobody's seat is filled by a bot.
+  // Free For All Teams (inside: G.empty) is a second place of the same kind that never ends: two bots a side until both teams have three players, then none.
   const warId = () => PREFIX + (G.empty ? 'empty-war-' : 'open-war-') + room;
   let wTok = 0, rank = 0, lastWord = 0, room = 1, gearSent = '';
   const sleep = (ms) => new Promise(r => setTimeout(r, ms));
@@ -681,12 +876,22 @@ const Net = (() => {
   function sendRanks() { friends.filter(fr => fr.live).forEach((fr, r) => { if (fr.conn.open) fr.conn.send({ t: 'rank', r }); }); }
   function say(x) { G.msg('', x, 2); for (const fr of friends) if (fr.live && fr.conn.open) fr.conn.send({ t: 'say', x }); }
   function sitDown(i, f, keep) { flush(); replaceFighter(i, f, keep); const s = G.map.spawns(campOf(f.team), Math.floor(Math.random() * 10)); f.reset(s.p, s.yaw); f.safeT = G.time + WAR.safe; }
-  function botSeat(i) {
-    if (emptyWar()) { const f = vacant(G.fighters[i].team); sitDown(i, f); sendSeat(f); return; }
+  function botSeat(i, bot = !emptyWar()) {
+    if (!bot) { const f = vacant(G.fighters[i].team); sitDown(i, f); sendSeat(f); return; }
     const o = G.fighters[i], used = new Set(G.fighters.map(f => f.name)), f = new Fighter(o.team, botLoadout(new Set(G.fighters.filter(x => x.team === o.team).map(x => x.wids[0]).slice(0, 5))), BOT_NAMES.find(n => !used.has(n)) || 'Soldier', false);
     new Bot(f, 'normal'); sitDown(i, f); sendSeat(f);
   }
-  // The empty war has no bots to even things out: when one side has two players more, the last one to join it changes sides,
+  // Free For All Teams: two bots on each side (one more for a side that is a player short) until both have three players
+  function fewBots() {
+    if (G.fighters.some(f => f.back)) return;
+    const h = [0, 1].map(t => G.fighters.filter(f => f.human && f.team === t).length);
+    for (const t of [0, 1]) {
+      const want = Math.min(h[0], h[1]) >= 3 ? 0 : 2 + clamp(h[1 - t] - h[t], 0, 2), bots = G.fighters.filter(f => f.team === t && !f.human && !f.gone && !f.back);
+      if (bots.length < want) { const i = G.fighters.findIndex(f => f.team === t && f.gone); if (i >= 0) botSeat(i, true); }
+      else if (bots.length > want) { const b = bots.find(f => !f.alive) || bots.find(f => !G.fighters.some(e => e.alive && e.team !== t && d2(e.pos, f.pos) < 20)); if (b) botSeat(G.fighters.indexOf(b), false); } // (not in the middle of a fight)
+    }
+  }
+  // Players even themselves out too: when one side has two players more, the last one to join it changes sides,
   // at once if there is nobody to fight, otherwise with the next life. (Never the one running the war.)
   function evenTeams() {
     if (G.fighters.some(f => f.back)) return;
@@ -722,7 +927,7 @@ const Net = (() => {
     else { G.gearNew = true; if (inCamp(G.player)) respawn(G.player); }
   };
   N.worldTick = () => {
-    const now = performance.now(); if (emptyWar() && N.isHost) evenTeams();
+    const now = performance.now(); if (emptyWar()) { if (N.isHost) evenTeams(); fewBots(); }
     for (let i = 0; i < G.fighters.length; i++) { const f = G.fighters[i]; if (f.back && G.time > f.back) botSeat(i); } // did not come back
     for (const fr of friends.slice()) if (fr.live && now - fr.inpAt > 60000) { try { fr.conn.send({ t: 'afk' }); } catch (e) { } dropFriend(fr); setTimeout(() => { try { fr.conn.close(); } catch (e) { } }, 500); }
   };
@@ -732,7 +937,7 @@ const Net = (() => {
     for (const f of G.fighters) {
       f.net = null; f.act = null; f.buffer = null; f.st = {}; f.healing = null; f.hurtBy = {}; f.netLock = f.netGrit = false; f.moveDir.set(0, 0, 0); f.dmgMul = 1; f.ctrl = null;
       if (f === me) { for (const k of OWN) delete f[k]; f.isPlayer = f.human = true; }
-      else { if (f.human) f.back = G.time + 15; f.human = f.isPlayer = false; if (!emptyWar()) new Bot(f, 'normal'); }
+      else { if (f.human) f.back = G.time + 15; f.human = f.isPlayer = false; if (!f.gone && !(f.back && emptyWar())) new Bot(f, 'normal'); }
     }
     G.player = me;
   }
@@ -814,6 +1019,15 @@ const Net = (() => {
     $$('chatText').addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') chatSend(); });
     const hi = $$('mpHideIp'); hi.checked = N.hideIp; hi.onchange = () => { N.hideIp = hi.checked; saveSettings(); };
     if (RELAY_OK) $$('mpHideIpRow').style.display = '';
+    $$('goCrowd').onclick = () => { Sfx.init(); N.crowdStart(true); }; for (const id of ['warGo', 'hostBtn', 'joinBtn']) $$(id).addEventListener('click', () => { if (!G.world) N.crowdStart(true); }); // (playing online anyway)
+    try { if (localStorage.getItem(CROWD_KEY) === '1' && !/[?&]guest=/.test(location.search)) dirStart(); } catch (e) { } N.drawCrowd();
+    $$('qNow').onclick = () => N.startNow(); $$('qStop').onclick = () => N.stopFinding(); $$('mpFill').onchange = () => { if (N.isHost) pushLobby(); };
+    $$('mpLink').onclick = async () => {
+      const u = location.origin + location.pathname + '?join=' + code, b = $$('mpLink'); try { await navigator.clipboard.writeText(u); b.textContent = 'Link copied'; } catch (e) { prompt('Copy this link and send it to your friends:', u); }
+      setTimeout(() => { b.textContent = 'Copy invite link'; }, 2500);
+    };
+    const jc = (new URLSearchParams(location.search).get('join') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
+    if (jc.length === 4) setTimeout(() => { history.replaceState(null, '', location.pathname); $$('mpCode').value = jc; G.teamSize = 3; showPage('pgOnline'); $$('mpMsg').textContent = 'A friend invited you: press Join.'; $$('joinBtn').classList.add('glow'); }, 0);
     $$('mpLeave').onclick = () => { leave(); if (typeof showPage === 'function') showPage('pgOnline'); };
     document.querySelectorAll('.modeBtn').forEach(b => b.addEventListener('click', () => { if (N.isHost) pushLobby(); }));
     window.addEventListener('beforeunload', () => { if (N.active) leave(); });

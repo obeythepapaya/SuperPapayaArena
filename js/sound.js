@@ -1,5 +1,5 @@
 'use strict';
-// Sound: every effect is synthesized live with WebAudio (no sound files).
+// Sound: effects are synthesized live with WebAudio; js/samples.js lays the recordings in sfx/ over some of them.
 // Placement: the ears are at your fighter's head and turn with the camera, so left is left and behind is behind.
 //   headphones (2 channels): an HRTF panner for each sound;  5.1 / 7.1: every sound is spread over the two nearest speakers of the real set
 //   sounds follow whoever makes them, get duller with distance, and dull and quieter when a wall is in between.

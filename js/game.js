@@ -104,7 +104,7 @@ G.damage = (src, tgt, amt, o) => {
   // impact: a melee hit nudges the target back a little (not through grit)
   if (o.kind === 'melee' && !blocked && !grit && !o.knock) { const pd = new V3(tgt.pos.x - src.pos.x, 0, tgt.pos.z - src.pos.z); if (pd.lengthSq() > 1e-4) tgt.knock.addScaledVector(pd.normalize(), o.heavy ? 3.2 : 1.6); }
   G.float(tgt, (crit ? '✦' : '') + dmg, blocked ? 'blocked' : crit ? 'crit' : src === G.player ? 'mine' : tgt === G.player ? 'taken' : 'other', src);
-  Net.rec('hit', src, tgt, blocked ? 1 : 0, !blocked && (amt >= 140 || o.stun || o.heavy) ? 1 : 0);
+  { const big = !blocked && (amt >= 140 || o.stun || o.heavy) ? 1 : 0; Net.rec('hit', src, tgt, blocked ? 1 : 0, big); if (!o.quiet) jolt(src, tgt, blocked, big); }
   if (!o.quiet && !blocked) Sfx3(tgt, o.kind === 'melee' ? HIT_SOUND[src.wid] || 'hit' : o.kind === 'magic' ? 'hitMagic' : o.kind === 'ranged' ? (src.wid === 'musket' || src.wid === 'blunder' ? 'hitBullet' : 'hitPierce') : 'hit', 0.85);
   if (src === G.player) { G.hitmarker(); G.playerTarget = tgt; G.playerTargetT = G.time; if (!blocked && (amt >= 140 || o.stun || o.heavy)) G.hitStop = Math.max(G.hitStop, o.stun ? 0.09 : 0.06); else if (!blocked && o.kind === 'melee') G.hitStop = Math.max(G.hitStop, 0.025); }
   if (tgt === G.player) { G.shake = Math.min(1, G.shake + (blocked ? 0.1 : 0.3)); G.hurtFlash(); }
@@ -168,12 +168,21 @@ G.kill = (tgt, src) => {
   if (tgt === G.player) { G.specIdx = 0; G.msg('YOU DIED', G.ffa ? 'Spectating · click for the next fighter' : 'Spectating your team', 2.5); }
 };
 
-// Give up (empty war only, from the pause menu): you fall and come back at your camp. Whoever hurt you in the last 10 seconds gets the kill.
+// Give up (Free For All Teams only, from the pause menu): you fall and come back at your camp. Whoever hurt you in the last 10 seconds gets the kill.
 G.giveUp = (f) => {
   if (!emptyWar() || !f || !f.alive || f.gone || G.state !== 'fight') return;
   const by = G.fighters.filter(e => e.team !== f.team && !e.gone && G.time - (f.hurtBy[e.id] ?? -99) < 10).sort((a, b) => f.hurtBy[b.id] - f.hurtBy[a.id])[0];
   G.kill(f, by || null); if (!by) G.scores[1 - f.team]--; // (nobody did it: no point for the other team)
 };
+
+// What a blow does to the bodies (looks only, on every screen): the one who is hit is thrown away from the side it came from,
+// and a weapon that meets a shield bounces off it. The movement itself is in Fighter.animate.
+function jolt(src, tgt, blocked, big) {
+  if (!src || src === tgt || !tgt.pos) return;
+  let x = tgt.pos.x - src.pos.x, z = tgt.pos.z - src.pos.z; const l = Math.hypot(x, z) || 1, s = Math.sin(tgt.yaw), c = Math.cos(tgt.yaw); x /= l; z /= l;
+  if (!blocked) tgt.jolt = { t: 0, f: x * s + z * c, s: x * c - z * s, a: (big ? 1 : 0.55) * (tgt.has('defiant') ? 0.3 : 1) };
+  else if (l < 5 && src.act && MELEE[src.wid]) src.bounce = 1;
+}
 
 // ---------- hitboxes ----------
 // Every fighter is a vertical capsule (a pill shape): radius 0.42, from ankles to the top of the head.
@@ -285,7 +294,8 @@ G.hitscan = (f, dmg, range, o) => {
   const tip = f.tipPos(); G.fx.tracer(tip, end); G.fx.shot(tip, dir, 1);
   G.fx.burst(end, hit ? 0xff5040 : 0xd8c8a0, 6, 3);
   Sfx3(f, o.over ? 'gunHeavy' : o.burn ? 'gunEmber' : f.has('stance') ? 'gunRapid' : o.shot && f.aimHeld > 0.45 ? 'gunAimed' : 'gunshot');
-  if (f === G.player) G.shake = Math.min(1, G.shake + 0.12);
+  f.kick = o.over ? 1.9 : o.burn ? 1.25 : 1; // (a heavier charge throws the gun back harder)
+  if (f === G.player) G.shake = Math.min(1, G.shake + (o.over ? 0.34 : 0.12));
   if (hit) {
     if (o.falloff && tEnd > 20) dmg *= lerp(1, 0.7, clamp((tEnd - 20) / 25, 0, 1)); // long shots lose punch
     const cap = G.capsule(hit);
@@ -461,14 +471,16 @@ function modeSum() {
 }
 // The menu has three screens: start, online lobbies, weapons & skills
 function showPage(id) {
-  for (const p of ['pgHome', 'pgOnline', 'pgGear']) $(p).classList.toggle('hidden', p !== id);
+  for (const p of ['pgHome', 'pgOnline', 'pgGear', 'pgQueue']) $(p).classList.toggle('hidden', p !== id);
   const online = Net.active || id === 'pgOnline';
   $(id === 'pgOnline' ? 'modeSlotOnline' : 'modeSlotGear').appendChild($('modeRow'));
-  $('modeRow').style.display = id === 'pgOnline' ? (Net.isHost ? '' : 'none') : (Net.active ? 'none' : '');
-  $('startBtn').style.display = Net.active || G.world || G.warPick ? 'none' : ''; $('warGo').style.display = id === 'pgGear' && (G.world || G.warPick) ? '' : 'none'; $('warGo').textContent = G.world ? 'BACK TO THE WAR' : G.empty ? 'JOIN THE EMPTY WAR' : 'JOIN THE WAR'; $('warNote').style.display = $('warGo').style.display; if (G.world || G.warPick) $('modeRow').style.display = 'none';
-  $('gearBack').innerHTML = G.world ? '&larr; Back to the war' : Net.active ? '&larr; Back to lobby' : '&larr; Back';
+  $('modeRow').style.display = id === 'pgOnline' ? (Net.isHost ? '' : 'none') : (Net.active || Net.looking || G.quickPick ? 'none' : '');
+  const war = G.world || G.warPick, seek = G.quickPick && !Net.active && !Net.looking && !war, name = war ? (G.empty ? 'Free For All Teams' : 'Open war') : G.quickPick === 1 ? '1v1 Duels' : G.quickPick === 3 ? '3v3 Arena' : Net.active ? 'Your weapons' : 'Practice and bots';
+  $('gearT').textContent = name; $('startBtn').style.display = Net.active || Net.looking || war || G.quickPick ? 'none' : ''; if (war) $('modeRow').style.display = 'none';
+  $('warGo').style.display = $('warNote').style.display = id === 'pgGear' && (war || seek) ? '' : 'none'; $('warGo').textContent = G.world ? 'BACK TO THE FIGHT' : war ? 'JOIN THE BATTLE' : G.quickPick === 1 ? 'FIND A DUEL' : 'FIND A MATCH';
+  $('gearBack').innerHTML = G.world ? '&larr; Back to the fight' : G.state === 'matchEnd' ? '&larr; Back to the results' : Net.q || Net.looking ? '&larr; Back to the search' : Net.active ? '&larr; Back to the lobby' : '&larr; Back';
   document.querySelectorAll('.modeBtn[data-n="0"]').forEach(b => b.style.display = online ? 'none' : '');
-  $('modeSum').style.display = $('modeRow').style.display; modeSum();
+  $('modeSum').style.display = $('modeRow').style.display; $('modeFold').style.display = Net.isHost ? '' : 'none'; modeSum();
   G.menuPage = id; $('menu').scrollTop = 0;
   if (id === 'pgOnline') Net.openList();
 }
@@ -510,27 +522,29 @@ function setupMenu() {
   document.addEventListener('pointerdown', kick); document.addEventListener('keydown', kick);
   $('fov').value = G.fov; $('fov').oninput = (e) => { G.fov = parseFloat(e.target.value); saveSettings(); };
   $('startBtn').onclick = () => { Sfx.init(); if (Net.active) return; startMatch(); };
-  $('goBots').onclick = () => { Sfx.init(); G.warPick = false; showPage('pgGear'); };
-  $('goWar').onclick = () => { Sfx.init(); G.warPick = true; G.empty = false; showPage('pgGear'); };
-  $('goEmpty').onclick = () => { Sfx.init(); G.warPick = true; G.empty = true; showPage('pgGear'); };
-  $('warGo').onclick = () => { Sfx.init(); if (G.world) resume(); else Net.joinWar(); };
+  $('goBots').onclick = () => { Sfx.init(); G.warPick = false; G.quickPick = 0; showPage('pgGear'); };
+  for (const [id, m] of [['goDuel', 1], ['goArena', 3]]) $(id).onclick = () => { Sfx.init(); G.warPick = false; G.quickPick = m; showPage('pgGear'); };
+  $('goWar').onclick = () => { Sfx.init(); G.quickPick = 0; G.warPick = true; G.empty = false; showPage('pgGear'); };
+  $('goEmpty').onclick = () => { Sfx.init(); G.quickPick = 0; G.warPick = true; G.empty = true; showPage('pgGear'); };
+  $('warGo').onclick = () => { Sfx.init(); if (G.world) resume(); else if (G.quickPick) Net.findMatch(G.quickPick); else Net.joinWar(); };
   $('warGear').onclick = () => { $('pause').classList.add('hidden'); $('menu').classList.remove('hidden'); showPage('pgGear'); }; // (the war goes on meanwhile)
-  $('goOnline').onclick = () => { Sfx.init(); showPage('pgOnline'); };
+  $('goOnline').onclick = () => { Sfx.init(); G.quickPick = 0; if (!Net.active) { G.teamSize = 3; document.querySelectorAll('.modeBtn').forEach(x => x.classList.toggle('sel', x.dataset.n === '3')); } showPage('pgOnline'); };
+  $('qGear').onclick = () => showPage('pgGear'); $('endLeave').onclick = () => { Net.leave(); toMenu(); };
   $('onlineBack').onclick = () => { if (Net.active) Net.leave(); showPage('pgHome'); };
-  $('gearBack').onclick = () => { if (G.world) return resume(); if (G.warPick) Net.leave(); G.warPick = false; showPage(Net.active ? 'pgOnline' : 'pgHome'); };
+  $('gearBack').onclick = () => { if (G.world) return resume(); if (G.state === 'matchEnd') { $('menu').classList.add('hidden'); $('endScreen').classList.remove('hidden'); return; } if (Net.q || Net.looking) return showPage('pgQueue'); G.quickPick = 0; if (G.warPick) Net.leave(); G.warPick = false; showPage(Net.active ? 'pgOnline' : 'pgHome'); };
   $('mpGear').onclick = () => showPage('pgGear');
-  $('mpStartBtn').onclick = () => { Sfx.init(); if (Net.isHost) startMatch(); };
+  $('mpStartBtn').onclick = () => { Sfx.init(); if (!Net.isHost) return; if (G.teamSize === 3 && $('mpFill').checked) Net.findForLobby(); else startMatch(); };
   $('rematchBtn').onclick = () => { Sfx.init(); if (Net.isClient) return; startMatch(); };
-  $('menuBtn').onclick = () => toMenu();
+  $('menuBtn').onclick = () => { if (!Net.q) return toMenu(); $('endScreen').classList.add('hidden'); $('menu').classList.remove('hidden'); showPage('pgGear'); }; // (after a quick match the next one starts by itself)
   $('giveUp').onclick = () => { resume(); if (Net.isClient) Net.giveUp(); else G.giveUp(G.player); };
-  $('quitBtn').onclick = () => { if (Net.isClient || G.world) Net.leave(); toMenu(); };
+  $('quitBtn').onclick = () => { if (Net.isClient || G.world || Net.q) Net.leave(); toMenu(); };
   $('resumeBtn').onclick = () => resume();
   Net.setupMenu();
   showPage('pgHome');
 }
 function toMenu() {
   GameChat.close(); HoldCast.stop(); const w = G.world; G.world = G.warPick = G.empty = false; showBoard(false);
-  showPage(w ? 'pgHome' : Net.active ? 'pgOnline' : 'pgGear');
+  const k = G.quickPick; if (!Net.q) G.quickPick = 0; showPage(Net.q ? 'pgQueue' : Net.active ? 'pgOnline' : w || k ? 'pgHome' : 'pgGear');
   G.netPaused = false; if (Net.isHost && G.state !== 'menu') Net.backToLobby();
   clearArena(); for (const f of G.fighters) { scene.remove(f.group); if (f.trail) scene.remove(f.trail.mesh); if (f.hbox) scene.remove(f.hbox); } G.fighters = []; G.player = null;
   G.state = 'menu'; Music.start(); $('menu').classList.remove('hidden'); $('hud').classList.add('hidden'); $('endScreen').classList.add('hidden'); $('pause').classList.add('hidden');
@@ -543,12 +557,12 @@ const BOT_NAMES = ['Aldric', 'Mira', 'Thorne', 'Isolde', 'Garrick', 'Sable', 'Ro
 const WAR = { size: 10, kills: 75, time: 720, respawn: 5, safe: 3 };
 // The open war (online, always on): the first team to 100 kills wins, 15 seconds of score board, then the next one starts by itself.
 const WORLD = { kills: 100, time: 1800, pause: 15 };
-// The empty war (user, 2026-12-22): the same, but without bots, kill goal or clock. Vacant places are fighters that are `gone`: never alive, drawn, listed or revived.
+// Free For All Teams (user, 2026-12-22; first called the empty war, G.empty): the same without kill goal or clock, and only a few bots until players come (fewBots in net.js). Vacant places are fighters that are `gone`: never alive, drawn, listed or revived.
 const EMPTY = { kills: 1e9, time: 3.6e6 }, emptyWar = () => !!(G.world && G.empty);
 const vacant = (team) => { const f = new Fighter(team, ['gsword', 'hatchet'], '', false); f.gone = true; return f; };
-const warName = () => emptyWar() ? 'THE EMPTY WAR' : G.world ? 'THE OPEN WAR' : 'TEAM WAR';
+const warName = () => emptyWar() ? 'FREE FOR ALL TEAMS' : G.world ? 'THE OPEN WAR' : 'TEAM WAR';
 const warGoal = () => emptyWar() ? EMPTY.kills : G.world ? WORLD.kills : WAR.kills, warTime = () => emptyWar() ? EMPTY.time : G.world ? WORLD.time : WAR.time;
-const warRules = () => emptyWar() ? `No bots, no end: players come and go · you come back ${WAR.respawn} s after you fall` : `First team to ${warGoal()} kills · you come back ${WAR.respawn} s after you fall`;
+const warRules = () => emptyWar() ? `Two teams, no end: players come and go · you come back ${WAR.respawn} s after you fall` : `First team to ${warGoal()} kills · you come back ${WAR.respawn} s after you fall`;
 const campOf = (t) => G.flip ? 1 - t : t; // (whoever took the war over from a red host sees the camps the other way round)
 // Put another fighter in someone's place: a player for a bot, a bot for a player, or the same player with new weapons
 function replaceFighter(i, f, keep) {
@@ -576,10 +590,10 @@ function startMatch() {
   for (const f of G.fighters) { scene.remove(f.group); if (f.trail) scene.remove(f.trail.mesh); if (f.hbox) scene.remove(f.hbox); }
   G.fighters = [];
   const names = shuffle(BOT_NAMES.slice());
-  const n = G.world ? WAR.size : G.teamSize; G.flip = false;
+  const quick = Net.q ? Net.q.mode : G.soloQuick || 0, n = G.world ? WAR.size : quick || G.teamSize; G.flip = false;
   G.practice = n === 0; G.dpsLog = []; G.dpsTotal = 0;
   G.ffa = n === 8; // free-for-all: 8 fighters, everyone on their own
-  G.war = n === WAR.size; G.map = useMap(scene, G.war ? 'war' : G.mapPick || 'temple');
+  G.war = n === WAR.size; G.map = useMap(scene, G.war ? 'war' : quick ? 'temple' : G.mapPick || 'temple');
   const p = new Fighter(0, G.playerWeapons.slice(), Net.isHost ? Net.name : 'You', true); G.player = p; p.human = true;
   const allies = [], enemies = [];
   if (G.ffa) {
@@ -609,7 +623,7 @@ function startMatch() {
     for (let i = 0; i < n; i++) enemies.push(new Fighter(1, botLoadout(used2), names.pop(), false));
   }
   G.fighters = [p, ...allies, ...enemies];
-  for (const f of G.fighters) { scene.add(f.group); if (!f.isPlayer && !f.ctrl && !f.gone) { if (G.practice) new Dummy(f); else new Bot(f, G.world ? 'normal' : G.diff); } }
+  for (const f of G.fighters) { scene.add(f.group); if (!f.isPlayer && !f.ctrl && !f.gone) { if (G.practice) new Dummy(f); else new Bot(f, G.world || quick ? 'normal' : G.diff); } }
   $('dps').classList.toggle('hidden', !G.practice);
   G.scores = G.ffa ? new Array(8).fill(0) : [0, 0]; G.round = 1; Music.stop();
   $('menu').classList.add('hidden'); $('endScreen').classList.add('hidden'); $('hud').classList.remove('hidden');
@@ -646,6 +660,7 @@ function clearArena() {
   for (const x of G.floats) x.el.remove(); G.floats = [];
 }
 function startRound() {
+  if (Net.q) Net.seatWaiting();
   showBoard(false);
   clearArena(); G.roundId++;
   const idx = [0, 0]; // (1v1 uses the middle spawn)
@@ -703,7 +718,7 @@ function showRoundEnd(winner, why) {
 function endMatch() {
   GameChat.close(); HoldCast.stop(); G.state = 'matchEnd'; G.netPaused = false; showBoard(false); $('pause').classList.add('hidden');
   if (Net.isHost) Net.matchEnd();
-  $('rematchBtn').style.display = Net.isClient ? 'none' : ''; $('endWait').style.display = Net.isClient ? '' : 'none';
+  $('rematchBtn').style.display = Net.isClient || Net.q ? 'none' : ''; $('endWait').style.display = Net.isClient || Net.q ? '' : 'none'; $('endLeave').style.display = Net.q ? '' : 'none'; $('endWait').textContent = 'Waiting for the host to start the next match…';
   if (document.pointerLockElement) document.exitPointerLock();
   const mine = G.player ? G.player.team : 0, top = Math.max(...G.scores.filter((s, t) => t !== mine), 0);
   const won = G.scores[mine] > top;
@@ -1161,7 +1176,7 @@ function updateHud(dt) {
   $('timer').classList.toggle('low', t <= 20 && G.state === 'fight');
   if (G.ffa) { const mine = f.team; $('sBlue').textContent = G.scores[mine] || 0; $('sRed').textContent = Math.max(0, ...G.scores.filter((s, t) => t !== mine)); }
   else { $('sBlue').textContent = G.scores[0]; $('sRed').textContent = G.scores[1]; }
-  $('roundNum').textContent = G.world && G.state === 'roundEnd' ? `NEXT WAR IN ${Math.max(0, Math.ceil(G.stateT))}` : emptyWar() ? (n => n > 1 ? n + ' PLAYERS HERE' : 'NOBODY ELSE HERE YET')(G.fighters.filter(x => !x.gone).length) : G.war ? 'FIRST TO ' + warGoal() : 'ROUND ' + G.round; if (G.world && G.state === 'roundEnd' && $('bdT')) $('bdT').textContent = Math.max(0, Math.ceil(G.stateT));
+  $('roundNum').textContent = G.world && G.state === 'roundEnd' ? `NEXT WAR IN ${Math.max(0, Math.ceil(G.stateT))}` : emptyWar() ? (n => n > 1 ? n + ' PLAYERS HERE' : 'WAITING FOR PLAYERS')(G.fighters.filter(x => x.human).length) : G.war ? 'FIRST TO ' + warGoal() : 'ROUND ' + G.round; if (G.world && G.state === 'roundEnd' && $('bdT')) $('bdT').textContent = Math.max(0, Math.ceil(G.stateT));
   // nameplates
   for (const e of G.fighters) {
     if (e === G.player || e.gone) continue;

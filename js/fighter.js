@@ -33,6 +33,7 @@ const followMove = (a) => {
 // Fighting slows you down: at most this share of your running speed during an attack or skill, and after a basic hit for a moment more, so a
 // string of attacks stays slow. Shots and throws weigh more than blades. (The musket only while the shot goes off: reloading never slows.)
 const FIGHT_SLOW = { melee: 0.68, ranged: 0.48, after: 0.3 };
+const STEEL = new Set(['gsword', 'hatchet', 'spear', 'sns', 'gaxe', 'hammer', 'rapier', 'daggers', 'flail']);
 const CASTERS = ['fire', 'life', 'ice', 'void'];
 // Character size: the whole model is drawn at this scale; hit capsule, chest point, camera and nameplates follow it.
 const MODEL_S = 0.85;
@@ -214,7 +215,7 @@ class Fighter {
     this.applyWeapon(1 - this.wi);
     this.swapCd = 0.35;
     if (!rolling) this.startAct({ kind: 'swap', dur: 0.15, anim: 'swap', moveMul: 1 });
-    Sfx3(this, 'swap', 0.7);
+    Sfx3(this, STEEL.has(this.wid) ? 'swapSteel' : 'swap', 0.7);
     if (this === G.player && G.onSwap) G.onSwap();
     return true;
   }
@@ -823,7 +824,7 @@ class Fighter {
       if (ts) { tossPose(this, a, U); stance = Math.max(stance, 0.55); }
       else if (ld) loadPose(this, U);
       else if (sh || this.aiming || this._shoulder > 0) {
-        const kt = sh ? a.t - (a.events && a.events.length ? a.events[0].at : 0) : 1, kick = kt > 0 && kt < 0.6 ? Math.min(1, kt / 0.025) * Math.exp(-kt * 9) * Math.cos(kt * 7) : 0; // back hard with the bang, then it swings down again
+        const kt = sh ? a.t - (a.events && a.events.length ? a.events[0].at : 0) : 1, kick = kt > 0 && kt < 0.6 ? Math.min(1, kt / 0.025) * Math.exp(-kt * 9) * Math.cos(kt * 7) * (this.kick || 1) : 0; // back hard with the bang, then it swings down again
         H.position.set(-0.17, 1.5 + kick * 0.06, 0.2 - kick * 0.19); H.rotation.set(-aimP - kick * 0.36, 0.02, 0); U.y = -0.45 - kick * 0.12; U.x = 0.06 - kick * 0.2; stance = Math.max(stance, 0.5);
       } else if (this.reload > 0.2 && this.wid !== 'musket') { H.position.set(-0.05, 1.02 + Math.sin(G.time * 9) * 0.02, 0.3); H.rotation.set(-0.85 + Math.sin(G.time * 9) * 0.05, 0.45, 0); U.x = 0.12; this.head.rotation.x = 0.25; }
       else { H.position.set(-0.16, 1.14, 0.2); H.rotation.set(-0.3, 0.6, 0); }
@@ -871,6 +872,12 @@ class Fighter {
       U.x -= (big ? 0.7 : 0.4) * s; U.y += (big ? 0.55 : 0.3) * s; b.rotation.x -= (big ? 0.24 : 0.12) * s; this.head.rotation.x = (big ? -0.55 : -0.35) * s; KL.x += 0.3 * s; KR.x += 0.3 * s;
       if (big) { LR.x += 0.55 * s; LL.x -= 0.4 * s; KL.x += 0.25 * s; b.position.z -= 0.1 * s; if (!M) { aL.x -= 0.5 * s; aL.z -= 0.8 * s; aR.z += 0.7 * s; } else P[1] -= 0.16 * s; } // thrown back onto the rear foot, guard wide open
     }
+    if (this.jolt) { // hit: the chest and head snap away from the side the blow came from, then swing back once
+      const j = this.jolt; j.t += dt; if (j.t > 0.36 || this._roll || this.has('down')) this.jolt = null;
+      else { const w = j.a * Math.min(1, j.t / 0.03) * Math.exp(-j.t * 9) * Math.cos(j.t * 13); U.x += 0.42 * j.f * w; U.z -= 0.4 * j.s * w; U.y += 0.3 * j.s * w; this.head.rotation.x += 0.5 * j.f * w; b.position.z += 0.07 * j.f * w; b.position.x = 0.07 * j.s * w; KL.x += 0.2 * Math.abs(w); KR.x += 0.2 * Math.abs(w); }
+      if (!this.jolt) b.position.x = 0;
+    }
+    if (this.bounce > 0) { this.bounce = Math.max(0, this.bounce - dt * 5.5); const w = this.bounce * this.bounce; if (M) { H.position.z -= 0.16 * w; H.position.y += 0.1 * w; H.rotation.x -= 0.45 * w; } U.x -= 0.16 * w; U.y += 0.22 * w; } // the weapon comes back off a shield
     if (this.blockHit > 0) { this.blockHit = Math.max(0, this.blockHit - dt * 6); U.x -= 0.22 * this.blockHit; b.position.z -= 0.05 * this.blockHit; KL.x += 0.15 * this.blockHit; } // the shock of a blocked blow
     if (this.charging) {
       const c = clamp((G.time - (this.chargeStart || G.time) - 0.22) / 0.6, 0, 1);
