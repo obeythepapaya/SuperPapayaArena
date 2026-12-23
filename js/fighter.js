@@ -76,7 +76,7 @@ class Fighter {
   }
   reset(p, yaw) {
     this.st = {}; this.hurtBy = {};
-    this.hp = this.maxHp; this.stamina = 100; this.mana = 100; this.alive = true; this.act = null; this.buffer = null;
+    this.hp = this.maxHp; this.stamina = 100; this.mana = 100; this.alive = true; this.act = null; this.buffer = this.ibuf = null; this.line = []; this.netLine = '';
     for (const w of this.wids) this.cdsBy[w] = { q: 0, r: 0, f: 0 };
     this.swapCd = 0; this.applyWeapon(0); this.potions = 3; this.potionCd = 0; this.healing = null; this.st = {}; this.combo = 0; this.lastLight = -9;
     this.reload = 0; this.axeCd = 0; this.staminaDelay = 0; this.rmb = false; this.blocking = false; this.aiming = false; this.channeling = false; this.charging = false;
@@ -208,11 +208,12 @@ class Fighter {
   }
   trySwap() {
     if (this.wids.length < 2 || !this.alive || this.has('stun') || this.reeling() || G.state !== 'fight' || this.swapCd > 0) return false;
-    if (this.act && !['light', 'heavy', 'swap'].includes(this.act.kind) && !this.landed() && !this.recovered()) return false; // (out of a skill once it has hit)
-    this.act = null; delete this.st.stance;
+    const rolling = this.act && this.act.kind === 'dodge' && !this.recovered(); // (the roll goes on, with the other weapon in hand)
+    if (this.act && !rolling && !['light', 'heavy', 'swap', 'drink'].includes(this.act.kind) && !this.landed() && !this.recovered()) return false; // (out of a skill once it has hit)
+    if (!rolling) this.act = null; this.buffer = null; delete this.st.stance;
     this.applyWeapon(1 - this.wi);
     this.swapCd = 0.35;
-    this.startAct({ kind: 'swap', dur: 0.15, anim: 'swap', moveMul: 1 });
+    if (!rolling) this.startAct({ kind: 'swap', dur: 0.15, anim: 'swap', moveMul: 1 });
     Sfx3(this, 'swap', 0.7);
     if (this === G.player && G.onSwap) G.onSwap();
     return true;
@@ -371,19 +372,42 @@ class Fighter {
   tryHeavy(c) { if (!this.canAct() || this.channeling) return false; this.W.heavy(this, clamp(c, 0, 1)); return true; }
   // Player input with a short buffer: pressed a bit too early (still finishing a swing) = it goes off as soon as it can.
   press(type, arg) {
+    if (type === 'swap') return this.pressSwap();
+    if (type === 'ability') {
+      if (!this.line.some(x => x.swap) && this.tryAbility(arg)) { this.line.length = 0; return true; }
+      this.queueSkill(arg); return false;
+    }
     const ok = this.doInput(type, arg);
-    if (type === 'ability') { if (!ok) this.queueSkill(arg); else this.ibuf = null; return ok; }
-    if (!ok && ['light', 'heavy'].includes(type) && this.queued()) return ok; // (a click never pushes a waiting skill out of the queue)
+    if (!ok && ['light', 'heavy'].includes(type) && this.queued()) return ok; // (a click never goes before a waiting skill)
     if (!ok && this.alive && G.state === 'fight' && (this.act || this.has('stagger'))) this.ibuf = { type, arg, until: G.time + Math.max(0.3, this.reeling() ? this.st.stagger.t + 0.12 : 0) };
     return ok;
   }
-  // A skill pressed too early waits in line and goes off the moment it can: after the swing, the roll, the stagger, or the last bit of its cooldown.
-  queued() { return !!(this.ibuf && this.ibuf.type === 'ability' && G.time <= this.ibuf.until); }
+  // Skills and weapon switches pressed too early wait in line (this.line) and go off in the order you pressed them, the moment they can:
+  // after the swing, the skill, the roll, the stagger, or the last bit of a cooldown. A skill pressed after a switch is one of the new weapon.
+  queued() { return this.line.some(x => x.k); }
+  lineKeys() { return Net.isClient ? this.netLine || '' : this.line.map(x => x.k || '').join(''); } // (for the glow on the skill slots)
+  pressSwap() {
+    const h = this.line[0], rolling = this.act && this.act.kind === 'dodge';
+    if ((rolling || !h || (h.k && this.waitOf(h.wid, h.k) > 0.25)) && this.trySwap()) { this.line.length = 0; return true; } // (a skill about to go off goes first; a roll always switches at once)
+    if (this.wids.length < 2 || !this.alive || G.state !== 'fight' || this.line.some(x => x.swap)) return false;
+    this.line.push({ swap: true, until: G.time + QUEUE.hold, last: G.time + QUEUE.most + 0.5 }); return false;
+  }
+  waitOf(w, k) { const ab = this.kit[w][k]; return Math.max(0, this.cdsBy[w][k] - ab.cd * (usesOf(this, ab) - 1)); }
   queueSkill(k) {
-    const ab = this.kit[this.wid][k]; if (!this.alive || G.state !== 'fight' || (ab.mana && this.mana < ab.mana)) return;
-    if (this.has('fu_' + k) && this.act && this.act.sk === ab) return; // (hammering the key of a skill that is just starting does not trigger its second press)
-    if (waitFor(this, k) > QUEUE.cd) return;
-    this.ibuf = { type: 'ability', arg: k, until: G.time + QUEUE.hold, last: G.time + QUEUE.most, wid: this.wid };
+    const sw = this.line.some(x => x.swap), w = sw ? this.wids[1 - this.wi] : this.wid, ab = this.kit[w][k], fu = !sw && ab.follow && this.has('fu_' + k);
+    if (!this.alive || G.state !== 'fight' || (ab.mana && this.mana < ab.mana)) return;
+    if (fu && this.act && this.act.sk === ab && (ab.follow.early || this.act.t < 0.3)) return; // (hammering the key of a skill that is just starting does not trigger its second press)
+    const wait = fu ? 0 : this.waitOf(w, k); if (wait > QUEUE.cd) return;
+    const i = this.line.findIndex(x => x.k && x.wid === w); if (i >= 0) this.line.splice(i, 1); // (one skill per weapon: the last key you pressed counts)
+    const x = { k, wid: w, until: G.time + Math.max(QUEUE.hold, wait + 0.3), last: G.time + QUEUE.most }; if (sw) this.line.push(x); else this.line.unshift(x);
+  }
+  runLine() {
+    const held = this.act || this.has('stagger') || this.has('stun');
+    this.line.forEach((x, i) => { if (held || i) x.until = Math.min(x.last, Math.max(x.until, G.time + 0.25)); }); // (neither a long swing nor being hit eats what you pressed)
+    this.line = this.line.filter(x => G.time <= x.until);
+    const h = this.line[0]; if (!h) return;
+    if (h.k && h.wid !== this.wid) this.line.shift();
+    else if (h.swap ? this.trySwap() : this.tryAbility(h.k)) this.line.shift();
   }
   doInput(type, arg) {
     switch (type) {
@@ -405,7 +429,8 @@ class Fighter {
       delete this.st['fu_' + k]; this.act = null; G.curSkill = ab; fu.use(this); if (this.act) this.act.sk = ab; skillTell(this, ab, true); G.curSkill = was; return true;
     }
     const slip = ab.quick && this.alive && !this.act && G.state === 'fight' && this.has('stagger') && !this.reeling() && !this.has('stun'); // (a guard can be raised out of a flinch, like a roll; not out of a full stagger)
-    if (!slip && !this.canAct() && !(this.lightDone() && !this.has('stun') && !this.has('stagger') && G.state === 'fight')) return false;
+    const a = this.act, open = a && (this.lightDone() || a.kind === 'drink' || (this.landed() && !a.onEnd)); // (right after a swing or a skill has hit, or out of a drink)
+    if (!slip && !this.canAct() && !(open && this.alive && !this.has('stun') && !this.has('stagger') && G.state === 'fight')) return false;
     if (waitFor(this, k) > 0 || (ab.mana && this.mana < ab.mana)) return false;
     const before = this.act; G.curSkill = ab;
     const ok = ab.use(this);
@@ -541,8 +566,8 @@ class Fighter {
     if (this.chip == null || this.chip < this.hp) this.chip = this.hp;
     else if (G.time - (this.lastDmgT || 0) > 0.45) this.chip = Math.max(this.hp, this.chip - this.maxHp * 0.7 * dt);
     // buffered input
-    if (this.ibuf && this.ibuf.last && (this.act || this.has('stagger') || this.has('stun'))) this.ibuf.until = Math.min(this.ibuf.last, Math.max(this.ibuf.until, G.time + 0.25)); // (neither a long swing nor being hit eats the skill you pressed)
-    if (this.ibuf) { if (G.time > this.ibuf.until || (this.ibuf.wid && this.ibuf.wid !== this.wid)) this.ibuf = null; else if (this.doInput(this.ibuf.type, this.ibuf.arg)) this.ibuf = null; }
+    if (this.ibuf) { if (G.time > this.ibuf.until) this.ibuf = null; else if (this.doInput(this.ibuf.type, this.ibuf.arg)) this.ibuf = null; }
+    if (this.line.length) this.runLine();
     // movement
     this.aimHeld = this.aiming ? (this.aimHeld || 0) + dt : 0;
     let sp = BASE_SPEED * (W.speed || 1);

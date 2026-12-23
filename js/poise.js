@@ -15,7 +15,7 @@ const GRIT_SKILLS = new Set(['Driving Cuts', 'Upward Rend', 'Reaping Dash', 'Ste
 const gritEnd = (a) => { const e = a.events && a.events.length ? Math.max(...a.events.map(x => x.at)) + 0.06 : 0, d = a.dash ? a.dash.to : 0; return Math.max(e, d) || a.dur; };
 
 // skills waiting in line (s): how long one waits, at most while a swing or a stagger holds it up, and how much cooldown may be left when you press it
-const QUEUE = { hold: 0.8, most: 1.6, cd: 0.6 };
+const QUEUE = { hold: 1, most: 2.5, cd: 1 };
 
 Fighter.prototype.hasGrit = function () {
   if (Net.isClient) return !!this.netGrit;

@@ -743,6 +743,7 @@ const GameChat = {
     i.addEventListener('blur', () => this.close());
   }
 };
+let wheelT = -1e9; // (one turn of the wheel = one switch)
 function setupInput() {
   GameChat.setup();
   document.addEventListener('keydown', (e) => {
@@ -766,7 +767,7 @@ function setupInput() {
     else if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyC') { f.press('dodge', (f.moveDir.lengthSq() > 0.01 ? f.moveDir : fwd(G.camYaw).negate()).clone()); }
   });
   document.addEventListener('keyup', (e) => { keys[e.code] = false; if (e.code === 'Tab' && !(G.world && G.state === 'roundEnd')) showBoard(false); });
-  document.addEventListener('wheel', (e) => { if (G.player && G.state === 'fight' && Math.abs(e.deltaY) > 2) G.player.trySwap(); }, { passive: true });
+  document.addEventListener('wheel', (e) => { const t = performance.now(); if (G.player && G.state === 'fight' && Math.abs(e.deltaY) > 2 && t - wheelT > 400) { wheelT = t; G.player.press('swap'); } }, { passive: true });
   const c = renderer.domElement;
   c.addEventListener('mousedown', (e) => {
     GameChat.close();
@@ -1089,7 +1090,7 @@ function updateHud(dt) {
     s.querySelector('.sCd').style.height = (cd / ab.cd * 100) + '%';
     s.querySelector('.sCdT').textContent = cd > 0 ? (cd < 1 ? cd.toFixed(1) : Math.ceil(cd)) : '';
     s.classList.toggle('nomana', !!ab.mana && f.mana < ab.mana);
-    s.classList.toggle('ready', cd <= 0); s.classList.toggle('queued', cd <= QUEUE.cd && f.queued() && f.ibuf.arg === k);
+    s.classList.toggle('ready', cd <= 0); s.classList.toggle('queued', f.lineKeys().includes(k));
     const fu = ab.follow && f.has('fu_' + k) && !(ab.follow.wait && f.act && f.act.t < ab.follow.wait); if (s._fu !== fu) { s._fu = fu; s.classList.toggle('follow', !!fu); s.querySelector('.sIcon').textContent = fu ? ab.follow.icon : ab.icon; }
     if (fu) { s.querySelector('.sCdT').textContent = ''; s.querySelector('.sCd').style.height = '0%'; }
     s.classList.toggle('cool', cd > 0 && !fu);

@@ -280,7 +280,7 @@ const Net = (() => {
       Math.round(f.stamina), Math.round(f.mana), f.potions, act, st, r2(f.velEst.x), r2(f.velEst.z), r2(f.sp || 0),
       f.wids.flatMap(w => { const c = f.cdsBy[w]; return [r2(c.q), r2(c.r), r2(c.f)]; }), r2(f.swapCd), r2(f.potionCd),
       [f.stats.kills, f.stats.deaths, Math.round(f.stats.dmg), Math.round(f.stats.heal), f.stats.assists], r2(f.aimDir.y),
-      f.healing ? [Math.round(f.healing.left), Math.round(f.healing.rate)] : 0, r2(f.reload), r2(f.yOff), r2(f.axeCd)];
+      f.healing ? [Math.round(f.healing.left), Math.round(f.healing.rate)] : 0, r2(f.reload), r2(f.yOff), r2(f.axeCd), f.lineKeys()];
   }
   function flush() {
     if (!friends.some(fr => fr.f)) { evs = []; return; }
@@ -534,7 +534,7 @@ const Net = (() => {
       f.stats = { kills: s[19][0], deaths: s[19][1], dmg: s[19][2], heal: s[19][3], assists: s[19][4] || 0 };
       if (f !== me) { const h = Math.sqrt(Math.max(0, 1 - s[20] * s[20])); f.aimDir.set(Math.sin(f.yaw) * h, s[20], Math.cos(f.yaw) * h); }
       f.healing = s[21] ? { left: s[21][0], rate: s[21][1] } : null;
-      f.reload = s[22]; f.yOff = s[23]; f.axeCd = s[24] || 0;
+      f.reload = s[22]; f.yOff = s[23]; f.axeCd = s[24] || 0; f.netLine = String(s[25] || '');
     });
     // projectiles
     const seen = new Set();
