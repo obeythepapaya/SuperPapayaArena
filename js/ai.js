@@ -50,7 +50,7 @@ class Bot {
     if (rk && !f.act && Math.random() < this.d.block * 0.8) { f.faceYaw = yawTo(f.pos, src.pos); f.tryAbility(rk); return; }
     if (f.W.strongBlock && !act.proj && Math.random() < this.d.block) { this.blockT = rand(0.5, 0.9); f.faceYaw = yawTo(f.pos, src.pos); return; }
     if (f.W.strongBlock && act.proj && Math.random() < this.d.block * 0.7) { this.blockT = 0.6; f.faceYaw = yawTo(f.pos, src.pos); return; }
-    if (Math.random() < this.d.dodge && f.stamina >= 30) {
+    if (Math.random() < this.d.dodge && f.stamina >= ROLL.cost) {
       const away = new V3(f.pos.x - src.pos.x, 0, f.pos.z - src.pos.z).normalize();
       const side = new V3(away.z, 0, -away.x).multiplyScalar(Math.random() < 0.5 ? 1 : -1);
       const dir = act.proj ? side : side.multiplyScalar(0.8).add(away.multiplyScalar(0.6));
@@ -169,8 +169,7 @@ class Bot {
         f.aimDir.applyAxisAngle(UP, rand(-1, 1) * this.d.aimErr * 0.8);
         f.tryLight(); this.atkCd = rand(0.4, 1.1) / this.d.atkRate;
       } else if (ranged && W.id !== 'musket' && d < (axes ? 15 : 28) && this.chanT <= 0) {
-        if (W.id === 'fire' && d < 6.5 && f.mana > 45 && Math.random() < 0.35) this.chanT = rand(0.9, 1.7);
-        else if (Math.random() < 0.15) f.tryHeavy(rand(0.3, 1));
+        if (Math.random() < 0.15) f.tryHeavy(rand(0.3, 1));
         else f.tryLight();
         this.atkCd = rand(0.15, 0.5) / this.d.atkRate;
       }

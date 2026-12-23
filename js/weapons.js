@@ -115,6 +115,7 @@ WEAPONS.musket = {
     const dmg = stance ? 66 : aimed ? 138 : 88;
     f.startAct({ kind: 'light', dur: stance ? 0.3 : 0.3, anim: 'shoot', moveMul: 1, lockFace: true, range: 45, events: [{ at: 0.02, fn: () => {
       const over = f.has('overload'), ember = f.has('emberload'); delete f.st.overload; delete f.st.emberload; // a round loaded by a skill
+      if (over || ember) for (const k of ['q', 'r', 'f']) { const ab = f.kit.musket[k]; if (ab.loads === (over ? 'overload' : 'emberload')) f.cdsBy.musket[k] = ab.cd; } // (its cooldown starts now)
       G.hitscan(f, dmg * 0.75 * (over ? 1.6 : 1), 60, Object.assign({ kind: 'ranged', shot: true, over, spread: (aimed || stance) ? 0.002 : 0.014, falloff: true }, ember ? { burn: { dps: 30, t: 6 } } : {}));
       if (over || ember) { G.fx.burst(f.tipPos(), over ? 0xffc060 : 0xff6a1a, 14, 5); if (over) G.shakeAt(f, 0.2); }
       f.reload = stance ? 0.36 : RELOAD;
@@ -178,10 +179,27 @@ WEAPONS.daggers = {
   }
 };
 
+// Where you look: the crosshair's point as seen from your body; straight down the camera when that point is too close or off to the side
+function lookYaw(f) {
+  if (!f.isPlayer || f.aimYaw == null) return f.yaw;
+  const d = f.aimDir, y = Math.atan2(d.x, d.z); return Math.hypot(d.x, d.z) > 0.25 && Math.abs(wrapAngle(y - f.aimYaw)) < 0.5 ? y : f.aimYaw;
+}
+const EMBER = { wait: 0.25, run: 1, dist: 16, turn: 2.6, pace: 0.85 / 1.2 }; // s of gathering, s of rushing, m, rad/s you can bend it; pace = the fire staff's skill clock (PACE, WEAPON_PACE)
+const FLAMES = { dur: 2.4, wait: 0.35, reach: 6.5, arc: 40, dmg: 26, gap: 0.2 }; // s, s before you can stop it, m, degrees, damage every `gap` s
+// The flamethrower: fire pours out where you aim while you walk slowly. Its key again, another skill, a switch or a roll ends it; so does a full stagger
+function flameStart(f) {
+  let tick = 0;
+  f.startAct({ kind: 'stance', loose: FLAMES.wait, flames: true, dur: FLAMES.dur, anim: 'flames', moveMul: 1, range: FLAMES.reach, update(dt) {
+    if (f.reeling()) { f.act = null; return; }
+    tick -= dt; if (tick <= 0) { tick += FLAMES.gap; Sfx3(f, 'flame', 0.8); G.melee(f, FLAMES.reach, FLAMES.arc, FLAMES.dmg, { kind: 'magic', burn: { dps: 20, t: 2 }, quiet: true, noStagger: true }); }
+    G.fx.flame(f, dt);
+  }, onEnd() { for (const k of ['q', 'r', 'f']) if (f.kit.fire && f.kit.fire[k].name === SK['fire:Flamethrower'].name) delete f.st['fu_' + k]; } });
+  return true;
+}
 WEAPONS.fire = {
-  id: 'fire', name: 'Fire Staff', role: 'Mage', pref: 13, atk: 30, rmb: 'channel', mana: true, hpMul: 0.87, speed: 0.97, icon: '🔥', color: '#ff8a3c', projSpeed: 30,
+  id: 'fire', name: 'Fire Staff', role: 'Mage', pref: 13, atk: 30, rmb: 'block', mana: true, hpMul: 0.87, speed: 0.97, icon: '🔥', color: '#ff8a3c', projSpeed: 30,
   desc: 'Burst caster. Fireballs set targets alight, Flame Geyser erupts under enemies and Ember Dash leaves a burning trail.',
-  rmbText: 'Flamethrower (uses mana)',
+  rmbText: 'Block (weak)',
   light(f) {
     if (castWait(f, 0)) return;
     f.startAct({ kind: 'light', dur: 0.5, anim: 'cast', moveMul: 0.6, lockFace: true, range: 30, events: [{ at: 0.17, fn: () => {
@@ -196,14 +214,6 @@ WEAPONS.fire = {
       Sfx3(f, 'fireballBig');
     } }] });
   },
-  channel(f, dt) {
-    if (f.mana <= 1) return false;
-    f.mana -= 18 * dt;
-    f.chanTick = (f.chanTick || 0) - dt;
-    if (f.chanTick <= 0) { f.chanTick = 0.2; Sfx3(f, 'flame', 0.8); G.melee(f, 6.5, 40, 26, { kind: 'magic', burn: { dps: 20, t: 2 }, quiet: true, noStagger: true }); }
-    G.fx.flame(f, dt);
-    return true;
-  },
   abilities: {
     q: { name: 'Flame Geyser', cd: 12, mana: 30, icon: '♨', desc: 'After a short warning, flames erupt at the target spot, launching and stunning enemies.', ai: { min: 2, max: 18 },
       use(f) {
@@ -214,15 +224,21 @@ WEAPONS.fire = {
         } }] });
         return true;
       } },
-    r: { name: 'Ember Dash', cd: 14, mana: 20, icon: '💨', desc: 'Dash 8 m in your move direction, leaving a trail of fire that burns enemies.', ai: { min: 0, max: 4 },
+    r: { name: 'Ember Dash', cd: 14, mana: 20, icon: '💨', desc: 'Gather heat for a quarter second, then rush 16 m where you look, leaving a trail of fire that burns enemies. You steer it by looking, a little slower than you normally turn.', ai: { min: 0, max: 4 },
       use(f) {
-        let dir;
-        if (f.ctrl && f.ctrl.target) dir = new V3(f.pos.x - f.ctrl.target.pos.x, 0, f.pos.z - f.ctrl.target.pos.z).normalize().applyAxisAngle(UP, rand(-0.6, 0.6));
-        else dir = f.moveDir.lengthSq() > 0.01 ? f.moveDir.clone().normalize() : fwd(f.faceYaw);
-        let acc = 0;
-        f.startAct({ kind: 'ability', dur: 0.45, anim: 'dash', moveMul: 0, iframes: [0, 0.18], dash: { dist: 8, from: 0, to: 0.4, dirVec: dir },
-          update(dt) { acc -= dt; if (acc <= 0 && f.act.t < 0.42) { acc = 0.08; G.firePatch(f, f.pos, 1.3, 3, 110); } } });
-        Sfx3(f, 'fireDash');
+        const flee = f.ctrl && f.ctrl.target, E = EMBER, from = E.wait * E.pace, to = from + E.run * E.pace; // (written in the move's own clock)
+        const dir = flee ? new V3(f.pos.x - f.ctrl.target.pos.x, 0, f.pos.z - f.ctrl.target.pos.z).normalize().applyAxisAngle(UP, rand(-0.6, 0.6)) : fwd(lookYaw(f));
+        let last = null;
+        f.startAct({ kind: 'ability', dur: to + 0.06, anim: 'dash', moveMul: 0, lockFace: true, iframes: [from, from + 0.18], dash: { dist: E.dist, from, to, dirVec: dir },
+          update(dt) {
+            const a = f.act, d = a && a.dash; if (!d) return;
+            if (!flee) { const c = wrapAngle(lookYaw(f) - Math.atan2(d.dir.x, d.dir.z)), m = a.t < from ? 20 : E.turn; d.dir.applyAxisAngle(UP, clamp(c, -m * dt, m * dt)); }
+            f.yaw = f.faceYaw = Math.atan2(d.dir.x, d.dir.z);
+            if (a.t < from) { G.fx.particle(new V3(f.pos.x + rand(-0.7, 0.7), f.pos.y + 0.1, f.pos.z + rand(-0.7, 0.7)), new V3(0, rand(2, 4), 0), pick([0xff7a1a, 0xffb040]), 0.12, 0.3, -1); return; }
+            if (a.t < to && (!last || d2(last, f.pos) > 1.2)) { last = f.pos.clone(); G.firePatch(f, f.pos, 1.3, 3, 110); }
+          },
+          events: [{ at: from, fn: () => Sfx3(f, 'fireDash') }] });
+        f.yaw = f.faceYaw = Math.atan2(dir.x, dir.z);
         return true;
       } },
     f: { name: 'Cinder Comet', cd: 16, mana: 35, icon: '☄', desc: 'Hurl a huge fireball that explodes, burning everyone nearby for 4 s.', ai: { min: 5, max: 25 },

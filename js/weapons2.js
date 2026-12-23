@@ -385,6 +385,7 @@ WEAPONS.life = {
 };
 
 // ============================== ICE GAUNTLET ==============================
+const STORM = { r: 7 }; // the blizzard's radius (was 4: three characters wider all round)
 WEAPONS.ice = {
   id: 'ice', name: 'Ice Gauntlet', role: 'Frost Mage', pref: 12, atk: 28, rmb: 'block', mana: true, hpMul: 0.92, speed: 0.98, projSpeed: 34, icon: '❄️', color: '#8fd8ff',
   desc: 'Controls space. Rime Path digs through the ground and shoots up where you want, Blizzard Field slows everyone inside, and Frozen Shell makes you untouchable.',
@@ -405,13 +406,13 @@ WEAPONS.ice = {
     q: { name: 'Rime Path', cd: 13, mana: 25, icon: '🧊', desc: 'Kneel with your hand on the ground: ice digs forward under it, up to 13 m. Press again to pull it up wherever it is: one huge spike, 250 damage, throws enemies up and roots them. By itself it comes up at the end of the way or at a wall. Getting hit out of it stops the ice.', ai: { min: 0.5, max: 11 },
       use: (f) => moleStart(f),
       follow: { early: true, wait: 0.1, name: 'Pull up the spike', icon: '🗻', win: 1.6, max: 99, hold: (f) => moleNear(f), use: (f) => moleUp(f) } },
-    r: { name: 'Blizzard Field', cd: 18, mana: 30, icon: '🌨', desc: 'A storm of ice for 5 s at the target spot: enemies inside are damaged and slowed by half.', ai: { min: 3, max: 16 },
+    r: { name: 'Blizzard Field', cd: 18, mana: 30, icon: '🌨', desc: 'A storm of ice for 5 s at the target spot, 7 m to every side: enemies inside are damaged and slowed by half.', ai: { min: 3, max: 16 },
       use(f) {
         const p = f.getAimGround(16);
         f.startAct({ kind: 'ability', dur: 0.5, anim: 'stabX', moveMul: 0.3, lockFace: true, range: 16, events: [{ at: 0.2, fn: () => {
           Sfx3At(p, 'ice');
-          G.fx.blizzard(p, 4, 5);
-          for (let t = 0.5; t <= 5.001; t += 0.5) G.later(t, () => G.aoe(f, p, 4, 20, { kind: 'magic', slow: { mul: 0.5, t: 1 }, quiet: true, noStagger: true }));
+          G.fx.blizzard(p, STORM.r, 5);
+          for (let t = 0.5; t <= 5.001; t += 0.5) G.later(t, () => G.aoe(f, p, STORM.r, 20, { kind: 'magic', slow: { mul: 0.5, t: 1 }, quiet: true, noStagger: true }));
         } }] });
         return true;
       } },
@@ -461,10 +462,10 @@ WEAPONS.void = {
   abilities: {
     q: { name: 'Rift Blade', cd: 20, mana: 25, icon: '🗡', desc: 'For 12 s your attacks become sword cuts of void energy that heal you for part of the damage.', ai: { min: 0, max: 12 },
       use(f) { f.addStatus('voidblade', 12); G.fx.ring(f.pos, 1.5, 0xb080ff); Sfx3(f, 'voidcast'); return true; } },
-    r: { name: 'Withering Orb', cd: 14, mana: 25, icon: '🟣', desc: 'A big slow orb that goes out about 11 m through enemies: each one is slowed and takes 20% more damage for 6 s. It comes back green and sinks into the ground at your feet: a 3.5 m pool that heals you and allies by 32 a second for 4.5 s. Press again to blow it up early (4 m, 120 damage), or to drop the pool where the green orb is.', ai: { min: 3, max: 18 },
+    r: { name: 'Withering Orb', cd: 14, mana: 25, icon: '🟣', desc: 'A big slow orb that goes out about 11 m through enemies: each one is slowed and takes 20% more damage for 6 s. It comes back green and sinks into the ground at your feet: a 6.5 m pool that heals you and allies by 32 a second for 4.5 s. Press again to blow it up early (4 m, 120 damage), or to drop the pool where the green orb is.', ai: { min: 3, max: 18 },
       use(f) {
         f.startAct({ kind: 'ability', dur: 0.6, anim: 'stabX', moveMul: 0.3, lockFace: true, range: 20, events: [{ at: 0.25, fn: () => {
-          const d = new V3(f.aimDir.x, 0, f.aimDir.z); if (d.lengthSq() < 1e-4) d.copy(fwd(f.yaw)); shot(f, { dir: d.normalize(), model: 'orb', back: true, speed: ORB.speed, dmg: 95, radius: 1.12, life: 6, pierce: true, scale: 2, color: 0x8040e0, color2: 0x200838, opts: { rend: 6, slow: { mul: 0.7, t: 2 }, kind: 'magic' } }); Sfx3(f, 'voidcast');
+          const d = new V3(f.aimDir.x, 0, f.aimDir.z); if (d.lengthSq() < 1e-4) d.copy(fwd(f.yaw)); shot(f, { dir: d.normalize(), model: 'orb', back: true, speed: ORB.speed, dmg: 95, radius: 2.24, life: 6, pierce: true, scale: 4, color: 0x8040e0, color2: 0x200838, opts: { rend: 6, slow: { mul: 0.7, t: 2 }, kind: 'magic' } }); Sfx3(f, 'voidcast');
         } }] });
         return true;
       } },
@@ -473,7 +474,7 @@ WEAPONS.void = {
         // (an aimed shot, but so fast that it lands almost at once; blocked or rolled through = no line)
         f.startAct({ kind: 'ability', dur: 0.45, anim: 'stabX', moveMul: 0.3, lockFace: true, range: 13, events: [{ at: 0.18, fn: () => {
           Sfx3(f, 'voidcast');
-          shot(f, { model: 'boltTether', speed: 85, life: 13 / 85, radius: 0.45, dmg: 60, color: 0xff60d0, opts: { kind: 'magic', root: 1 }, onHit: (t) => {
+          shot(f, { model: 'boltTether', speed: 85, life: 13 / 85, radius: 0.65, dmg: 60, color: 0xff60d0, opts: { kind: 'magic', root: 1 }, onHit: (t) => {
             G.fx.tether(f, t, 4);
             for (let i = 1; i <= 8; i++) G.later(i * 0.5, () => {
               if (!f.alive || !t.alive || d2(f.pos, t.pos) > 16) return;

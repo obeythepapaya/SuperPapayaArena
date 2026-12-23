@@ -238,6 +238,7 @@ const Net = (() => {
           case 'ability': if (p.a === 'q' || p.a === 'r' || p.a === 'f') f.press('ability', p.a); break;
           case 'potion': f.press('potion'); break;
           case 'swap': f.press('swap'); break;
+          case 'giveup': G.giveUp(f); break;
           case 'dodge': if (Array.isArray(p.a)) f.press('dodge', new V3(+p.a[0] || 0, 0, +p.a[1] || 0)); break;
           case 'jump': if (f.tryJump()) Sfx3(f, 'jump'); break;
         }
@@ -495,6 +496,7 @@ const Net = (() => {
     else G.msg('ROUND ' + G.round, `${G.scores[0]} - ${G.scores[1]}  ·  first to ${G.WIN_ROUNDS}`, 3.4);
   }
   function sendPress(k, a) { send({ t: 'p', k, a: a ?? null }); }
+  N.giveUp = () => sendPress('giveup');
   N.sendInput = (f, lmb) => {
     const now = performance.now();
     seq++;

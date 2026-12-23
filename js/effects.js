@@ -346,7 +346,7 @@ class Effects {
       const vm = this.mat(0x6d93b4, 0, false); this.wall(vm); const veil = landFence(p, r * k, h, vm); let vt = 0;
       this.add(veil, dur, (e, q, dt) => { vt -= sp * dt / TAU; veil.lay(1, 1, vt); vm.opacity = op * fade(q); }, true);
     }
-    const N = 560, pos = new Float32Array(N * 6), fl = []; for (let i = 0; i < N; i++) fl.push({ a: rand(0, TAU), d: Math.sqrt(Math.random()) * r, h: rand(0, 5), v: rand(11, 19), w: rand(2.8, 5.2) });
+    const wide = Math.min(1.7, r * r / 16), N = Math.round(560 * wide), pos = new Float32Array(N * 6), fl = []; for (let i = 0; i < N; i++) fl.push({ a: rand(0, TAU), d: Math.sqrt(Math.random()) * r, h: rand(0, 5), v: rand(11, 19), w: rand(2.8, 5.2) });
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); const lm = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false }), snow = new THREE.LineSegments(geo, lm); snow.frustumCulled = false; snow.position.set(p.x, y, p.z);
     this.add(snow, dur, (e, q, dt) => {
       for (let i = 0; i < N; i++) { const s = fl[i]; s.h -= s.v * dt; s.a += s.w * dt * (1.3 - 0.6 * s.d / r); if (s.h < 0) { s.h = rand(4.2, 5.4); s.a = rand(0, TAU); s.d = Math.sqrt(Math.random()) * r; }
@@ -356,8 +356,8 @@ class Effects {
     // flakes, mist and shards
     let t0 = 0, t1 = 0; const drive = new THREE.Group();
     this.add(drive, dur * 0.94, (e, q, dt) => {
-      for (t0 += dt; t0 > 0.045; t0 -= 0.045) { const a = rand(0, TAU), d = Math.sqrt(Math.random()) * r; if (!free(a, d)) continue; const y = groundH(p.x + Math.cos(a) * d, p.z + Math.sin(a) * d), tan = new V3(-Math.sin(a), 0, Math.cos(a)); this.particle(new V3(p.x + Math.cos(a) * d, y + rand(1.6, 4), p.z + Math.sin(a) * d), tan.clone().multiplyScalar(rand(4, 7)).setY(-rand(5, 8)), 0xffffff, rand(0.07, 0.14), 0.5, 0); if (Math.random() < 0.16) { const b = rand(0, TAU); this.particle(new V3(p.x + Math.cos(b) * r * 0.8, y + 0.35, p.z + Math.sin(b) * r * 0.8), new V3(-Math.sin(b) * 4, 0.25, Math.cos(b) * 4), 0xe4f3fc, rand(0.35, 0.6), 0.7, 0, false); } }
-      for (t1 += dt; t1 > 0.24; t1 -= 0.24) { const a = rand(0, TAU), d = Math.sqrt(Math.random()) * r * 0.85; if (!free(a, d + 0.3)) continue; const y = groundH(p.x + Math.cos(a) * d, p.z + Math.sin(a) * d), q2 = new V3(p.x + Math.cos(a) * d, y, p.z + Math.sin(a) * d); this.spike(q2, rand(0.35, 0.75)); this.burst(new V3(q2.x, y + 0.2, q2.z), 0xe8f8ff, 3, 2.5); }
+      for (t0 += dt; t0 > 0.045 / wide; t0 -= 0.045 / wide) { const a = rand(0, TAU), d = Math.sqrt(Math.random()) * r; if (!free(a, d)) continue; const y = groundH(p.x + Math.cos(a) * d, p.z + Math.sin(a) * d), tan = new V3(-Math.sin(a), 0, Math.cos(a)); this.particle(new V3(p.x + Math.cos(a) * d, y + rand(1.6, 4), p.z + Math.sin(a) * d), tan.clone().multiplyScalar(rand(4, 7)).setY(-rand(5, 8)), 0xffffff, rand(0.07, 0.14), 0.5, 0); if (Math.random() < 0.16) { const b = rand(0, TAU); this.particle(new V3(p.x + Math.cos(b) * r * 0.8, y + 0.35, p.z + Math.sin(b) * r * 0.8), new V3(-Math.sin(b) * 4, 0.25, Math.cos(b) * 4), 0xe4f3fc, rand(0.35, 0.6), 0.7, 0, false); } }
+      for (t1 += dt; t1 > 0.24 / wide; t1 -= 0.24 / wide) { const a = rand(0, TAU), d = Math.sqrt(Math.random()) * r * 0.85; if (!free(a, d + 0.3)) continue; const y = groundH(p.x + Math.cos(a) * d, p.z + Math.sin(a) * d), q2 = new V3(p.x + Math.cos(a) * d, y, p.z + Math.sin(a) * d); this.spike(q2, rand(0.35, 0.75)); this.burst(new V3(q2.x, y + 0.2, q2.z), 0xe8f8ff, 3, 2.5); }
     });
   }
   // an ice spike rising out of the ground

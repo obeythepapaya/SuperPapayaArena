@@ -168,6 +168,13 @@ G.kill = (tgt, src) => {
   if (tgt === G.player) { G.specIdx = 0; G.msg('YOU DIED', G.ffa ? 'Spectating · click for the next fighter' : 'Spectating your team', 2.5); }
 };
 
+// Give up (empty war only, from the pause menu): you fall and come back at your camp. Whoever hurt you in the last 10 seconds gets the kill.
+G.giveUp = (f) => {
+  if (!emptyWar() || !f || !f.alive || f.gone || G.state !== 'fight') return;
+  const by = G.fighters.filter(e => e.team !== f.team && !e.gone && G.time - (f.hurtBy[e.id] ?? -99) < 10).sort((a, b) => f.hurtBy[b.id] - f.hurtBy[a.id])[0];
+  G.kill(f, by || null); if (!by) G.scores[1 - f.team]--; // (nobody did it: no point for the other team)
+};
+
 // ---------- hitboxes ----------
 // Every fighter is a vertical capsule (a pill shape): radius 0.42, from ankles to the top of the head.
 // Knocked down, it is low and flat; mid-roll it is shorter.
@@ -447,6 +454,11 @@ function refreshCards() {
     $('pick' + i).classList.toggle('active', G.pickSlot === i);
   });
 }
+// the match settings in one line; click it for the buttons
+function modeSum() {
+  const pick = (c) => { const e = document.querySelector(c + '.sel'); return e ? e.textContent : ''; };
+  $('modeSum').innerHTML = `${pick('.modeBtn')} <s>·</s> ${pick('.mapBtn')} <s>·</s> ${pick('.diffBtn')} bots <u>${$('modeSlotGear').classList.contains('shut') ? 'Change' : 'Done'}</u>`;
+}
 // The menu has three screens: start, online lobbies, weapons & skills
 function showPage(id) {
   for (const p of ['pgHome', 'pgOnline', 'pgGear']) $(p).classList.toggle('hidden', p !== id);
@@ -456,6 +468,7 @@ function showPage(id) {
   $('startBtn').style.display = Net.active || G.world || G.warPick ? 'none' : ''; $('warGo').style.display = id === 'pgGear' && (G.world || G.warPick) ? '' : 'none'; $('warGo').textContent = G.world ? 'BACK TO THE WAR' : G.empty ? 'JOIN THE EMPTY WAR' : 'JOIN THE WAR'; $('warNote').style.display = $('warGo').style.display; if (G.world || G.warPick) $('modeRow').style.display = 'none';
   $('gearBack').innerHTML = G.world ? '&larr; Back to the war' : Net.active ? '&larr; Back to lobby' : '&larr; Back';
   document.querySelectorAll('.modeBtn[data-n="0"]').forEach(b => b.style.display = online ? 'none' : '');
+  $('modeSum').style.display = $('modeRow').style.display; modeSum();
   G.menuPage = id; $('menu').scrollTop = 0;
   if (id === 'pgOnline') Net.openList();
 }
@@ -483,6 +496,7 @@ function setupMenu() {
   document.querySelectorAll('.modeBtn').forEach(b => b.onclick = () => { G.teamSize = +b.dataset.n; sel('.modeBtn', 'n', G.teamSize); saveSettings(); });
   document.querySelectorAll('.mapBtn').forEach(b => b.onclick = () => { G.mapPick = b.dataset.m; sel('.mapBtn', 'm', G.mapPick); saveSettings(); }); sel('.mapBtn', 'm', G.mapPick || 'temple');
   sel('.diffBtn', 'd', G.diff); sel('.modeBtn', 'n', G.teamSize);
+  $('modeRow').addEventListener('click', modeSum); $('modeSum').onclick = () => { $('modeSlotGear').classList.toggle('shut'); modeSum(); }; modeSum();
   for (const id of ['sens', 'sens2']) { $(id).value = G.sens; $(id).oninput = (e) => { G.sens = parseFloat(e.target.value); $('sens').value = $('sens2').value = G.sens; saveSettings(); }; }
   for (const id of ['vol', 'vol2']) { $(id).value = Sfx.volume; $(id).oninput = (e) => { Sfx.setVolume(parseFloat(e.target.value)); $('vol').value = $('vol2').value = Sfx.volume; saveSettings(); }; }
   for (const id of ['gfx', 'gfx2']) { $(id).value = Perf.mode; $(id).onchange = (e) => { Perf.set(e.target.value); $('gfx').value = $('gfx2').value = Perf.mode; saveSettings(); }; }
@@ -508,13 +522,14 @@ function setupMenu() {
   $('mpStartBtn').onclick = () => { Sfx.init(); if (Net.isHost) startMatch(); };
   $('rematchBtn').onclick = () => { Sfx.init(); if (Net.isClient) return; startMatch(); };
   $('menuBtn').onclick = () => toMenu();
+  $('giveUp').onclick = () => { resume(); if (Net.isClient) Net.giveUp(); else G.giveUp(G.player); };
   $('quitBtn').onclick = () => { if (Net.isClient || G.world) Net.leave(); toMenu(); };
   $('resumeBtn').onclick = () => resume();
   Net.setupMenu();
   showPage('pgHome');
 }
 function toMenu() {
-  GameChat.close(); const w = G.world; G.world = G.warPick = G.empty = false; showBoard(false);
+  GameChat.close(); HoldCast.stop(); const w = G.world; G.world = G.warPick = G.empty = false; showBoard(false);
   showPage(w ? 'pgHome' : Net.active ? 'pgOnline' : 'pgGear');
   G.netPaused = false; if (Net.isHost && G.state !== 'menu') Net.backToLobby();
   clearArena(); for (const f of G.fighters) { scene.remove(f.group); if (f.trail) scene.remove(f.trail.mesh); if (f.hbox) scene.remove(f.hbox); } G.fighters = []; G.player = null;
@@ -686,7 +701,7 @@ function showRoundEnd(winner, why) {
   setTimeout(() => { if (G.state === 'roundEnd') { $('board').classList.add('low'); showBoard(true); } }, 900); // the numbers so far, until the next round
 }
 function endMatch() {
-  GameChat.close(); G.state = 'matchEnd'; G.netPaused = false; showBoard(false); $('pause').classList.add('hidden');
+  GameChat.close(); HoldCast.stop(); G.state = 'matchEnd'; G.netPaused = false; showBoard(false); $('pause').classList.add('hidden');
   if (Net.isHost) Net.matchEnd();
   $('rematchBtn').style.display = Net.isClient ? 'none' : ''; $('endWait').style.display = Net.isClient ? '' : 'none';
   if (document.pointerLockElement) document.exitPointerLock();
@@ -714,7 +729,7 @@ function showBoard(on) { const b = $('board'); if (on) b.innerHTML = `${G.world 
 const keys = {}; const mouse = { l: false, r: false, lDown: 0 };
 function lockPointer() { const c = renderer.domElement; if (c.requestPointerLock) { try { const r = c.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (e) { } } }
 function playing() { return G.state === 'fight' || G.state === 'countdown' || G.state === 'roundEnd'; }
-function pause() { if (!playing() || G.netPaused) return; if (Net.active || G.world) { G.netPaused = true; $('warGear').style.display = G.world ? '' : 'none'; $('pause').classList.remove('hidden'); mouse.l = mouse.r = false; for (const k in keys) keys[k] = false; return; } G.prevState = G.state; G.state = 'paused'; $('warGear').style.display = 'none'; $('pause').classList.remove('hidden'); mouse.l = mouse.r = false; for (const k in keys) keys[k] = false; }
+function pause() { if (!playing() || G.netPaused) return; if (Net.active || G.world) { G.netPaused = true; $('warGear').style.display = G.world ? '' : 'none'; $('giveUp').style.display = emptyWar() ? '' : 'none'; $('pause').classList.remove('hidden'); mouse.l = mouse.r = false; for (const k in keys) keys[k] = false; return; } G.prevState = G.state; G.state = 'paused'; $('warGear').style.display = 'none'; $('pause').classList.remove('hidden'); mouse.l = mouse.r = false; for (const k in keys) keys[k] = false; }
 function resume() { if (G.netPaused) { G.netPaused = false; if (G.world) { $('menu').classList.add('hidden'); Net.applyGear(); } $('pause').classList.add('hidden'); lockPointer(); return; } if (G.state !== 'paused') return; G.state = G.prevState; $('pause').classList.add('hidden'); lockPointer(); }
 // Chat during an online match: Enter opens the box, Enter sends (or closes it when empty), Esc or a click goes back to the fight.
 // You can still look around while typing; your keys only write. Lines fade after a while and come back when the box is open.
@@ -729,7 +744,7 @@ const GameChat = {
   clear() { $('gLog').innerHTML = ''; this.close(); },
   open() {
     if (this.on) return; if (!Net.active) { G.msg('', 'Chat works in online matches', 1.6); return; }
-    this.on = true; for (const k in keys) keys[k] = false; mouse.l = mouse.r = false; if (G.player) G.player.charging = false; showBoard(false);
+    this.on = true; HoldCast.stop(); for (const k in keys) keys[k] = false; mouse.l = mouse.r = false; if (G.player) G.player.charging = false; showBoard(false);
     $('gchat').classList.add('open'); $('gIn').value = ''; $('gIn').focus(); $('gLog').scrollTop = $('gLog').scrollHeight;
   },
   close() { if (!this.on) return; this.on = false; $('gchat').classList.remove('open'); $('gIn').blur(); },
@@ -741,6 +756,26 @@ const GameChat = {
     });
     i.addEventListener('keyup', (e) => e.stopPropagation());
     i.addEventListener('blur', () => this.close());
+  }
+};
+// Skills you put on the ground: hold the key and a circle shows where it will go, let go to cast there. A quick tap casts at once.
+// Right mouse puts it away. You can walk, roll and hit while you hold it.
+const HoldCast = {
+  k: null, mesh: null, key: '',
+  down(k) {
+    const f = G.player, ab = f.kit[f.wid][k]; this.stop();
+    if (!ab.place || !f.alive || f.has('fu_' + k) || waitFor(f, k) > QUEUE.cd || (ab.mana && f.mana < ab.mana)) return f.press('ability', k);
+    this.k = k; this.draw();
+  },
+  up(k) { if (this.k !== k) return; this.stop(); if (G.player && G.state === 'fight' && !G.netPaused) G.player.press('ability', k); },
+  stop() { this.k = null; this.clear(); },
+  clear() { if (this.mesh) { scene.remove(this.mesh); this.mesh.children.forEach(m => { m.geometry.dispose(); m.material.dispose(); }); this.mesh = null; } this.key = ''; document.querySelectorAll('.slot.aim').forEach(s => s.classList.remove('aim')); },
+  draw() { // (every frame)
+    if (!this.k) return; const f = G.player; if (!f || !f.alive || G.netPaused || G.state !== 'fight') return this.stop();
+    const ab = f.kit[f.wid][this.k]; if (!ab.place) return this.clear(); // (switched weapon while holding)
+    const [reach, r, col] = ab.place, p = f.getAimGround(reach), key = ab.id + p.x.toFixed(2) + ',' + p.z.toFixed(2); if (key === this.key) return;
+    this.clear(); this.key = key; const g = this.mesh = new THREE.Group(), mat = (o) => new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: o, depthWrite: false, side: THREE.DoubleSide });
+    g.add(landMesh(p, 0.01, r, mat(0.28), 0.11, false, 40), landMesh(p, r - 0.16, r, mat(0.95), 0.13, false, 60), landMesh(p, 0.01, 0.16, mat(0.9), 0.13, true, 12)); scene.add(g); const s = $('slot_' + this.k); if (s) s.classList.add('aim');
   }
 };
 let wheelT = -1e9; // (one turn of the wheel = one switch)
@@ -757,23 +792,23 @@ function setupInput() {
     if ((e.code === 'Enter' || e.code === 'NumpadEnter') && playing()) { e.preventDefault(); keys[e.code] = false; GameChat.open(); return; }
     if (e.code === 'KeyH' && G.player) { G.showHitboxes = !G.showHitboxes; G.msg('', G.showHitboxes ? 'Hitboxes shown (H to hide)' : 'Hitboxes hidden', 1.2); return; }
     if (!f || G.state !== 'fight') return;
-    if (e.code === 'KeyQ') f.press('ability', 'q');
-    else if (e.code === 'KeyR') f.press('ability', 'r');
-    else if (e.code === 'KeyF') f.press('ability', 'f');
+    if (e.code === 'KeyQ') HoldCast.down('q');
+    else if (e.code === 'KeyR') HoldCast.down('r');
+    else if (e.code === 'KeyF') HoldCast.down('f');
     else if (e.code === 'KeyE') f.press('potion');
     else if (e.code === 'KeyT' && G.practice) { G.dpsLog = []; G.dpsTotal = 0; G.lastHitDmg = 0; }
     else if (e.code === 'Digit1') f.press('swap'); // 1 = switch to your other weapon
     else if (e.code === 'Space') { if (f.tryJump()) Sfx3(f, 'jump'); }
     else if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyC') { f.press('dodge', (f.moveDir.lengthSq() > 0.01 ? f.moveDir : fwd(G.camYaw).negate()).clone()); }
   });
-  document.addEventListener('keyup', (e) => { keys[e.code] = false; if (e.code === 'Tab' && !(G.world && G.state === 'roundEnd')) showBoard(false); });
+  document.addEventListener('keyup', (e) => { keys[e.code] = false; const hk = { KeyQ: 'q', KeyR: 'r', KeyF: 'f' }[e.code]; if (hk) HoldCast.up(hk); if (e.code === 'Tab' && !(G.world && G.state === 'roundEnd')) showBoard(false); });
   document.addEventListener('wheel', (e) => { const t = performance.now(); if (G.player && G.state === 'fight' && Math.abs(e.deltaY) > 2 && t - wheelT > 400) { wheelT = t; G.player.press('swap'); } }, { passive: true });
   const c = renderer.domElement;
   c.addEventListener('mousedown', (e) => {
     GameChat.close();
     if (!document.pointerLockElement) { if (playing()) lockPointer(); return; }
     if (e.button === 0) { mouse.l = true; mouse.lDown = G.time; if (G.player && G.player.alive && G.player.W.autoFire) G.player.tryLight(); }
-    if (e.button === 2) mouse.r = true;
+    if (e.button === 2) { mouse.r = true; HoldCast.stop(); }
     if (G.player && !G.player.alive && e.button === 0) G.specIdx++;
   });
   document.addEventListener('mouseup', (e) => {
@@ -930,8 +965,8 @@ const FX = {
   guard:     { icon: '🏰', name: 'Guard', val: () => '-18%', tip: () => '18% less damage taken, hits heal you' },
   might:     { icon: '💪', name: 'Might', val: s => `+${Math.round((s.mul - 1) * 100)}%`, tip: s => `${Math.round((s.mul - 1) * 100)}% more damage` },
   haste:     { icon: '💨', name: 'Haste', val: s => `+${Math.round((s.mul - 1) * 100)}%`, tip: s => `${Math.round((s.mul - 1) * 100)}% faster` },
-  overload:  { icon: '💣', name: 'Overcharged', val: () => '+60%', tip: () => 'the next shot deals 60% more' },
-  emberload: { icon: '🔥', name: 'Ember round', val: () => 'burn', tip: () => 'the next shot sets the target on fire' },
+  overload:  { icon: '💣', name: 'Overcharged', val: () => '+60%', tip: () => 'the next shot deals 60% more', noTimer: true },
+  emberload: { icon: '🔥', name: 'Ember round', val: () => 'burn', tip: () => 'the next shot sets the target on fire', noTimer: true },
   answer:    { icon: '↩️', name: 'Answer', val: () => 'heal', tip: () => 'hits heal you for 15%' },
   resolve:   { icon: '🛡', name: 'Counter Attack', val: s => `+${4 * s.n}%`, tip: s => `${4 * s.n}% more damage` },
   rhythm:    { icon: '🥁', name: 'Rhythm', val: s => `+${4 * s.n}%`, tip: s => `${4 * s.n}% more damage` },
@@ -1074,23 +1109,25 @@ function buildHud() {
 const _proj = new V3();
 function screenOf(p) { _proj.copy(p).project(camera); if (_proj.z > 1) return null; return { x: (_proj.x * 0.5 + 0.5) * window.innerWidth, y: (-_proj.y * 0.5 + 0.5) * window.innerHeight }; }
 let hudSlow = 0;
+addEventListener('blur', () => HoldCast.stop());
 function updateHud(dt) {
+  HoldCast.draw();
   const f = G.player; if (!f) return;
   if (!G.bloodDone) { G.bloodDone = true; paintBlood(); } $('blood').classList.toggle('on', f.alive && f.hp > 0 && f.hp < f.maxHp * LOW_HP);
   $('hpFill').style.width = (f.hp / f.maxHp * 100) + '%';
   $('hpChip').style.width = ((f.chip ?? f.hp) / f.maxHp * 100) + '%';
-  $('hpTxt').textContent = `${Math.ceil(f.hp)} / ${f.maxHp}`;
+  $('hpTxt').textContent = HudEdit.num('hpBar', Math.ceil(f.hp), f.maxHp); $('stTxt').textContent = HudEdit.num('stBar', Math.floor(f.stamina), 100); $('mpTxt').textContent = HudEdit.num('mpBar', Math.floor(f.mana), 100);
   $('healFill').style.width = (f.healing ? Math.min(f.maxHp, f.hp + f.healing.left) / f.maxHp * 100 : 0) + '%';
   $('stFill').style.width = f.stamina + '%';
-  $('stFill').classList.toggle('low', f.stamina < 30);
-  if (f.W.mana) $('mpFill').style.width = f.mana + '%';
+  $('stFill').classList.toggle('low', f.stamina < ROLL.cost);
+  $('mpFill').style.width = f.mana + '%';
   for (const k of ['q', 'r', 'f']) {
     const ab = f.kit[f.wid][k]; const s = $('slot_' + k);
     const cd = waitFor(f, k), many = usesOf(f, ab) > 1; if (many) s.querySelector('.sCount').textContent = usesLeft(f, k);
     s.querySelector('.sCd').style.height = (cd / ab.cd * 100) + '%';
     s.querySelector('.sCdT').textContent = cd > 0 ? (cd < 1 ? cd.toFixed(1) : Math.ceil(cd)) : '';
     s.classList.toggle('nomana', !!ab.mana && f.mana < ab.mana);
-    s.classList.toggle('ready', cd <= 0); s.classList.toggle('queued', f.lineKeys().includes(k));
+    s.classList.toggle('ready', cd <= 0); s.classList.toggle('queued', f.lineKeys().includes(k)); s.classList.toggle('loaded', !!(ab.loads && f.has(ab.loads)));
     const fu = ab.follow && f.has('fu_' + k) && !(ab.follow.wait && f.act && f.act.t < ab.follow.wait); if (s._fu !== fu) { s._fu = fu; s.classList.toggle('follow', !!fu); s.querySelector('.sIcon').textContent = fu ? ab.follow.icon : ab.icon; }
     if (fu) { s.querySelector('.sCdT').textContent = ''; s.querySelector('.sCd').style.height = '0%'; }
     s.classList.toggle('cool', cd > 0 && !fu);

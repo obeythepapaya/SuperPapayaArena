@@ -86,10 +86,10 @@ const NEW = {
       use: (f) => { f.startAct(leapAct(f, { dist: 5.5, r: 2.3, dmg: 140, color: 0xd8e4ff, opts: { execute: { below: 0.3, mul: 1.5 } } })); return true; } }
   ],
   musket: [
-    { name: 'Overcharge', cd: 12, icon: '💣', desc: 'Pack in extra powder: your next shot deals +60%. Also readies the gun at once.', ai: { min: 5, max: 40 },
-      use: (f) => { delete f.st.emberload; f.addStatus('overload', 10); f.reload = 0; Sfx3(f, 'reload'); G.fx.ring(f.pos, 1, 0xffc060); return true; } },
-    { name: 'Ember Load', cd: 13, icon: '🔥', desc: 'Load a burning round: your next shot sets the target on fire (30 damage a second for 6 s). Also readies the gun.', ai: { min: 5, max: 40 },
-      use: (f) => { delete f.st.overload; f.addStatus('emberload', 10); f.reload = 0; Sfx3(f, 'reload'); G.fx.ring(f.pos, 1, 0xff7a2a); return true; } },
+    { name: 'Overcharge', cd: 12, icon: '💣', desc: 'Pack in extra powder: your next shot deals +60%. Also readies the gun at once. The cooldown starts when you fire it; until then you can switch to your other round.', loads: 'overload', ai: { min: 5, max: 40, cond: (f) => !f.has('overload') && !f.has('emberload') },
+      use: (f) => { delete f.st.emberload; f.addStatus('overload', 9999); f.reload = 0; Sfx3(f, 'reload'); G.fx.ring(f.pos, 1, 0xffc060); return true; } },
+    { name: 'Ember Load', cd: 13, icon: '🔥', desc: 'Load a burning round: your next shot sets the target on fire (30 damage a second for 6 s). Also readies the gun at once. The cooldown starts when you fire it; until then you can switch to your other round.', loads: 'emberload', ai: { min: 5, max: 40, cond: (f) => !f.has('overload') && !f.has('emberload') },
+      use: (f) => { delete f.st.overload; f.addStatus('emberload', 9999); f.reload = 0; Sfx3(f, 'reload'); G.fx.ring(f.pos, 1, 0xff7a2a); return true; } },
     { name: 'Clinger Bomb', cd: 13, icon: '🧨', desc: 'Lob a bomb that sticks to whatever it touches, enemies too, and blows up 1.4 s later (3 m).', ai: { min: 2, max: 12 },
       use: (f) => abShoot(f, { anim: 'tossBomb', at: 0.24, dur: 0.54, moveMul: 0.7, sound: 'swing', range: 14, p: { speed: 19, dmg: 20, radius: 0.35, life: 1.6, gravity: 13, lift: 0.18, color: 0xff9040, scale: 1, model: 'bomb', stick: 1.4, explode: { r: 3, dmg: 200, opts: { kind: 'ranged' } }, opts: { kind: 'ranged' } } }) },
     { name: 'Repelling Shot', cd: 15, icon: '🫸', desc: 'A brutal close shot that throws the target 5 m back and staggers it.', ai: { min: 0, max: 9 },
@@ -128,7 +128,7 @@ const NEW = {
     { name: 'Rift Scream', cd: 18, mana: 25, icon: '😱', desc: 'A scream so loud you can see it: everyone the sound waves reach, up to 5.5 m in front of you, is staggered and rooted for 1.5 s.', ai: { min: 0, max: 4.4 },
       use: (f) => { f.startAct({ kind: 'ability', grit: true, dur: 0.5, anim: 'stabX', moveMul: 0.3, lockFace: true, range: 4.6, events: [{ at: 0.2, fn: () => { G.fx.howl(f.pos.clone(), f.yaw, 4.6 * MELEE_REACH, 80); Sfx3(f, 'voidcast'); G.shakeAt(f, 0.2); howlHit(f, 4.6, 80, 90, { kind: 'magic', root: 1.5, stagger: true }); } }] }); return true; } },
     { name: 'Open Wound', cd: 16, mana: 18, icon: '💔', desc: 'A bolt that tears the target open for 8 s: anyone on your team who hits it heals for 20% of the damage.', ai: { min: 2, max: 22 },
-      use: (f) => abShoot(f, { anim: 'stabX', at: 0.16, sound: 'voidcast', p: { speed: 85, dmg: 110, radius: 0.42, life: 0.3, color: 0xe060c0, model: 'boltWound', opts: { rupture: 8, kind: 'magic' } } }) }
+      use: (f) => abShoot(f, { anim: 'stabX', at: 0.16, sound: 'voidcast', p: { speed: 85, dmg: 110, radius: 0.62, life: 0.3, color: 0xe060c0, model: 'boltWound', opts: { rupture: 8, kind: 'magic' } } }) }
   ],
   fire: [
     { name: 'Falling Embers', cd: 18, mana: 30, icon: '🌋', desc: 'Call burning rock down on a 4.5 m circle for 5 s.', ai: { min: 3, max: 18 },
@@ -154,9 +154,16 @@ const SK = {}; // 'gsword:Impale' -> the ability
 for (const w in NEW) NEW[w].forEach(a => { a.id = w + '_' + WEAPONS[w].pool.length; WEAPONS[w].pool.push(a); });
 for (const w of WEAPON_ORDER) for (const a of WEAPONS[w].pool) { a.wid = w; SK[w + ':' + a.name] = a; }
 
+// Skills you put on the ground: hold the key to see where (HoldCast in game.js), let go to cast. [reach, radius, color]
+{
+  const PLACED = { 'fire:Flame Geyser': [18, 2.6, 0xff8a30], 'fire:Falling Embers': [18, 4.5, 0xff8a30], 'fire:Inferno Ring': [16, 3.5, 0xff8a30], 'ice:Blizzard Field': [16, STORM.r, 0x9fe4ff], 'gaxe:Vortex': [14, 4.5, 0xa078ff],
+    'bow:Arrow Storm': [22, 4, 0xf0dca0], 'life:Verdant Circle': [16, 3.6, 0x7dff95], 'void:Collapsing Star': [15, 4, 0xb070ff] };
+  for (const k in PLACED) if (SK[k]) { SK[k].place = PLACED[k]; SK[k].desc += ' Hold the key to see where, let go to cast.'; }
+}
+
 // follow-ups on older skills (pressed again after the first part)
 SK['hatchet:Whirling Fury'].follow = { node: 'ha_last', name: 'Last Word', icon: '🪓', win: 1.2, max: 3, use: (f) => abSwing(f, { anim: 'chop', wind: 0.15, dur: 0.42, range: 2.7, arc: 80, lunge: 1.8, dmg: 135, grit: true, sound: 'heavySwing', opts: { heavy: true } }) };
-SK['fire:Ember Dash'].follow = { node: 'fi_heat', name: 'Flashburn', icon: '💥', win: 1.6, max: 3, use: (f) => abNova(f, { r: 3, dmg: 130, at: 0.1, dur: 0.32, color: 0xff6a1a, boom: true, sound: 'boom', anim: 'cast2', opts: { burn: { dps: 25, t: 3 }, kind: 'magic' } }) };
+SK['fire:Ember Dash'].follow = { node: 'fi_heat', name: 'Flashburn', icon: '💥', win: 2.6, max: 3, use: (f) => abNova(f, { r: 3, dmg: 130, at: 0.1, dur: 0.32, color: 0xff6a1a, boom: true, sound: 'boom', anim: 'cast2', opts: { burn: { dps: 25, t: 3 }, kind: 'magic' } }) };
 SK['void:Withering Orb'].follow = { name: 'Detonate', icon: '💜', win: 4.2, max: 99, use: (f) => orbBoom(f),
   hold: (f) => { const p = G.projectiles.find(p => p.owner === f && p.o.back); return !!p && (p.ret ? G.alliesOf(f).some(a => a !== f && a.hp < a.maxHp * 0.7 && d2(a.pos, p.pos) < 2.5) : p.age > 0.5 && G.enemiesOf(f).some(e => d2(e.pos, p.pos) < 2.6)); } }; // (when a bot presses it)
 
@@ -291,10 +298,10 @@ const TREES = {
     P('fi_rest', 0, 1, 'Fiery Restoration', '⏳', 'Charged fireballs that hit cut 8% off your fire cooldowns.', { hit: (f, e, o, c) => { if (o.heavy && !c.sk && every(f, 'rest', 0.3)) cut(f, 0.08, true); } }),
     P('fi_clr', 0, 2, 'Clear Mind', '🧠', '+8% damage while you are above half mana.', { mul: (f) => (f.mana > 50 ? 1.08 : 1) }),
     C('fi_rune', 0, 'Runes of Ember', '🔆', 'Using a fire skill leaves a 3.5 m rune under you for 5 s: you deal +18% while standing in it.', { use: (f) => { const p = f.pos.clone(); zone(f, p, 3.5, 5, 0xffa030, 0.25, () => { if (f.alive && d2(f.pos, p) < 3.5) might(f, 1.18, 0.4); }, 0.16); } }),
-    S('', 1, 0, 'fire:Combustion Wave'), S('', 1, 1, 'fire:Ember Dash'), S('', 1, 2, 'fire:Scorching Bolt'),
+    S('', 1, 0, 'fire:Combustion Wave'), S('', 1, 1, 'fire:Ember Dash'), S('', 1, 2, 'fire:Flamethrower'),
     U('fi_scr', 1, 0, 'fire:Combustion Wave', 'Scorched', '🥵', 'Enemies hit deal 10% less damage for 5 s, and you shake off slows and roots.', { use: (f) => cleanse(f, ['slow', 'root']), hit: (f, e) => e.addStatus('weaken', 5) }),
     U('fi_heat', 1, 1, 'fire:Ember Dash', 'Flashburn', '💥', 'Press Ember Dash again to explode where you stand (3 m, 130 damage).', {}),
-    U('fi_thr', 1, 2, 'fire:Scorching Bolt', 'White Heat', '☀️', 'Scorching Bolt deals +25% to burning enemies and cuts 2 s off its own cooldown when it hits one.', { mul: (f, e) => (e.has('burn') ? 1.25 : 1), hit: (f, e, o, c) => { if (c.burning) cutOne(f, c.sk, 2); } }),
+    U('fi_thr', 1, 2, 'fire:Flamethrower', 'White Heat', '☀️', 'Flamethrower deals +20% to burning enemies.', { mul: (f, e) => (e.has('burn') ? 1.2 : 1) }),
     P('fi_pyr', 1, 0, 'Pyromania', '🔥', '+10% damage to burning enemies.', { mul: (f, e) => (e.has('burn') ? 1.1 : 1) }),
     P('fi_spd', 1, 1, 'Combat Speed', '💨', 'Using a fire skill makes you 14% faster for 4 s.', { use: (f) => haste(f, 1.14, 4) }),
     P('fi_smo', 1, 2, 'Smolder', '♨️', 'Fireballs stack their burn: +8 damage a second for each one (four at most).', { hit: (f, e, o, c) => { if (c.sk || o.kind !== 'magic' || o.quiet) return; const b = e.st.burn; if (!b) return; e.smoN = c.burning ? Math.min(4, (e.smoN || 0) + 1) : 1; b.dps = Math.max(b.dps, 15 + 8 * e.smoN); b.t = Math.max(b.t, 3); b.max = Math.max(b.max || 0, b.t); } }),
@@ -304,7 +311,7 @@ const TREES = {
   ice: { names: ['Tempest', 'Builder'], nodes: [
     S('', 0, 0, 'ice:Rime Path'), S('', 0, 1, 'ice:Blizzard Field'), S('', 0, 2, 'ice:Shard Volley'),
     U('ic_spk', 0, 0, 'ice:Rime Path', 'Mighty Spike', '🗻', 'Rime Path deals +20%, and the spike throws enemies back.', { mul: () => 1.2, hit: (f, e, o) => { if (o.knockUp) pushFrom(f.pos, e, 1.4); } }),
-    U('ic_pun', 0, 1, 'ice:Blizzard Field', 'Punishing Storm', '🌪️', 'Blizzard Field deals +20%, and another +10% for each enemy inside.', { mul: (f, e) => 1.2 + 0.1 * G.enemiesOf(f).filter(x => d2(x.pos, e.pos) < 5).length }),
+    U('ic_pun', 0, 1, 'ice:Blizzard Field', 'Punishing Storm', '🌪️', 'Blizzard Field deals +20%, and another +10% for each enemy inside.', { mul: (f, e) => 1.2 + 0.1 * G.enemiesOf(f).filter(x => d2(x.pos, e.pos) < 8).length }),
     U('ic_ref', 0, 2, 'ice:Shard Volley', 'Refreshing Shards', '♻️', 'While the falling shards hit somebody, your other ice cooldowns run down 0.8 s faster every second.', { hit: (f, e, o, c) => { if (every(f, 'ref', 1)) cut(f, 0.8, false, c.sk); } }),
     P('ic_reach', 0, 0, 'Cold Reach', '🏹', 'Bolts deal +12% to enemies within 12 m.', { mul: (f, e, o, c) => (!c.sk && c.dist < 12 ? 1.12 : 1) }),
     P('ic_gath', 0, 1, 'Gathering Storm', '💧', 'Hits on slowed enemies return 4 mana.', { hit: (f, e, o, c) => { if (c.slowed && !o.quiet) f.mana = Math.min(100, f.mana + 4); } }),
@@ -471,7 +478,7 @@ const WORK_NAMES = {
   'Steel Cyclone': 'Whirling Edge', 'Rising Edge': 'Reverse Slice', 'Leaping Cut': 'Leaping Slash', 'Rimstrike': 'Shield Basher', 'Bulwark Charge': 'Shield Charge', 'Iron Will': 'Defiant Guard',
   'Overcharge': 'Power Round', 'Ember Load': 'Powder Burn Round', 'Deadeye': "Shooter's Focus", 'Snare Trap': 'Steel Trap', 'Clinger Bomb': 'Sticky Charge', 'Repelling Shot': 'Stopping Shot',
   'Rift Blade': 'Void Edge', 'Rift Ground': 'Oblivion Ground', 'Rift Scream': 'Petrifying Howl', 'Withering Orb': 'Orb of Rot', 'Siphon Tether': 'Tether Drain', 'Open Wound': 'Rupturing Bolt',
-  'Flame Geyser': 'Fire Pillar', 'Falling Embers': 'Meteor Rain', 'Cinder Comet': 'Great Fireball', 'Combustion Wave': 'Incinerating Wave', 'Ember Dash': 'Burning Dash', 'Scorching Bolt': 'Flame Bolt',
+  'Flame Geyser': 'Fire Pillar', 'Falling Embers': 'Meteor Rain', 'Cinder Comet': 'Great Fireball', 'Combustion Wave': 'Incinerating Wave', 'Ember Dash': 'Burning Dash',
   'Rime Path': 'Ice Spike Path', 'Blizzard Field': 'Ice Blizzard', 'Shard Volley': 'Ice Shard Volley', 'Frost Totem': 'Ice Pylon', 'Frozen Shell': 'Ice Tomb', 'Hoarfrost Burst': 'Wind Chill Burst',
   'Lunging Cleave': 'Reckless Charge', 'Twin Spin': 'Reaper Whirl', "Executioner's Chop": 'Execution Chop', 'Reaping Hook': 'Reaping Pull', 'Vortex': 'Gravity Pit', 'Undertow': 'Maelstrom Pull',
   'Sunder': 'Armor Crusher', 'Gavel Fall': 'Great Gavel', 'Rampage': 'Wrecking Leap', 'Earthshaker': 'Shockwave Slam', 'Whirlwind Smash': 'Clear the Way', 'Fault Line': 'Path of Ruin'

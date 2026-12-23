@@ -201,8 +201,9 @@ const EXTRA = {
       } },
     { name: 'Combustion Wave', cd: 12, mana: 20, icon: '☀️', desc: 'Erupt in flame, knocking back and burning everyone within 3.5 m.', ai: { min: 0, max: 3.2 },
       use: (f) => abNova(f, { r: 3.5, dmg: 140, color: 0xff6a1a, boom: true, sound: 'boom', anim: 'cast2', opts: { knock: 4, burn: { dps: 25, t: 3 }, kind: 'magic' } }) },
-    { name: 'Scorching Bolt', cd: 10, mana: 15, icon: '☄️', desc: 'A fast bolt of white fire that pierces every enemy in a line and burns them.', ai: { min: 4, max: 26 },
-      use: (f) => abShoot(f, { anim: 'cast', at: 0.18, sound: 'fireball', p: { speed: 48, dmg: 130, radius: 0.4, life: 0.8, pierce: true, scale: 1.2, color: 0xffd060, color2: 0xffffff, model: 'fireball', opts: { burn: { dps: 30, t: 3 }, kind: 'magic' } } }) }
+    { name: 'Flamethrower', cd: 14, mana: 25, icon: '🔥', desc: 'Pour fire out in front of you for up to 2.4 s: 26 damage five times a second to everyone within 6.5 m, and it burns. You can walk and turn while it burns. Press again, roll or use something else to stop.', ai: { min: 0, max: 5.5 },
+      use: (f) => flameStart(f),
+      follow: { early: true, wait: FLAMES.wait, name: 'Stop', icon: '✋', win: FLAMES.dur, max: -1, hold: () => false, use: () => { } } }
   ],
   life: [
     { name: 'Renewing Bloom', cd: 10, mana: 15, icon: '🌸', desc: 'The most hurt ally within 16 m heals steadily for 6 s.', ai: { min: 0, max: 99, noLos: true, cond: allyHurt(0.85) },

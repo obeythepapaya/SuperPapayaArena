@@ -7,7 +7,8 @@ const HAIL = { ahead: 2.6, wide: 6.5, deep: 0.65, wait: 0.3, dur: 4, first: 70, 
 
 // ---- Rime Path: kneel, hand on the ground, and the ice digs forward until you call it up ----
 function moleStart(f) {
-  const d = fwd(f.yaw), p0 = f.pos.clone(), sk = G.curSkill, grazed = new Set(); let next = 0;
+  const y = lookYaw(f), was = f.aimYaw; f.yaw = y; if (was != null) f.aimYaw = f.faceYaw = y; // (where you look, not where the body happens to walk)
+  const d = fwd(y), p0 = f.pos.clone(), sk = G.curSkill, grazed = new Set(); let next = 0;
   const m = f.mole = { d: MOLE.from, p: ahead(f, MOLE.from) }; Sfx3(f, 'ice');
   f.startAct({ kind: 'stance', dur: (MOLE.max - MOLE.from) / MOLE.speed + 0.25, anim: 'iMole', moveMul: 0, lockFace: true, range: 11, update(dt) {
     if (f.mole !== m || !f.act) return;
@@ -18,6 +19,7 @@ function moleStart(f) {
     if (m.d >= next) { next = m.d + 0.62; G.fx.iceCrust(q, f.yaw); Sfx3At(q, 'iceDig', 0.7); }
     const was = G.curSkill; G.curSkill = sk; for (const e of G.targets(f)) if (!e.pylon && !grazed.has(e) && d2(e.pos, q) < 0.8 + e.radius && Math.abs(e.pos.y - q.y) < 1) { grazed.add(e); G.damage(f, e, MOLE.graze, { kind: 'magic', slow: { mul: 0.6, t: 1.5 }, noStagger: true, quiet: true }); } G.curSkill = was;
   } });
+  if (was != null) f.aimYaw = was;
   return true;
 }
 // Pressed again, or at the end of the way: the hand comes up and so does the spike

@@ -12,7 +12,7 @@ const TURN = 24, TURN_MAX = 27; // how eagerly (1/s) and at most how fast (rad/s
 const turnStep = (d, dt, k) => clamp(d * (1 - Math.exp(-(k || TURN) * dt)), -TURN_MAX * dt, TURN_MAX * dt);
 const HEAD_POSES = new Set(['drink', 'roll', 'wheel', 'vScream', 'iSky', 'iShell', 'iMole', 'fSky']); // (these move the head themselves)
 const ease2 = (x) => 1 - Math.pow(1 - clamp(x * 1.5, 0, 1), 3);
-const ROLL = { dur: 0.86, safe: 0.58, free: 0.65, dist: 5.8, to: 0.72 }; // (8 m/s on average, running is 5.6: every roll gets you about one body length further than running)
+const ROLL = { cost: 45, dur: 0.86, safe: 0.58, free: 0.65, dist: 5.8, to: 0.72 }; // (8 m/s on average, running is 5.6: every roll gets you about one body length further than running)
 // How much longer moves take than their written times: hit, blade path, sound, dash and pose all follow the move's own clock (act.t), so they stay together. Shots go off at once.
 const PACE = { light: 1.15, heavy: 1.18, ability: 1.2 };
 // ... and every weapon has its own weight on top (not for shots, a hold like Steadfast Guard, a roll or a swap). The greatsword (75 %) and the hatchet
@@ -209,7 +209,7 @@ class Fighter {
   trySwap() {
     if (this.wids.length < 2 || !this.alive || this.has('stun') || this.reeling() || G.state !== 'fight' || this.swapCd > 0) return false;
     const rolling = this.act && this.act.kind === 'dodge' && !this.recovered(); // (the roll goes on, with the other weapon in hand)
-    if (this.act && !rolling && !['light', 'heavy', 'swap', 'drink'].includes(this.act.kind) && !this.landed() && !this.recovered()) return false; // (out of a skill once it has hit)
+    if (this.act && !rolling && !['light', 'heavy', 'swap', 'drink'].includes(this.act.kind) && !this.loose() && !this.landed() && !this.recovered()) return false; // (out of a skill once it has hit)
     if (!rolling) this.act = null; this.buffer = null; delete this.st.stance;
     this.applyWeapon(1 - this.wi);
     this.swapCd = 0.35;
@@ -348,6 +348,7 @@ class Fighter {
   // ---------------- actions ----------------
   nextCombo(n) { if (G.time - this.lastLight > 1.0 / slowOf(this.wid, 'light')) this.combo = 0; const i = this.combo % n; this.combo = i + 1; this.lastLight = G.time; return i; }
   canAct() { return this.alive && !this.has('stun') && !this.has('stagger') && (!this.act || this.recovered()) && G.state === 'fight'; }
+  loose() { const a = this.act; return !!(a && a.loose && a.t >= a.loose); } // (a stream you can leave at any time, for another skill or your other weapon)
   // a skill has done everything it does (only its follow-through is left)
   landed() { const a = this.act; return !!a && a.kind === 'ability' && ((a.cancelAt && a.t >= a.cancelAt) || (a.events.length > 0 && a.events.every(e => e.done) && !(a.dash && a.t < a.dash.to) && (!(a.sweep || a.sweeps) || a.t >= a.events[a.events.length - 1].at + 0.07))); } // (the blade finishes its cut)
   // a light attack that has hit (or missed): a skill can follow at once, only the next light waits for the full swing
@@ -429,15 +430,16 @@ class Fighter {
       delete this.st['fu_' + k]; this.act = null; G.curSkill = ab; fu.use(this); if (this.act) this.act.sk = ab; skillTell(this, ab, true); G.curSkill = was; return true;
     }
     const slip = ab.quick && this.alive && !this.act && G.state === 'fight' && this.has('stagger') && !this.reeling() && !this.has('stun'); // (a guard can be raised out of a flinch, like a roll; not out of a full stagger)
-    const a = this.act, open = a && (this.lightDone() || a.kind === 'drink' || (this.landed() && !a.onEnd)); // (right after a swing or a skill has hit, or out of a drink)
+    const a = this.act, open = a && (this.lightDone() || a.kind === 'drink' || this.loose() || (this.landed() && !a.onEnd)); // (right after a swing or a skill has hit, or out of a drink)
     if (!slip && !this.canAct() && !(open && this.alive && !this.has('stun') && !this.has('stagger') && G.state === 'fight')) return false;
     if (waitFor(this, k) > 0 || (ab.mana && this.mana < ab.mana)) return false;
+    if (ab.loads && this.has(ab.loads)) return true; // (that round is in the gun already)
     const before = this.act; G.curSkill = ab;
     const ok = ab.use(this);
     if (ok) {
       if (slip) delete this.st.stagger;
       if (this.act && this.act !== before) this.act.sk = ab;
-      this.cds[k] = (ab.uses ? this.cds[k] : 0) + ab.cd; if (ab.mana) this.mana -= ab.mana;
+      if (!ab.loads) this.cds[k] = (ab.uses ? this.cds[k] : 0) + ab.cd; if (ab.mana) this.mana -= ab.mana;
       if (fu && (!fu.node || this.hk[this.wid].n.has(fu.node))) this.st['fu_' + k] = { t: fu.win, max: fu.win };
       Tree.use(this, ab); skillTell(this, ab);
     }
@@ -445,12 +447,12 @@ class Fighter {
     return !!ok;
   }
   tryDodge(dir) {
-    if (!this.alive || this.has('stun') || this.reeling() || this.has('root') || G.state !== 'fight' || this.stamina < 30 || this.has('exhaust')) return false;
+    if (!this.alive || this.has('stun') || this.reeling() || this.has('root') || G.state !== 'fight' || this.stamina < ROLL.cost || this.has('exhaust')) return false;
     if (this.act && !['light', 'heavy', 'stance', 'swap', 'drink'].includes(this.act.kind)) {
       // an ability can be rolled out of once it has done its damage (its follow-through)
       if (!this.landed() && !this.recovered()) return false;
     }
-    this.stamina -= 30; this.staminaDelay = 0.9;
+    this.stamina -= ROLL.cost; this.staminaDelay = 0.9;
     if (this.act && this.act.kind === 'stance') for (const k of ['q', 'r', 'f']) delete this.st['fu_' + k];
     if (this.has('brace') && this.act && this.act.kind === 'stance') { delete this.st.brace; delete this.st.defiant; } // (rolling out of Calamity Guard: no spin, and the guard is gone)
     delete this.st.stance; delete this.st.riposte; delete this.st.tomb;
@@ -489,6 +491,7 @@ class Fighter {
       if (best) this.yaw = yawTo(this.pos, best.pos);
     }
     if (a.dash) { a.dash.dir = a.dash.dirVec ? a.dash.dirVec.clone() : fwd(this.yaw); a.dash.speed = a.dash.dist / (a.dash.to - Math.max(a.t, a.dash.from)); }
+    if (this.act && this.act.flames && this.act.onEnd) this.act.onEnd();
     this.act = a; this.blocking = false; this.channeling = false; this.charging = false;
     if (a.kind !== 'dodge' && a.kind !== 'stance' && a.kind !== 'drink' && a.kind !== 'swap') {
       if (this.has('vanish') && a.kind !== 'drink') delete this.st.vanish;
@@ -538,7 +541,7 @@ class Fighter {
     const throwing = this.wid === 'hatchet' && this.has('axegrip');
     this.blocking = W.rmb === 'block' && !throwing && this.rmb && free && this.stamina > 0 && !this.has('exhaust') && !this.has('stagger');
     this.aiming = (W.rmb === 'aim' || throwing) && this.rmb && !stunned && G.state === 'fight';
-    this.channeling = W.rmb === 'channel' && this.rmb && free ? W.channel(this, dt) : false;
+    this.channeling = W.rmb === 'channel' && this.rmb && free ? W.channel(this, dt) : !!(this.act && this.act.flames);
     if (this.blocking) this.staminaDelay = Math.max(this.staminaDelay, 0.4);
     if (this.charging && !free) this.charging = false;
 
@@ -577,7 +580,8 @@ class Fighter {
     { const a = this.act, hit = a && (a.kind === 'light' || a.kind === 'heavy'), aim = this.aiming && this.wid === 'musket'; // (aiming a musket is slow already)
       if (hit || (a && a.kind === 'ability' && a.events.length && !inTail(a))) { const cap = a.range > 8 && !a.dash ? FIGHT_SLOW.ranged : FIGHT_SLOW.melee, m = followMove(a); if (m > cap && !aim) sp *= cap / m; if (hit) { this.fightCap = cap; this.fightT = this.wid === 'musket' ? 0 : FIGHT_SLOW.after; } }
       else if (a && a.kind === 'dodge') this.fightT = 0; else if (this.fightT > 0) { this.fightT -= dt; if (!a) sp *= this.fightCap; } }
-    if (this.blocking) sp *= this.hk[this.wid].wall ? 0.65 : 0.45; if (this.aiming && !(this.reload > 0 && this.wid === 'musket')) sp *= throwing ? 0.8 : 0.5; if (this.channeling) sp *= 0.45; if (this.charging) sp *= 0.55;
+    if (this.blocking) sp *= this.hk[this.wid].wall ? 0.65 : 0.45; if (this.aiming) sp *= throwing ? 0.8 : 0.5; // (also right after a shot, while you keep aiming)
+    if (this.channeling) sp *= 0.45; if (this.charging) sp *= 0.55;
     if (this.has('exhaust')) sp *= 0.7;
     if (this.has('stagger')) sp *= 0.3;
     if (stunned || this.has('root') || this.has('stance') || G.state !== 'fight') sp = 0;

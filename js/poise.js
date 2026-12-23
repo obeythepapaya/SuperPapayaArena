@@ -6,7 +6,7 @@
 //            many skills, and 1.2 s after being flinched four times in a row, so nobody is hit to death without an answer
 const STAGGER = { flinch: 0.22, full: 0.5, again: 0.3, memory: 5, row: 4, rowGap: 1.6, poise: 1.2 };
 // Blocking (right mouse), only from the front: [part of the damage that still gets through, stamina lost per point of damage]
-const BLOCK = { sns: [0.15, 0.07], flail: [0.15, 0.07], gsword: [0.35, 0.1], hammer: [0.35, 0.1], gaxe: [0.4, 0.11], spear: [0.45, 0.12], rapier: [0.5, 0.13], hatchet: [0.5, 0.13], daggers: [0.6, 0.14], blunder: [0.6, 0.14], ice: [0.6, 0.14], void: [0.6, 0.14] };
+const BLOCK = { sns: [0.15, 0.07], flail: [0.15, 0.07], gsword: [0.35, 0.1], hammer: [0.35, 0.1], gaxe: [0.4, 0.11], spear: [0.45, 0.12], rapier: [0.5, 0.13], hatchet: [0.5, 0.13], daggers: [0.6, 0.14], blunder: [0.6, 0.14], ice: [0.6, 0.14], fire: [0.6, 0.14], void: [0.6, 0.14] };
 const BLOCK_HEAVY = 1.8; // heavy blows cost this much more stamina
 for (const w in BLOCK) if (WEAPONS[w]) WEAPONS[w].rmbText = `Block: ${Math.round(100 - BLOCK[w][0] * 100)}% less damage, a 100 hit costs ${Math.round(BLOCK[w][1] * 100)} stamina`;
 if (WEAPONS.hatchet) WEAPONS.hatchet.rmbText += '. With Throwing Grip on: aims your throws instead, no blocking';

@@ -10,7 +10,7 @@ function howlHit(f, range, arc, dmg, o) {
   const step = () => { if (!f.alive) return; for (const e of G.targets(f)) if (!seen.has(e) && d2(me.pos, e.pos) - e.radius <= howlFront(G.time - t0, r) + 0.2 && G.inSwing(me, e, range, arc) && Phys.los(me.pos, e.pos)) { if (G.damage(f, e, dmg, o)) { seen.add(e); G.fx.burst(e.chest(), 0xd8b0ff, 8, 3); } } }, t0 = G.time;
   step(); for (let t = 0.03; t <= HOWL.run + 0.04; t += 0.03) G.later(t, step);
 }
-const ORB = { out: 1.35, hang: 0.18, speed: 11.5, back: 9.5, boom: 120, boomR: 4, pool: { r: 3.5, t: 4.5, heal: 16 } }; // seconds out, seconds hanging, m/s at the start, m/s back; blown up: damage and reach; the healing pool: size, seconds, healing every half second
+const ORB = { out: 1.12, hang: 0.03, speed: 14, back: 12, high: 1.9, boom: 120, boomR: 4, pool: { r: 6.5, t: 4.5, heal: 16 } }; // seconds out, seconds hanging, m/s at the start, m/s back; blown up: damage and reach; the healing pool: size, seconds, healing every half second
 // It turns green: from here on it hurts nobody; where it ends (with you, or where you press again) it sinks into the ground and heals. (A new number, so that friends' screens draw it anew.)
 function orbTurn(p) {
   if (p.ret) return; p.ret = true; p.retT = 0; p.hit.clear(); p.o = Object.assign({}, p.o, { model: 'orbHeal', color: 0x40e080, color2: 0xc8ffd8 }); p.id = 'h' + p.id;
@@ -36,11 +36,11 @@ function orbFly(p, dt) {
     const d = p.dir || (p.dir = new V3(p.vel.x, 0, p.vel.z).normalize()), u = clamp(p.age / ORB.out, 0, 1), s = ORB.speed * (1 - u * u * u); vx = d.x * s; vz = d.z * s;
     if (p.age >= ORB.out + ORB.hang) orbTurn(p);
   } else {
-    p.retT += dt; const dx = f.pos.x - p.pos.x, dz = f.pos.z - p.pos.z, l = Math.hypot(dx, dz) || 1, s = ORB.back * Math.min(1, 0.15 + p.retT / 0.4); vx = dx / l * s; vz = dz / l * s;
-    if (l < 0.9 || !f.alive) { p.life = 0; if (f.alive) orbPool(f, f.pos); }
+    p.retT += dt; const dx = f.pos.x - p.pos.x, dz = f.pos.z - p.pos.z, l = Math.hypot(dx, dz) || 1, s = ORB.back * Math.min(1, 0.35 + p.retT / 0.18); vx = dx / l * s; vz = dz / l * s;
+    if (l < 1.3 || !f.alive) { p.life = 0; if (f.alive) orbPool(f, f.pos); }
   }
   if (p.life <= 0) { const k = orbKey(f, p); if (k) delete f.st['fu_' + k]; }
-  p.vel.set(vx, clamp((groundH(p.pos.x + vx * dt, p.pos.z + vz * dt) + 1.3 - p.pos.y) / Math.max(dt, 1e-3), -14, 14), vz);
+  p.vel.set(vx, clamp((groundH(p.pos.x + vx * dt, p.pos.z + vz * dt) + ORB.high - p.pos.y) / Math.max(dt, 1e-3), -14, 14), vz);
 }
 
 // a ring (or a slice of one) lying on the ground, following steps and slopes; th = where the slice starts, len = how wide (radians)
@@ -56,7 +56,7 @@ function groundRing(p, r0, r, n, seg, th, len) {
 }
 
 // The two shots that arrive almost at once: a bright head and a long streak, so you still see where they came from
-const BOLTS = { boltTether: { c: 0xff50d0, len: 7, w: 0.3, s: 0.34 }, boltWound: { c: 0xff3f8a, len: 9, w: 0.5, s: 0.5 } };
+const BOLTS = { boltTether: { c: 0xff50d0, len: 7, w: 0.42, s: 0.48 }, boltWound: { c: 0xff3f8a, len: 9, w: 0.7, s: 0.7 } };
 Object.assign(Effects.prototype, {
   fastBolt(model) {
     const q = BOLTS[model], g = new THREE.Group(), halo = this.puff(q.c, 1), core = this.puff(0xffffff, 1); halo.scale.setScalar(q.s); core.scale.setScalar(q.s * 0.45);
