@@ -2,15 +2,15 @@
 // The void gauntlet's own looks: the orb that goes out and comes back, the scream's shockwave, the open wound.
 
 // ---- Withering Orb: a big ball that rolls out at chest height, slows, hangs a moment and comes back to its caster ----
-const HOWL = { run: 0.45 }; // the scream's first pulse: seconds from the caster to the edge
+const HOWL = { run: 0.12 }; // what you see of the scream's first pulse: seconds from the caster to the edge (it hits at once)
 const howlFront = (t, r) => 0.9 + (r - 0.9) * (1 - Math.pow(1 - clamp(t / HOWL.run, 0, 1), 1.3)); // how far it has come
-// whoever the first pulse reaches is hit once, at that moment (a roll through it works)
+// the whole cone is hit in the same instant, each one once (a roll through it works)
 function howlHit(f, range, arc, dmg, o) {
   const me = { pos: f.pos.clone(), yaw: f.yaw }, r = range * MELEE_REACH, seen = new Set();
-  const step = () => { if (!f.alive) return; for (const e of G.targets(f)) if (!seen.has(e) && d2(me.pos, e.pos) - e.radius <= howlFront(G.time - t0, r) + 0.2 && G.inSwing(me, e, range, arc) && Phys.los(me.pos, e.pos)) { if (G.damage(f, e, dmg, o)) { seen.add(e); G.fx.burst(e.chest(), 0xd8b0ff, 8, 3); } } }, t0 = G.time;
-  step(); for (let t = 0.03; t <= HOWL.run + 0.04; t += 0.03) G.later(t, step);
+  const step = () => { if (!f.alive) return; for (const e of G.targets(f)) if (!seen.has(e) && d2(me.pos, e.pos) - e.radius <= r + 0.2 && G.inSwing(me, e, range, arc) && Phys.los(me.pos, e.pos)) { if (G.damage(f, e, dmg, o)) { seen.add(e); G.fx.burst(e.chest(), 0xd8b0ff, 8, 3); } } };
+  step(); G.later(0.06, step); // (a moment later once more: for whoever was just rolling in)
 }
-const ORB = { out: 1.12, hang: 0.03, speed: 14, back: 12, high: 1.9, boom: 120, boomR: 4, pool: { r: 6.5, t: 4.5, heal: 16 } }; // seconds out, seconds hanging, m/s at the start, m/s back; blown up: damage and reach; the healing pool: size, seconds, healing every half second
+const ORB = { size: 2, hit: 3.27, out: 1.12, hang: 0.03, speed: 14, back: 12, high: 1.7, boom: 120, boomR: 4, pool: { r: 6.5, t: 4.5, heal: 16 } }; // seconds out, seconds hanging, m/s at the start, m/s back; blown up: damage and reach; the healing pool: size, seconds, healing every half second
 // It turns green: from here on it hurts nobody; where it ends (with you, or where you press again) it sinks into the ground and heals. (A new number, so that friends' screens draw it anew.)
 function orbTurn(p) {
   if (p.ret) return; p.ret = true; p.retT = 0; p.hit.clear(); p.o = Object.assign({}, p.o, { model: 'orbHeal', color: 0x40e080, color2: 0xc8ffd8 }); p.id = 'h' + p.id;
@@ -40,7 +40,9 @@ function orbFly(p, dt) {
     if (l < 1.3 || !f.alive) { p.life = 0; if (f.alive) orbPool(f, f.pos); }
   }
   if (p.life <= 0) { const k = orbKey(f, p); if (k) delete f.st['fu_' + k]; }
-  p.vel.set(vx, clamp((groundH(p.pos.x + vx * dt, p.pos.z + vz * dt) + ORB.high - p.pos.y) / Math.max(dt, 1e-3), -14, 14), vz);
+  // one height all the way out, straight through slopes and walls; on the way back it comes down or up to its caster
+  if (p.level == null) p.level = f.pos.y + ORB.high; if (p.ret) p.level = f.pos.y + ORB.high;
+  p.vel.set(vx, clamp((p.level - p.pos.y) / Math.max(dt, 1e-3), -9, 9), vz);
 }
 
 // a ring (or a slice of one) lying on the ground, following steps and slopes; th = where the slice starts, len = how wide (radians)
@@ -67,8 +69,8 @@ Object.assign(Effects.prototype, {
     const core = new THREE.Mesh(new THREE.SphereGeometry(R * 0.86, 28, 20), new THREE.MeshBasicMaterial({ color: heal ? 0x0a5a30 : 0x0c0216 })); g.add(core);
     const shells = [[1, heal ? 0x40ff90 : 0xa050ff, 1, 1.7], [1.07, heal ? 0xe0ffc0 : 0xf0a0ff, 0.9, -1.1]].map(([s, c, o, sp]) => { const m = this.mat(c, o); m.map = this.soft('swirl'); m.side = THREE.FrontSide; const q = new THREE.Mesh(new THREE.SphereGeometry(R * s, 28, 20), m); q.rotation.z = 0.5 * Math.sign(sp); g.add(q); return [q, sp]; });
     const halo = this.puff(heal ? 0x40ff90 : 0x9a50ff, 0.55); halo.scale.setScalar(1.69); halo.renderOrder = -1; g.add(halo);
-    const under = new THREE.Mesh(new THREE.CircleGeometry(1.06, 28), this.mat(heal ? 0x03301a : 0x14032a, 0.55, false)); under.rotation.x = -Math.PI / 2; under.position.y = -1.22; g.add(under);
-    core.onBeforeRender = () => { const u = (performance.now() - t0) / 1000; for (const [q, sp] of shells) q.rotation.y = u * sp * 2; g.scale.setScalar(Math.min(1, 0.35 + u * 4)); };
+    const under = new THREE.Mesh(new THREE.CircleGeometry(1.06, 28), this.mat(heal ? 0x03301a : 0x14032a, 0.55, false)); under.rotation.x = -Math.PI / 2; under.position.y = -0.8; g.add(under);
+    core.onBeforeRender = () => { const u = (performance.now() - t0) / 1000; for (const [q, sp] of shells) q.rotation.y = u * sp * 2; g.scale.setScalar(ORB.size * Math.min(1, 0.2 + u * 2.6)); }; g.scale.setScalar(ORB.size * 0.2);
     return g;
   },
   // The scream: the slice of ground it reaches (its real edge) lights up as walls of force roll out over it, and stays a moment
@@ -86,7 +88,7 @@ Object.assign(Effects.prototype, {
   // The scream: sound you can see. Curved pulses of pressure leave the mouth one after the other, like ")))", trembling as they grow, until the edge
   // of the reach; the same beat runs over the floor as ripples. The first pulse is the one that hits (howlFront).
   howl(pos, yaw, r, arc) {
-    const a = arc * Math.PI / 180, y = groundH(pos.x, pos.z), RUN = HOWL.run, N = 7, GAP = 0.065, UP = 1.45;
+    const a = arc * Math.PI / 180, y = groundH(pos.x, pos.z), RUN = HOWL.run, N = 7, GAP = 0.045, UP = 1.45;
     if (!this._pulseG) this._pulseG = new THREE.PlaneGeometry(2, 2, 72, 28);
     for (let k = 0; k < N; k++) {
       const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { R: { value: 0.5 }, half_: { value: a / 2 }, time: { value: 0 }, power: { value: 0 }, amp: { value: 0 }, up: { value: UP } },
@@ -140,4 +142,21 @@ function woundFx(f, dt) {
   }
   f.woundM.visible = true; f.woundT = (f.woundT || 0) - dt;
   if (f.woundT <= 0) { f.woundT = 0.09; Net.mute++; G.fx.particle(f.chest().add(new V3(rand(-0.3, 0.3), rand(-0.3, 0.2), rand(-0.3, 0.3))), new V3(rand(-0.4, 0.4), 0.3, rand(-0.4, 0.4)), pick([0xff3f9c, 0xc02070]), rand(0.05, 0.08), 0.6, 7); Net.mute--; }
+}
+
+// ---------- the blade lives on mana ----------
+const RIFT_BLADE = { drain: 7 }; // mana a second; none comes back while it is out. At 0 it is gone
+function bladeMana(f, dt) {
+  f.mana = Math.max(0, f.mana - RIFT_BLADE.drain * dt);
+  if (f.mana <= 0) { delete f.st.voidblade; G.fx.burst(f.chest(), 0xb080ff, 12, 3); Sfx3(f, 'voidcast', 0.4); }
+}
+const RIFT_R = 4.5 + 7; // the torn ground: its old radius and four character lengths more
+// ---------- right mouse without the blade: health into mana ----------
+const BLOOD = { hp: 0.06, mana: 22, stop: 0.12 }; // a second: this share of your full health for this much mana; it never takes the last 12 %
+function bloodMana(f, dt) {
+  if (f.mana >= 100 || f.hp <= f.maxHp * BLOOD.stop) return false;
+  f.hp = Math.max(f.maxHp * BLOOD.stop, f.hp - f.maxHp * BLOOD.hp * dt); f.mana = Math.min(100, f.mana + BLOOD.mana * dt);
+  f.chanTick = (f.chanTick || 0) - dt;
+  if (f.chanTick <= 0) { f.chanTick = 0.16; const c = f.chest(), d = fwd(f.yaw); for (let i = 0; i < 3; i++) G.fx.particle(c.clone().add(new V3(rand(-0.25, 0.25), rand(-0.3, 0.2), rand(-0.25, 0.25))), new V3(d.x * 1.6, rand(0.4, 1.4), d.z * 1.6), i ? 0xff2a50 : 0xa060ff, 0.07, 0.4, -1); if ((f.chanN = (f.chanN || 0) + 1) % 4 === 1) Sfx3(f, 'voidcast', 0.25); }
+  return true;
 }

@@ -66,7 +66,7 @@ class Effects {
     return m;
   }
   add(m, life, upd, ownGeo) { this.scene.add(m); this.list.push({ m, life, max: life, upd, own: ownGeo }); return m; }
-  kill(e) { this.scene.remove(e.m); e.m.traverse(o => { if (o.material) o.material.dispose(); if (e.own && o.geometry) o.geometry.dispose(); }); }
+  kill(e) { this.scene.remove(e.m); e.m.traverse(o => { if (o.material && !o.material.userData.keep) o.material.dispose(); if (e.own && o.geometry) o.geometry.dispose(); }); }
   update(dt) {
     for (let i = this.list.length - 1; i >= 0; i--) {
       const e = this.list[i]; e.life -= dt;
@@ -246,23 +246,23 @@ class Effects {
     this.smoke(pos, 6);
     this.ring(new V3(pos.x, groundH(pos.x, pos.z), pos.z), r, color);
   }
-  tracer(a, b) {
+  tracer(a, b, col) {
     const len = a.distanceTo(b);
-    const m = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, len, 5, 1, true), this.mat(0xffe2a0, 0.9));
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, len, 5, 1, true), this.mat(col || 0xffe2a0, 0.9)); if (col) m.scale.set(2.2, 1, 2.2);
     m.position.copy(a).lerp(b, 0.5);
     m.quaternion.setFromUnitVectors(UP, b.clone().sub(a).normalize());
     this.add(m, 0.12, (e, p) => { m.material.opacity = 0.9 * (1 - p); }, true);
-    const flash = new THREE.Mesh(this.sph, this.mat(0xffd080, 1)); flash.position.copy(a);
+    const flash = new THREE.Mesh(this.sph, this.mat(col || 0xffd080, 1)); flash.position.copy(a);
     this.add(flash, 0.08, (e, p) => { flash.scale.setScalar(0.25 * (1 - p) + 0.05); flash.material.opacity = 1 - p; });
     this.smoke(a, 3, 0.15);
   }
   // a gun going off: a star of flame at the barrel for two or three frames, then smoke rolling forward
-  shot(a, dir, size) {
+  shot(a, dir, size, col) {
     size = size || 1; const d = dir.clone().normalize();
-    for (let i = 0; i < 2; i++) { const c = new THREE.Mesh(this.cone1 || (this.cone1 = new THREE.ConeGeometry(0.5, 1, 7, 1, true)), this.mat(i ? 0xfff4d0 : 0xffa040, 1)), L = (i ? 0.45 : 0.8) * size, w = (i ? 0.13 : 0.24) * size;
+    for (let i = 0; i < 2; i++) { const c = new THREE.Mesh(this.cone1 || (this.cone1 = new THREE.ConeGeometry(0.5, 1, 7, 1, true)), this.mat(i ? 0xfff4d0 : col || 0xffa040, 1)), L = (i ? 0.45 : 0.8) * size, w = (i ? 0.13 : 0.24) * size;
       c.quaternion.setFromUnitVectors(UP, d); this.add(c, 0.07, (e, p) => { const k = 0.6 + 0.4 * Math.sqrt(p); c.scale.set(w * k, L * k, w * k); c.position.copy(a).addScaledVector(d, L * k * 0.5); c.material.opacity = 1 - p * p; }); }
-    const g = this.puff(0xffc070, 0.9); g.position.copy(a); this.add(g, 0.09, (e, p) => { g.scale.set(1.5 * size, 1.5 * size, 1); g.material.opacity = 0.9 * (1 - p); });
-    for (let i = 0; i < 6; i++) this.particle(a, d.clone().multiplyScalar(rand(5, 11)).add(new V3(rand(-1.4, 1.4), rand(-0.6, 1.6), rand(-1.4, 1.4))), 0xffc860, 0.05, rand(0.12, 0.24), 4);
+    const g = this.puff(col || 0xffc070, 0.9); g.position.copy(a); this.add(g, 0.09, (e, p) => { g.scale.set(1.5 * size, 1.5 * size, 1); g.material.opacity = 0.9 * (1 - p); });
+    for (let i = 0; i < 6; i++) this.particle(a, d.clone().multiplyScalar(rand(5, 11)).add(new V3(rand(-1.4, 1.4), rand(-0.6, 1.6), rand(-1.4, 1.4))), col || 0xffc860, 0.05, rand(0.12, 0.24), 4);
     for (let i = 0; i < 7; i++) {
       const m = this.puff(pick([0x8a857c, 0x9a958a, 0x6a665f]), 0.4, 'blast', false), v = d.clone().multiplyScalar(rand(0.8, 3.4)).add(new V3(rand(-0.3, 0.3), rand(0.1, 0.5), rand(-0.3, 0.3))), s0 = rand(0.16, 0.3) * size;
       m.position.copy(a).addScaledVector(d, rand(0, 0.35));

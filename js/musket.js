@@ -31,7 +31,7 @@ const mixAt = (keys, t) => { // keys: [time, x, y, z ...] with a soft step betwe
 const GUN_LOAD = [0.06, 0.62, 0.34, -1.42, 0.12], GUN_CARRY = [-0.16, 1.14, 0.2, -0.3, 0.6];
 function loadPose(f, U) {
   const t = loadClock(f), H = f.hold, r = LOAD.ram, end = LOAD.up + 0.08;
-  const g = mixAt([[LOAD.down, -0.17, 1.42, 0.16, -0.25, 0.1], [LOAD.pouch, ...GUN_LOAD], [LOAD.up, ...GUN_LOAD], [end, ...GUN_CARRY]], t);
+  const g = mixAt([[LOAD.down, -0.14, 1.6, 0.34, -0.2, 0.08], [LOAD.pouch, ...GUN_LOAD], [LOAD.up, ...GUN_LOAD], [end, ...GUN_CARRY]], t);
   const jolt = Math.max(0, 1 - Math.abs(t - r[0]) / 0.05) + Math.max(0, 1 - Math.abs(t - r[1]) / 0.05);
   H.position.set(g[0], g[1] - 0.03 * jolt, g[2]); H.rotation.set(g[3], g[4], 0);
   const top = (z) => { const v = new V3(0, 0, z).applyQuaternion(new THREE.Quaternion().setFromEuler(H.rotation)).add(H.position); return [v.x, v.y, v.z]; };
@@ -103,7 +103,7 @@ const isBall = (m) => m === 'fireball' || m === 'bomb' || m === 'orb' || m === '
 const TRAP = { fly: 90, root: 2, air: 1.5, wait: 25, arm: 0.3 };
 const trapMax = (f) => (f.hk && f.hk.musket && f.hk.musket.n.has('mu_scent') ? 2 : 1);
 G.throwTrap = (f) => {
-  G.projectile(f, { speed: 16, dmg: TRAP.fly, radius: 0.55, life: 4, gravity: 15, lift: 0.2, color: 0xc0c8d0, model: 'trap', trap: true, opts: { root: TRAP.air, kind: 'ranged' } }); Sfx3(f, 'swing', 0.8);
+  G.projectile(f, { speed: 21, dmg: TRAP.fly, radius: 0.55, life: 4, gravity: 12, lob: 17, color: 0xc0c8d0, model: 'trap', trap: true, opts: { root: TRAP.air, kind: 'ranged' } }); Sfx3(f, 'swing', 0.8);
 };
 // it lands where it hit something: open, and ready a moment later
 G.trapLand = (owner, at, sk) => {
@@ -127,3 +127,40 @@ G.trapHit = (p, e) => {
 const usesOf = (f, ab) => (ab.uses ? ab.uses(f) : 1);
 const usesLeft = (f, k) => { const ab = f.kit[f.wid][k]; return Math.max(0, Math.floor(usesOf(f, ab) - f.cds[k] / ab.cd + 1e-6)); };
 const waitFor = (f, k) => { const ab = f.kit[f.wid][k]; return Math.max(0, f.cds[k] - ab.cd * (usesOf(f, ab) - 1)); };
+
+// ================= the gun at the shoulder =================
+// Butt in the shoulder, cheek on the stock, eyes along the barrel. The gun turns about the butt, so it stays in the shoulder looking up and down.
+const BUTT = [-0.125, 1.772, 0.035], STOCK = 0.47;
+function shoulderPose(f, a, pitch, kick, kt, U) {
+  const H = f.hold, big = a && a.anim === 'brace', w = big ? clamp(a.t / a.events[0].at, 0, 1) : 0, c = Math.cos(pitch), s = Math.sin(pitch), back = kick * (big ? 0.26 : 0.15), l = STOCK - back - (big && kt < 0 ? 0.05 * w : 0);
+  H.position.set(BUTT[0], BUTT[1] + s * l + kick * 0.03 - (big && kt < 0 ? 0.03 * w : 0), BUTT[2] + c * l); H.rotation.set(-pitch - kick * (big ? 0.6 : 0.3), 0.015, 0); f.gripL = 0.3; f.gripAt = -0.06;
+  U.y = -0.5 - kick * 0.14; U.x = 0.1 - kick * (big ? 0.42 : 0.2) - pitch * 0.25 + (big && kt < 0 ? 0.12 * w : 0); f.head.rotation.x = 0.06 - pitch * 0.55; f._cheek = 0.14; // (cheek to the stock)
+}
+// Stopping Shot: feet wide apart, weight low, then the blast shoves the whole body back a step
+const BRACE = { at: 0.25, dur: 0.72 };
+function bracePose(a, b, LL, LR, KL, KR) {
+  const at = a.events[0].at, w = clamp(a.t / (at * 0.7), 0, 1), k = w * w * (3 - 2 * w) * (1 - clamp((a.t - a.dur + 0.18) / 0.18, 0, 1)), q = a.t - at, j = q > 0 ? Math.min(1, q / 0.03) * Math.exp(-q * 5) : 0;
+  LL.x = lerp(LL.x, -0.72 + 0.12 * j, k); LR.x = lerp(LR.x, 0.52, k); LL.z = lerp(LL.z, 0.3, k); LR.z = lerp(LR.z, -0.34, k); LL.y = LR.y = 0; KL.x = lerp(KL.x, 0.72, k); KR.x = lerp(KR.x, 0.1 + 0.3 * j, k); b.position.y = lerp(b.position.y, -0.17 - 0.05 * j, k); b.position.z -= 0.13 * j; b.rotation.x -= 0.13 * j;
+}
+// Where a musket ball starts and which way it goes: from the gun at the shoulder to the point under the crosshair. (Not from the chest: what the barrel clears, the ball clears.)
+function gunRay(f) {
+  const c = f.chest(); if (f.wid !== 'musket') return { o: c, dir: f.aimDir.clone(), far: 60 };
+  const y = f.aimYaw != null && f.isPlayer ? f.aimYaw : f.faceYaw ?? f.yaw, o = new V3(f.pos.x - Math.cos(y) * 0.11, f.pos.y + (f.has('stance') ? 1.14 : 1.49), f.pos.z + Math.sin(y) * 0.11);
+  if (!Phys.clear(c, o)) o.copy(c); const far = Math.max(2, f.aimPoint ? f.aimPoint.distanceTo(c) : 20), dir = c.addScaledVector(f.aimDir, far).sub(o); return { o, far: dir.length(), dir: dir.normalize() };
+}
+// Something solid close in front of the barrel, nearer than what the crosshair is on (or right at the muzzle)
+function gunBlocked(f) { if (f.wid !== 'musket' || !f.alive) return false; const r = gunRay(f), t = Phys.ray3(r.o, r.dir, r.far + 0.2).t; return t < r.far - 0.7 && t < 14 || t < 1.3; }
+// The round in the gun shows on the barrel: green = burning powder, bright red = the heavy charge
+const ROUND = { overload: 0xff0008, emberload: 0x00e020 };
+function gunGlow(f) {
+  const k = f.has('overload') ? 'overload' : f.has('emberload') ? 'emberload' : ''; let g = f.glowG; if (!g && !k) return;
+  if (!g) {
+    g = f.glowG = new THREE.Group(); f.hold.add(g); const m = (add) => { const q = G.fx.mat(0xffffff, 0.8, add); q.side = THREE.DoubleSide; return q; };
+    g.core = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.037, 1.16, 10, 1, true), m(false)); g.core.rotation.x = Math.PI / 2; g.core.position.z = 0.69;
+    g.halo = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.075, 1.2, 10, 1, true), m(false)); g.halo.rotation.x = Math.PI / 2; g.halo.position.z = 0.69;
+    g.lock = G.fx.puff(0xffffff, 0.9, undefined, false); g.lock.position.set(0, 0.03, 0.1); g.tip = G.fx.puff(0xffffff, 0.9, undefined, false); g.tip.position.z = 1.28; g.add(g.core, g.halo, g.lock, g.tip); g.traverse(o => { o.castShadow = false; o.userData.noLine = true; });
+  }
+  g.visible = !!k && !f.has('vanish'); if (!g.visible) return;
+  const p = 0.5 + 0.5 * Math.sin(G.time * (k === 'overload' ? 11 : 6)); for (const q of [g.core, g.halo, g.lock, g.tip]) q.material.color.setHex(ROUND[k]);
+  g.core.material.opacity = 0.85 + 0.15 * p; g.halo.material.opacity = 0.16 + 0.2 * p; g.lock.scale.setScalar(0.16 + 0.04 * p); g.tip.scale.setScalar(0.18 + 0.06 * p);
+}

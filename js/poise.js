@@ -9,6 +9,7 @@ const STAGGER = { flinch: 0.22, full: 0.5, again: 0.3, memory: 5, row: 4, rowGap
 const BLOCK = { sns: [0.15, 0.07], flail: [0.15, 0.07], gsword: [0.35, 0.1], hammer: [0.35, 0.1], gaxe: [0.4, 0.11], spear: [0.45, 0.12], rapier: [0.5, 0.13], hatchet: [0.5, 0.13], daggers: [0.6, 0.14], blunder: [0.6, 0.14], ice: [0.6, 0.14], fire: [0.6, 0.14], void: [0.6, 0.14] };
 const BLOCK_HEAVY = 1.8; // heavy blows cost this much more stamina
 for (const w in BLOCK) if (WEAPONS[w]) WEAPONS[w].rmbText = `Block: ${Math.round(100 - BLOCK[w][0] * 100)}% less damage, a 100 hit costs ${Math.round(BLOCK[w][1] * 100)} stamina`;
+if (WEAPONS.void) WEAPONS.void.rmbText = 'Turns health into mana while you hold it (6% of your health a second for 22 mana). With ' + (WORK_NAMES['Rift Blade'] || 'Rift Blade') + ' drawn it blocks instead: ' + WEAPONS.void.rmbText.replace('Block: ', '');
 if (WEAPONS.hatchet) WEAPONS.hatchet.rmbText += '. With Throwing Grip on: aims your throws instead, no blocking';
 const GRIT_SKILLS = new Set(['Driving Cuts', 'Upward Rend', 'Reaping Dash', 'Steadfast Guard', 'Impale', 'Earthroar', 'Savage Leap', 'Whirling Fury', 'Low Spin', 'Spear Wheel', 'Spear Rush', 'Pole Vault', 'Steel Cyclone', 'Rising Edge', 'Leaping Cut', 'Bulwark Charge', 'Iron Will', 'Rift Scream', 'Combustion Wave', 'Hoarfrost Burst']);
 // until when a move holds: its last blow has landed or its rush is over; getting the weapon back up is the moment to punish
@@ -49,13 +50,13 @@ Fighter.prototype.gritHolds = function () {
 const VEIL = { glow: 0.85, from: 0.07, size: 0.36, speed: 9 }; // the bubble at the grip: strength, first and full radius (m), how fast it swells
 const GRIT_GLSL = 'float gW(vec3 p, float t) { return sin(p.y * 17.0 - t * 11.0 + sin(p.x * 6.0 + t * 2.6) * 1.1 + sin(p.z * 7.0 - t * 2.1) * 1.0); }';
 Fighter.prototype.makeGrit = function () {
-  const U = this.gritU = { uGrit: { value: 0 }, uGT: { value: 0 } }; this.gritK = 0; this.gritPulse = 0;
+  const U = this.gritU = { uGrit: { value: 0 }, uGT: { value: 0 }, uRage: { value: 0 } }; this.gritK = 0; this.gritPulse = 0;
   for (const m of new Set(this.fxMats)) { // on the clothes and the armor themselves (no extra drawing)
     m.onBeforeCompile = (s) => {
-      s.uniforms.uGrit = U.uGrit; s.uniforms.uGT = U.uGT;
+      s.uniforms.uGrit = U.uGrit; s.uniforms.uGT = U.uGT; s.uniforms.uRage = U.uRage;
       s.vertexShader = s.vertexShader.replace('void main() {', 'varying vec3 vGW;\nvoid main() {').replace('#include <project_vertex>', '#include <project_vertex>\n vGW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-      s.fragmentShader = s.fragmentShader.replace('void main() {', `varying vec3 vGW; uniform float uGrit; uniform float uGT; ${GRIT_GLSL}\nvoid main() {`)
-        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n if (uGrit > 0.01) { float gr = 1.0 - abs(dot(normalize(vViewPosition), normal)); totalEmissiveRadiance += vec3(0.72, 0.77, 0.84) * uGrit * (smoothstep(0.45, 1.0, gW(vGW, uGT)) * 0.5 + gr * gr * 0.16); }');
+      s.fragmentShader = s.fragmentShader.replace('void main() {', `varying vec3 vGW; uniform float uGrit; uniform float uGT; uniform float uRage; ${GRIT_GLSL}\nvoid main() {`)
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n if (uGrit > 0.01) { float gr = 1.0 - abs(dot(normalize(vViewPosition), normal)); totalEmissiveRadiance += vec3(0.72, 0.77, 0.84) * uGrit * (smoothstep(0.45, 1.0, gW(vGW, uGT)) * 0.5 + gr * gr * 0.16); }\n if (uRage > 0.01) { diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.03, 0.015) * (0.25 + dot(diffuseColor.rgb, vec3(0.4, 0.5, 0.1))), min(0.72, uRage * 0.72)); float rr = 1.0 - abs(dot(normalize(vViewPosition), normal)); totalEmissiveRadiance += vec3(1.0, 0.02, 0.005) * uRage * (0.07 + 0.95 * rr * rr + 0.12 * smoothstep(0.2, 1.0, sin(vGW.y * 9.0 - uGT * 7.0 + sin(vGW.x * 5.0 + uGT * 2.0)))); }');
     };
     m.customProgramCacheKey = () => 'gritwaves'; m.needsUpdate = true;
   }
@@ -67,9 +68,19 @@ void main() { float r = sqrt(max(0.0, 1.0 - vF * vF)); float w = sin(r * 13.0 - 
   float a = (smoothstep(0.35, 1.0, w) * (0.25 + 0.45 * r) + pow(r, 6.0) * 0.5) * (1.0 - smoothstep(0.95, 1.0, r)) * min(uGrit, 1.5) * uVeil; gl_FragColor = vec4(vec3(0.80, 0.85, 0.92) * a, a); }` });
   const v = this.gritVeil = new THREE.Mesh(Fighter.veilGeo || (Fighter.veilGeo = new THREE.SphereGeometry(1, 24, 18)), sm); v.visible = false; this.gritR = 0; this.armR.userData.anchor.add(v);
 };
+// Bloodrage: the fighter swells up and glows red from head to foot, red sparks rising off them, until it is over
+function rageSize(f, dt) {
+  const s = f.st.berserk, on = f.alive && s && s.t > 0; f._rageT = on ? (f._rageT || 0) + dt : 0; f._rage = lerp(f._rage || 0, on ? 1 : 0, 1 - Math.exp(-dt * (on ? 9 : 5))); if (f._rage < 0.004) f._rage = 0;
+  return 1 + f._rage * (0.06 + (on ? 0.09 * Math.exp(-Math.pow((f._rageT - 0.45) / 0.3, 2)) : 0));
+}
+function showRage(f, dt) {
+  const k = f._rage || 0, hide = f.has('vanish') ? 0.1 : 1; f.gritU.uRage.value = k * hide * (0.8 + 0.2 * Math.sin(G.time * 9) + 0.9 * Math.max(0, 1 - f._rageT) * (f._rageT > 0 ? 1 : 0));
+  if (k < 0.5 || hide < 1 || !f.alive) return; f._rageP = (f._rageP || 0) + dt; if (f._rageP < 0.06) return; f._rageP = 0;
+  G.fx.particle(new V3(f.pos.x + rand(-0.4, 0.4), f.pos.y + rand(0.1, 1.5), f.pos.z + rand(-0.4, 0.4)), new V3(rand(-0.3, 0.3), rand(1.2, 2.4), rand(-0.3, 0.3)), pick([0xff2010, 0xff4020, 0xc01008]), rand(0.02, 0.045), rand(0.4, 0.75), 0);
+}
 Fighter.prototype.showGrit = function (dt) {
   this.showShield(dt); this.showWhirl(dt); this.showIceBlock(dt);
-  if (!this.gritU) return; const on = this.alive && this.hasGrit(), a = this.act;
+  if (!this.gritU) return; showRage(this, dt); const on = this.alive && this.hasGrit(), a = this.act;
   this.gritK += ((on ? 1 : 0) - this.gritK) * (1 - Math.exp(-dt * (on ? 24 : 30))); this.gritPulse = on ? Math.max(0, this.gritPulse - dt * 3.2) : 0;
   const k = this.gritK + this.gritPulse * 0.7; this.gritU.uGrit.value = k < 0.02 ? 0 : k * (this.has('vanish') ? 0.1 : 1); this.gritU.uGT.value = G.time % 1000;
   // the bubble: only during a grit attack (charging it, a heavy, a skill), gone the moment its grit ends; grit from a buff shows on the armor alone
@@ -166,3 +177,6 @@ Fighter.prototype.showIceBlock = function (dt) {
   const t = this.act.t, k = 1 - Math.pow(1 - clamp(t / 0.22, 0, 1), 3), left = this.act.dur - t, sh = left < 0.45 ? (0.45 - left) * 0.07 : 0; // (it trembles just before it bursts)
   g.scale.set(0.75 + 0.25 * k, k, 0.75 + 0.25 * k); g.position.x = Math.sin(G.time * 70) * sh; g.position.z = Math.cos(G.time * 83) * sh;
 };
+
+// What the right mouse button does right now: the void gauntlet has nothing to block with until its blade is out
+const rmbMode = (f) => (f.wid === 'void' && !f.has('voidblade') ? 'channel' : f.W.rmb);

@@ -24,6 +24,7 @@ function meleeAct(f, o) {
 
 const WEAPONS = {};
 const RELOAD = 1.4; // musket reload (s)
+const FOCUS_SHOTS = 5; // Shooter's Focus: rounds you get while kneeling
 const SWING_SOUND = { sns: 'slash', spear: 'stab', daggers: 'dagger', rapier: 'rapier' };
 
 WEAPONS.sns = {
@@ -112,13 +113,14 @@ WEAPONS.musket = {
     if (f.reload > 0) return;
     const stance = f.has('stance'), ads = f.aiming;
     const aimed = ads && f.aimHeld > 0.45; // an aimed shot needs a moment of steady aim
-    const dmg = stance ? 66 : aimed ? 138 : 88;
+    const dmg = stance ? 96 : aimed ? 138 : 88;
     f.startAct({ kind: 'light', dur: stance ? 0.3 : 0.3, anim: 'shoot', moveMul: 1, lockFace: true, range: 45, events: [{ at: 0.02, fn: () => {
       const over = f.has('overload'), ember = f.has('emberload'); delete f.st.overload; delete f.st.emberload; // a round loaded by a skill
       if (over || ember) for (const k of ['q', 'r', 'f']) { const ab = f.kit.musket[k]; if (ab.loads === (over ? 'overload' : 'emberload')) f.cdsBy.musket[k] = ab.cd; } // (its cooldown starts now)
       G.hitscan(f, dmg * 0.75 * (over ? 1.6 : 1), 60, Object.assign({ kind: 'ranged', shot: true, over, spread: (aimed || stance) ? 0.002 : 0.014, falloff: true }, ember ? { burn: { dps: 30, t: 6 } } : {}));
-      if (over || ember) { G.fx.burst(f.tipPos(), over ? 0xffc060 : 0xff6a1a, 14, 5); if (over) G.shakeAt(f, 0.2); }
+      if (over || ember) { G.fx.burst(f.tipPos(), over ? ROUND.overload : ROUND.emberload, 18, 5); if (over) G.shakeAt(f, 0.2); }
       f.reload = stance ? 0.36 : RELOAD;
+      if (stance && f.has('stance') && --f.st.stance.n <= 0) { delete f.st.stance; f.reload = RELOAD; } // (the last round: up again, and load)
     } }] });
   },
   heavy(f) { this.light(f); },
@@ -133,8 +135,8 @@ WEAPONS.musket = {
       } },
     r: { name: 'Snare Trap', cd: 16, icon: '⛓', desc: 'Throw a steel trap. It snaps shut on an enemy it hits in the air (rooted 1.5 s), or lies open where it lands until somebody steps in it (rooted 2 s).', ai: { min: 1.5, max: 9 }, uses: (f) => trapMax(f),
       use(f) { f.startAct({ kind: 'ability', dur: 0.52, anim: 'tossTrap', moveMul: 0.7, lockFace: true, range: 10, events: [{ at: 0.24, fn: () => G.throwTrap(f) }] }); return true; } },
-    f: { name: 'Deadeye', cd: 20, icon: '◎', desc: 'Plant your feet for 5 s: rapid shots with no reload. You cannot move (dodge to cancel).', ai: { min: 7, max: 38 },
-      use(f) { f.addStatus('stance', 5); f.reload = 0; Sfx3(f, 'focus'); return true; } }
+    f: { name: 'Deadeye', cd: 20, icon: '◎', desc: 'Kneel down: 5 rapid shots without reloading, within 5 s. You cannot walk; a roll takes you out of it at any time.', ai: { min: 7, max: 38 },
+      use(f) { f.addStatus('stance', 5, { n: FOCUS_SHOTS }); f.reload = 0; Sfx3(f, 'focus'); return true; } }
   }
 };
 

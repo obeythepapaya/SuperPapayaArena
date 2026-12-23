@@ -46,11 +46,21 @@ const stamina = (f, n) => { f.stamina = clamp(f.stamina + n, 0, 100); };
 const extend = (e, by) => { for (const k of DEBUFFS) { const s = e.st[k]; if (s && s.t > 0 && k !== 'stun' && k !== 'root') s.t = Math.min(s.t * (1 + by), (s.max || s.t) * 1.6); } };
 const pushFrom = (p, e, n) => { if (e.has('defiant') || e.has('tomb')) return; const d = new V3(e.pos.x - p.x, 0, e.pos.z - p.z); if (d.lengthSq() > 1e-3) e.knock.addScaledVector(d.normalize(), n * 3); };
 
+// Earthroar: the sword goes down into the stone (PLANT.stab), the floor cracks at once, and the crater bursts half a second later (PLANT.burst)
+const PLANT = { stab: 0.19, burst: 0.5, dur: 0.86 };
+function plantSword(f, o) {
+  const real = (t) => t * PACE.ability / slowOf(f.wid, 'ability'), at = f.pos.clone();
+  f.addStatus('planted', real(PLANT.burst) + 0.1);
+  f.startAct({ kind: 'ability', grit: true, dur: PLANT.dur, anim: 'plant', moveMul: 0, lockFace: true, range: o.r, tail: { from: PLANT.burst + 0.16, mul: 0.6 }, events: [
+    { at: PLANT.stab, fn: () => { at.copy(f.pos); G.fx.crater(at, o.r, real(PLANT.burst - PLANT.stab)); Sfx3(f, 'block'); G.shakeAt(f, 0.15); } },
+    { at: PLANT.burst, fn: () => { G.fx.quake(at, o.r); Sfx3(f, 'slam'); G.shakeAt(f, 0.3); G.aoe(f, at, o.r, o.dmg, Object.assign({ kind: 'melee' }, o.opts)); o.after(); } }] });
+  return true;
+}
 // ================= new skills =================
 const NEW = {
   gsword: [
-    { name: 'Upward Rend', cd: 14, icon: '⤴️', desc: 'An uppercut straight at your crosshair: whoever is close in front of you is lifted off their feet and staggered for 0.9 s, even through grit. Breaks armor for 5 s.', ai: { min: 0, max: 3.2 },
-      use: (f) => abSwing(f, { anim: 'upper', cross: 3, wind: 0.2, dur: 0.5, range: 3.2, arc: 30, lunge: 1.6, dmg: 100, grit: true, sound: 'heavySwing', opts: { rend: 5, knockUp: 6, stagger: true, launch: 0.9 } }),
+    { name: 'Upward Rend', cd: 14, icon: '⤴️', desc: 'An uppercut at your crosshair, which it follows until it lands: whoever is close in front of you is lifted off their feet and staggered for 0.9 s, even through grit. Breaks armor for 5 s.', ai: { min: 0, max: 3.2 },
+      use: (f) => abSwing(f, { anim: 'upper', cross: 3, follow: { cross: 3 }, wide: [0.15, 0.4], wind: 0.2, dur: 0.5, range: 3.2, arc: 50, lunge: 1.6, dmg: 100, grit: true, sound: 'heavySwing', opts: { rend: 5, knockUp: 6, stagger: true, launch: 0.9 } }),
       follow: { node: 'gs_sky', name: 'Skyfall', icon: '🌠', win: 1.3, max: 4, use: (f) => { f.vy = 6; abSwing(f, { anim: 'chop', wind: 0.24, dur: 0.6, range: 3.3, arc: 100, lunge: 2, dmg: 170, grit: true, sound: 'slam', opts: { heavy: true } }); } } },
     { name: 'Reaping Dash', cd: 16, icon: '🌀', desc: 'Dash 7 m through enemies as a spinning blade you can steer a little. Anyone the blade touches, from the first moment to the last, takes the full 220 damage once and is slowed by 30% for 3 s.', ai: { min: 2, max: 7 },
       use: (f) => {
@@ -60,11 +70,11 @@ const NEW = {
           events: [{ at: 0.31, fn: () => Sfx3(f, 'heavySwing') }, { at: DASH_SPIN.to - 0.02, fn: () => G.fx.ring(f.pos, DASH_SPIN.r, 0xffc080) }] });
         Sfx3(f, 'charge'); return true;
       } },
-    { name: 'Impale', cd: 14, icon: '📍', desc: 'Run the blade in, then rip it out and drag the enemy toward you. Each hit returns 15 stamina.', ai: { min: 0, max: 3.4 },
-      use: (f) => abSwing(f, { anim: 'thrust', hits: [0.16, 0.42], dur: 0.64, range: 3.4, arc: 40, lunge: 1.6, dmg: [60, 130], grit: true, sound: 'stab', opts: (i) => (i ? {} : { root: 0.47, stagger: true }),
-        onHit: (e) => { stamina(f, 15); if (f.act && f.act.t > 0.3) pushFrom(f.pos, e, -1.6); } }) },
-    { name: 'Earthroar', cd: 16, icon: '🦁', desc: 'Drive the blade into the ground: a 4 m shockwave. Pushes enemies away, or pulls them in while you are in Fury.', ai: { min: 0, max: 3.8 },
-      use: (f) => abNova(f, { r: 4, dmg: 130, at: 0.26, dur: 0.6, anim: 'chop', color: 0xffd36b, opts: { stagger: true }, after: () => { for (const e of G.enemiesOf(f)) if (d2(e.pos, f.pos) < 4.4 && Phys.los(f.pos, e.pos)) pushFrom(f.pos, e, f.has('fury') ? -2.4 : 2.4); } }) }
+    { name: 'Impale', cd: 14, icon: '📍', desc: 'Lunge 2.8 m with the point first and stagger whoever it finds, then a wide swipe across everything in front of you (160 degrees). Both follow the camera. Each hit returns 15 stamina.', ai: { min: 0, max: 4.6 },
+      use: (f) => abSwing(f, { anim: 'lungeswipe', hits: [0.18, 0.47], dur: 0.76, range: 3.4, arc: [40, 104], lunge: 2.8, dmg: [60, 130], grit: true, follow: {}, sound: ['stab', 'heavySwing'], opts: (i) => (i ? { heavy: true } : { stagger: true, sure: 0.5 }),
+        onHit: () => stamina(f, 15) }) },
+    { name: 'Earthroar', cd: 16, icon: '🦁', desc: 'Plant the sword in the ground: the floor breaks open 4 m around you, and half a second later the crater bursts and staggers everyone still in it. You stand firm and take 60% less damage until it does. Pushes enemies away, or pulls them in while you are in Fury.', ai: { min: 0, max: 3.8 },
+      use: (f) => plantSword(f, { r: 4, dmg: 130, opts: { stagger: true }, after: () => { for (const e of G.enemiesOf(f)) if (d2(e.pos, f.pos) < 4.4 && Phys.los(f.pos, e.pos)) pushFrom(f.pos, e, f.has('fury') ? -2.4 : 2.4); } }) }
   ],
   hatchet: [
     { name: 'Blight Throw', cd: 14, icon: '☣️', desc: 'A small leap forward and a fouled axe out of the air: healing on the target is cut by 40% and its damage by 10% for 7 s.', ai: { min: 3, max: 18 },
@@ -87,13 +97,13 @@ const NEW = {
   ],
   musket: [
     { name: 'Overcharge', cd: 12, icon: '💣', desc: 'Pack in extra powder: your next shot deals +60%. Also readies the gun at once. The cooldown starts when you fire it; until then you can switch to your other round.', loads: 'overload', ai: { min: 5, max: 40, cond: (f) => !f.has('overload') && !f.has('emberload') },
-      use: (f) => { delete f.st.emberload; f.addStatus('overload', 9999); f.reload = 0; Sfx3(f, 'reload'); G.fx.ring(f.pos, 1, 0xffc060); return true; } },
+      use: (f) => { delete f.st.emberload; f.addStatus('overload', 9999); f.reload = 0; Sfx3(f, 'reload'); G.fx.ring(f.pos, 1, ROUND.overload); return true; } },
     { name: 'Ember Load', cd: 13, icon: '🔥', desc: 'Load a burning round: your next shot sets the target on fire (30 damage a second for 6 s). Also readies the gun at once. The cooldown starts when you fire it; until then you can switch to your other round.', loads: 'emberload', ai: { min: 5, max: 40, cond: (f) => !f.has('overload') && !f.has('emberload') },
-      use: (f) => { delete f.st.overload; f.addStatus('emberload', 9999); f.reload = 0; Sfx3(f, 'reload'); G.fx.ring(f.pos, 1, 0xff7a2a); return true; } },
+      use: (f) => { delete f.st.overload; f.addStatus('emberload', 9999); f.reload = 0; Sfx3(f, 'reload'); G.fx.ring(f.pos, 1, ROUND.emberload); return true; } },
     { name: 'Clinger Bomb', cd: 13, icon: '🧨', desc: 'Lob a bomb that sticks to whatever it touches, enemies too, and blows up 1.4 s later (3 m).', ai: { min: 2, max: 12 },
       use: (f) => abShoot(f, { anim: 'tossBomb', at: 0.24, dur: 0.54, moveMul: 0.7, sound: 'swing', range: 14, p: { speed: 19, dmg: 20, radius: 0.35, life: 1.6, gravity: 13, lift: 0.18, color: 0xff9040, scale: 1, model: 'bomb', stick: 1.4, explode: { r: 3, dmg: 200, opts: { kind: 'ranged' } }, opts: { kind: 'ranged' } } }) },
-    { name: 'Repelling Shot', cd: 15, icon: '🫸', desc: 'A brutal close shot that throws the target 5 m back and staggers it.', ai: { min: 0, max: 9 },
-      use: (f) => { f.startAct({ kind: 'ability', dur: 0.36, anim: 'shoot', moveMul: 0.5, lockFace: true, range: 25, events: [{ at: 0.03, fn: () => G.hitscan(f, 120, 25, { kind: 'ranged', knock: 5, stagger: true, spread: 0.004 }) }] }); return true; } }
+    { name: 'Repelling Shot', cd: 15, icon: '🫸', desc: 'Plant your feet for a quarter of a second, then fire one huge charge: it staggers the target and throws it 5 m back. Hits do not make you flinch while you brace.', ai: { min: 0, max: 9 },
+      use: (f) => { Sfx3(f, 'rl_cock'); f.startAct({ kind: 'ability', grit: true, dur: BRACE.dur, anim: 'brace', moveMul: 0.12, lockFace: true, range: 25, events: [{ at: BRACE.at, fn: () => { G.hitscan(f, 120, 25, { kind: 'ranged', knock: 8, stagger: true, spread: 0.004, big: true }); f.knock.addScaledVector(fwd(f.yaw), -2.2); } }] }); return true; } }
   ],
   gaxe: [
     { name: 'Undertow', cd: 14, icon: '🌊', desc: 'One long, low swing around you that drags everyone within 4.5 m in to your feet.', ai: { min: 1.5, max: 4.4 },
@@ -117,16 +127,16 @@ const NEW = {
       } }
   ],
   void: [
-    { name: 'Rift Ground', cd: 18, mana: 25, icon: '🕳️', desc: 'Open a 4.5 m rift at your feet for 6 s: enemies inside take damage, you and your team deal +15%.', ai: { min: 0, max: 5 },
+    { name: 'Rift Ground', cd: 18, mana: 25, icon: '🕳️', desc: 'Open an 11.5 m rift at your feet for 6 s: enemies inside take damage, you and your team deal +15%.', ai: { min: 0, max: 5 },
       use: (f) => {
         const p = f.pos.clone(); Sfx3(f, 'voidcast');
-        f.startAct({ kind: 'ability', dur: 0.4, anim: 'cast2', moveMul: 0.5, range: 5, events: [{ at: 0.12, fn: () => { G.fx.rift(p, 4.5, 6); for (let t = 0.5; t <= 6.001; t += 0.5) G.later(t, () => {
-          G.aoe(f, p, 4.5, 24, { kind: 'magic', quiet: true, noStagger: true }); for (const a of G.alliesOf(f)) if (d2(a.pos, p) < 4.5 && Phys.los(p, a.pos)) might(a, 1.15, 0.8);
+        f.startAct({ kind: 'ability', dur: 0.4, anim: 'cast2', moveMul: 0.5, range: 5, events: [{ at: 0.12, fn: () => { G.fx.rift(p, RIFT_R, 6); for (let t = 0.5; t <= 6.001; t += 0.5) G.later(t, () => {
+          G.aoe(f, p, RIFT_R, 24, { kind: 'magic', quiet: true, noStagger: true }); for (const a of G.alliesOf(f)) if (d2(a.pos, p) < RIFT_R && Phys.los(p, a.pos)) might(a, 1.15, 0.8);
         }); } }] });
         return true;
       } },
-    { name: 'Rift Scream', cd: 18, mana: 25, icon: '😱', desc: 'A scream so loud you can see it: everyone the sound waves reach, up to 5.5 m in front of you, is staggered and rooted for 1.5 s.', ai: { min: 0, max: 4.4 },
-      use: (f) => { f.startAct({ kind: 'ability', grit: true, dur: 0.5, anim: 'stabX', moveMul: 0.3, lockFace: true, range: 4.6, events: [{ at: 0.2, fn: () => { G.fx.howl(f.pos.clone(), f.yaw, 4.6 * MELEE_REACH, 80); Sfx3(f, 'voidcast'); G.shakeAt(f, 0.2); howlHit(f, 4.6, 80, 90, { kind: 'magic', root: 1.5, stagger: true }); } }] }); return true; } },
+    { name: 'Rift Scream', cd: 18, mana: 25, icon: '😱', desc: 'A scream so loud you can see it: everyone up to 5.5 m in front of you is staggered and rooted for 1.5 s, the moment you press it.', ai: { min: 0, max: 4.4 },
+      use: (f) => { f.startAct({ kind: 'ability', grit: true, dur: 0.34, anim: 'stabX', moveMul: 0.3, lockFace: true, range: 4.6, events: [{ at: 0.03, fn: () => { G.fx.howl(f.pos.clone(), f.yaw, 4.6 * MELEE_REACH, 80); Sfx3(f, 'voidcast'); G.shakeAt(f, 0.2); howlHit(f, 4.6, 80, 90, { kind: 'magic', root: 1.5, stagger: true }); } }] }); return true; } },
     { name: 'Open Wound', cd: 16, mana: 18, icon: '💔', desc: 'A bolt that tears the target open for 8 s: anyone on your team who hits it heals for 20% of the damage.', ai: { min: 2, max: 22 },
       use: (f) => abShoot(f, { anim: 'stabX', at: 0.16, sound: 'voidcast', p: { speed: 85, dmg: 110, radius: 0.62, life: 0.3, color: 0xe060c0, model: 'boltWound', opts: { rupture: 8, kind: 'magic' } } }) }
   ],
@@ -472,8 +482,8 @@ function totemTick(h, dt) {
 // ================= working names (user, 2026-12-22: easier to recognize for now; to be renamed later) =================
 // `key` = the lasting name that the code uses; `name` = what the player reads. Empty this list to get the old names back.
 const WORK_NAMES = {
-  'Driving Cuts': 'Cross Cuts', 'Upward Rend': 'Skyward Cut', 'Reaping Dash': 'Relentless Dash', 'Steadfast Guard': 'Calamity Guard', 'Impale': 'Steadfast Impale', 'Earthroar': 'Roaring Quake',
-  'Bloodrage': 'Berserk Rage', 'Savage Leap': 'Feral Leap', 'Whirling Fury': 'Raging Whirl', 'Hurl Axe': 'Rending Toss', 'Parting Throw': 'Distancing Throw', 'Blight Throw': 'Infected Toss',
+  'Driving Cuts': 'Cross Cuts', 'Upward Rend': 'Skyward Cut', 'Reaping Dash': 'Relentless Dash', 'Steadfast Guard': 'Calamity Guard', 'Impale': 'Steadfast Lunge', 'Earthroar': 'Roaring Quake',
+  'Bloodrage': 'Berserk Rage', 'Savage Leap': 'Feral Windmill', 'Whirling Fury': 'Raging Flurry', 'Hurl Axe': 'Rending Toss', 'Parting Throw': 'Distancing Throw', 'Blight Throw': 'Infected Toss',
   'Hurl Spear': 'Javelin Throw', 'Low Spin': 'Low Sweep', 'Spear Wheel': 'Cyclone Spin', 'Spear Rush': 'Skewer Rush', 'Rending Flurry': 'Perforating Stabs', 'Pole Vault': 'Vault Strike',
   'Steel Cyclone': 'Whirling Edge', 'Rising Edge': 'Reverse Slice', 'Leaping Cut': 'Leaping Slash', 'Rimstrike': 'Shield Basher', 'Bulwark Charge': 'Shield Charge', 'Iron Will': 'Defiant Guard',
   'Overcharge': 'Power Round', 'Ember Load': 'Powder Burn Round', 'Deadeye': "Shooter's Focus", 'Snare Trap': 'Steel Trap', 'Clinger Bomb': 'Sticky Charge', 'Repelling Shot': 'Stopping Shot',

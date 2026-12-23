@@ -266,10 +266,10 @@ Fighter.prototype.moveSkirt = function (dt, speed) {
   const k = this._sk || (this._sk = [0, 0, 0, 0, 0]), e = 1 - Math.exp(-dt * 24), tuck = clamp((Math.min(t1, t2) - 0.35) / 0.8, 0, 1), kn = 0.4 + 0.6 * tuck;
   const f1 = Math.max(0, lf ? t1 : t2), b0 = lf ? t2 : t1, b1 = b0 < 0 ? b0 : b0 * tuck, want = [f1, lerp(f1, Math.max(-0.2, lf ? s1 : s2), kn), b1, lerp(b1, Math.min(b1, lf ? s2 : s1), kn), tuck];
   for (let i = 0; i < 5; i++) k[i] = lerp(k[i], want[i], e);
-  const ph = G.time * (4 + speed) + this.id, sq = 1 - 0.55 * k[4];
+  const ph = G.time * (4 + speed) + this.id, sq = 1 - 0.55 * k[4], H0 = s.userData.hip || 0.15; // (how far below the belt the legs turn)
   for (let i = 0; i < a.length; i += 3) {
     const x = r[i], y = r[i + 1], z = r[i + 2], R = Math.hypot(x, z) || 1, c = z / R, w = 0.5 + 0.5 * clamp(c * 1.6, -1, 1), d = y0 - y, an = Math.atan2(x, z);
-    const A = lerp(k[2], k[0], w), B = lerp(k[3], k[1], w), hip = Math.min(d, 0.15), th = clamp(d - 0.15, 0, 0.47), sh = Math.max(0, d - 0.62), q = sh > 0 ? B : A * Math.min(1, th / 0.12);
+    const A = lerp(k[2], k[0], w), B = lerp(k[3], k[1], w), hip = Math.min(d, H0), th = clamp(d - H0, 0, 0.47), sh = Math.max(0, d - H0 - 0.47), q = sh > 0 ? B : A * Math.min(1, th / 0.12);
     const wave = Math.sin(an * 4 + ph) * 0.014 * d, off = (z * s.scale.z) * (1 - (1 - sq) * Math.min(1, d * 1.5)) + wave;
     a[i] = x * (1 - (1 - sq) * Math.min(1, d * 1.5) * 0.7) + wave * 0.6;
     a[i + 1] = y0 - hip - Math.cos(A) * th - Math.cos(B) * sh + Math.sin(q) * off;
@@ -303,7 +303,7 @@ Fighter.prototype.moveSkirt = function (dt, speed) {
       case 'gaxe': { // a long haft, one great crescent and a smaller one behind it
         set.twohand = true; rod(0.027, 0.025, -0.42, 1.52, m.wood, hold); wraps(hold, 0.03, -0.3, 0.42, 15, m.leather); put(ball(0.045), m.steel, hold, 0, 0, -0.44, { s: [1, 1, 0.8] });
         const moon = (k) => { const h = new THREE.Shape(); h.moveTo(-0.07 * k, 0); h.lineTo(-0.08 * k, 0.12 * k); h.quadraticCurveTo(-0.12 * k, 0.26 * k, -0.4 * k, 0.36 * k); h.quadraticCurveTo(-0.02, 0.56 * k, 0.38 * k, 0.34 * k); h.quadraticCurveTo(0.12 * k, 0.26 * k, 0.08 * k, 0.12 * k); h.lineTo(0.07 * k, 0); h.lineTo(-0.07 * k, 0); const g = new THREE.ExtrudeGeometry(h, { depth: 0.024, bevelEnabled: true, bevelThickness: 0.012, bevelSize: 0.014, bevelSegments: 2, curveSegments: 10 }); g.translate(0, 0, -0.012); return g; };
-        put(moon(1), m.steel, hold, 0, 0, 1.24, { r: [0, -Math.PI / 2, 0] }); put(moon(0.62), m.dark, hold, 0, 0, 1.24, { r: [0, Math.PI / 2, Math.PI] });
+        const hd = set.edge = new THREE.Group(); hold.add(hd); put(moon(1), m.steel, hd, 0, 0, 1.24, { r: [0, -Math.PI / 2, 0] }); put(moon(0.62), m.dark, hd, 0, 0, 1.24, { r: [0, Math.PI / 2, Math.PI] });
         rod(0.05, 0.05, 1.13, 1.35, m.gold, hold, 8); put(B([[0, 0.032, 0.03], [0.05, 0.036, 0.03], [0.24, 0, 0.001]]), m.steel, hold, 0, 0, 1.5); put(new THREE.OctahedronGeometry(0.036), mat(TEAM_COLORS[this.team], { roughness: 0.2 }), hold, 0.045, 0, 1.24); put(new THREE.OctahedronGeometry(0.036), mat(TEAM_COLORS[this.team], { roughness: 0.2 }), hold, -0.045, 0, 1.24);
         set.grips = [-0.25, 0.2]; set.holdTilt = -0.95; mark(hold, 1.6, 0.9); return true;
       }
@@ -330,8 +330,8 @@ Fighter.prototype.moveSkirt = function (dt, speed) {
       case 'hatchet': {
         const s = oneHand(); rod(0.021, 0.019, -0.06, 0.6, m.wood, s, 8); wraps(s, 0.022, -0.02, 0.14, 7, m.leather); put(ball(0.028), m.wood, s, 0, 0, -0.06);
         const sp = new THREE.Shape(); sp.moveTo(-0.045, 0); sp.lineTo(-0.055, 0.07); sp.quadraticCurveTo(-0.06, 0.13, -0.17, 0.19); sp.quadraticCurveTo(-0.02, 0.26, 0.1, 0.2); sp.quadraticCurveTo(0.05, 0.12, 0.045, 0.05); sp.lineTo(0.045, 0); sp.lineTo(-0.045, 0);
-        const g = new THREE.ExtrudeGeometry(sp, { depth: 0.022, bevelEnabled: true, bevelThickness: 0.008, bevelSize: 0.008, bevelSegments: 1, curveSegments: 6 }); g.translate(0, 0, -0.011); put(g, m.steel, s, 0, 0.0, 0.5, { r: [0, -Math.PI / 2, 0] });
-        put(B([[0, 0.02, 0.02], [0.1, 0, 0]]), m.steel, s, 0, -0.02, 0.5, { r: [Math.PI / 2, 0, 0] }); rod(0.034, 0.034, 0.455, 0.545, m.steel, s, 8); mark(s, 0.62, 0.15); return true;
+        const g = new THREE.ExtrudeGeometry(sp, { depth: 0.022, bevelEnabled: true, bevelThickness: 0.008, bevelSize: 0.008, bevelSegments: 1, curveSegments: 6 }); g.translate(0, 0, -0.011); const hd = set.edge = new THREE.Group(); s.add(hd); put(g, m.steel, hd, 0, 0.0, 0.5, { r: [0, -Math.PI / 2, 0] });
+        put(B([[0, 0.02, 0.02], [0.1, 0, 0]]), m.steel, hd, 0, -0.02, 0.5, { r: [Math.PI / 2, 0, 0] }); rod(0.034, 0.034, 0.455, 0.545, m.steel, s, 8); mark(s, 0.62, 0.15); return true;
       }
       case 'spear': {
         set.twohand = true; rod(0.026, 0.024, -0.72, 1.6, m.wood, hold); wraps(hold, 0.028, -0.2, 0.42, 14, m.leather); wraps(hold, 0.028, 1.34, 1.5, 6, m.gold); put(B([[0, 0.024, 0.024], [0.16, 0, 0]]), m.steel, hold, 0, 0, -0.72, { r: [0, Math.PI, 0] });

@@ -15,7 +15,7 @@ function abSwing(f, o) {
   const hits = o.hits || [o.wind || 0.2], anim = o.anim || 'slash', path = swingName(f.wid, anim);
   const optsOf = (i) => Object.assign({ kind: 'melee' }, typeof o.opts === 'function' ? o.opts(i, hits.length) : (o.opts || {}));
   const act = { kind: 'ability', grit: !!o.grit, dur: o.dur || 0.55, anim: o.anim || 'slash', moveMul: o.moveMul ?? 0.3, lockFace: true, range: o.range,
-    dash: o.lunge ? { dist: o.lunge, from: 0, to: hits[0] + 0.04 } : undefined,
+    dash: o.lunge ? { dist: o.lunge, from: 0, to: hits[0] + 0.04 } : o.push ? { dist: o.push[0], from: 0, to: o.push[1] } : undefined, // (push: [m, s] forward over the whole move)
     events: hits.map((at, i) => ({ at, fn: () => {
       if (!path) { // (spins, bashes and dagger stabs have no blade path)
         G.fx.slash(f, o.range, Math.min(o.arc, 359), o.color || 0xffffff);
@@ -24,8 +24,10 @@ function abSwing(f, o) {
       if (o.after) o.after(i);
     } }))
   };
-  act.snds = hits.map(at => swingSnd(at, o.sound || 'slash'));
+  act.snds = hits.map((at, i) => swingSnd(at, (Array.isArray(o.sound) ? o.sound[i] : o.sound) || 'slash'));
   if (path) addSweeps(f, act, { reach: o.range, dmg: o.dmg, arc: o.arc, opts: optsOf, onHit: o.onHit });
+  act.free = !!o.free; act.wide = o.wide; // free = you can roll out of it at any moment; wide = how much further the blow reaches to the sides (m) [left, right]
+  if (o.follow) act.guide = Object.assign({ to: hits[hits.length - 1] + 0.08 }, o.follow); // (turns with the camera while it lasts)
   if (o.cross) { const was = f.aimYaw; f.aimYaw = f.faceYaw = crossYaw(f, o.cross); f.startAct(act); f.aimYaw = was; } else f.startAct(act);
   return true;
 }
@@ -81,8 +83,8 @@ const EXTRA = {
       use: (f) => abSwing(f, { anim: 'slash2', range: 3, arc: 170, dmg: 110, sound: 'rapier', opts: { bleed: { dps: 30, t: 4 } } }) }
   ],
   hatchet: [
-    { name: 'Whirling Fury', cd: 14, icon: '🌪', desc: 'Spin with five quick cuts that hit everyone around you. You can move while spinning.', ai: { min: 0, max: 2.8 },
-      use: (f) => abSwing(f, { anim: 'spin', hits: [0.1, 0.2, 0.3, 0.4, 0.5], dur: 0.65, range: 2.6, arc: 360, dmg: 45, moveMul: 0.7, grit: true, sound: 'dagger' }) },
+    { name: 'Whirling Fury', cd: 14, icon: '🌪', desc: 'Four fast swipes in a row, left and right, where you look. You keep moving, and can roll out at any time.', ai: { min: 0, max: 2.6 },
+      use: (f) => abSwing(f, { anim: 'slash', hits: [0.16, 0.36, 0.56, 0.78], dur: 0.98, range: 2.5, arc: 130, dmg: [52, 52, 56, 70], moveMul: 0.7, grit: true, free: true, follow: { idle: true }, push: [1.8, 0.78], sound: 'dagger' }) },
     { name: 'Second Wind', cd: 18, icon: '❤️‍🔥', desc: 'Heal 15% of your health and shake off slows, roots, bleeds and poison.', ai: { min: 0, max: 99, noLos: true, cond: (f) => f.hp < f.maxHp * 0.55 },
       use: (f) => { G.heal(f, f, f.maxHp * 0.15); cleanse(f); G.fx.ring(f.pos, 1.5, 0xff8060); sparkle(f.pos, [0xff8060, 0xffd0a0], 10); Sfx3(f, 'heal'); return true; } },
     { name: 'Bleeding Toss', cd: 11, icon: '🩸', desc: 'Throw a jagged axe that makes the target bleed heavily for 5 s.', ai: { min: 4, max: 18 },

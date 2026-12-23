@@ -55,7 +55,7 @@ class Bot {
       const side = new V3(away.z, 0, -away.x).multiplyScalar(Math.random() < 0.5 ? 1 : -1);
       const dir = act.proj ? side : side.multiplyScalar(0.8).add(away.multiplyScalar(0.6));
       f.tryDodge(dir);
-    } else if (f.W.rmb === 'block' && !(f.wid === 'hatchet' && f.has('axegrip')) && !act.proj && Math.random() < this.d.block * 0.5) { this.blockT = rand(0.4, 0.7); }
+    } else if (rmbMode(f) === 'block' && !(f.wid === 'hatchet' && f.has('axegrip')) && !act.proj && Math.random() < this.d.block * 0.5) { this.blockT = rand(0.4, 0.7); }
   }
 
   update(dt) {
@@ -133,7 +133,7 @@ class Bot {
     // flowing like a player: a skill straight out of a light attack that hit, a weapon swap straight out of a skill that landed
     const act = f.act, fresh = act !== this.seenAct && !!act; if (fresh) { this.seenAct = act; this.flow = Math.random() < this.d.chain; }
     const landed = !!act && act.kind === 'ability' && this.flow && f.landed();
-    if (f.wids.length > 1 && (this.swapT <= 0 || landed) && (!act || landed) && f.swapCd <= 0) {
+    if (f.wids.length > 1 && (this.swapT <= 0 || landed) && (!act || landed) && f.swapCd <= 0 && !f.has('stun') && !f.reeling()) {
       const other = WEAPONS[f.wids[1 - f.wi]];
       const curR = W.atk > 10 || axes, othR = other.atk > 10 || (other.id === 'hatchet' && f.has('axegrip'));
       let want = false;
@@ -150,7 +150,9 @@ class Bot {
     // ---- right mouse ----
     if (axes) this.blockT = 0; // (throwing axes: right mouse aims, there is no block)
     if (this.blockT > 0) { this.blockT -= dt; f.rmb = true; f.faceYaw = yawTo(f.pos, t.pos); }
-    if (W.rmb === 'channel' && this.chanT > 0) { this.chanT -= dt; f.rmb = true; }
+    if (rmbMode(f) === 'channel') this.blockT = 0;
+    if (W.id === 'void' && this.chanT <= 0 && !blade && f.mana < 25 && f.hp > f.maxHp * 0.55 && d > 7 && !f.act && Math.random() < dt * 2) this.chanT = rand(0.8, 1.8);
+    if (rmbMode(f) === 'channel' && this.chanT > 0) { this.chanT -= dt; f.rmb = true; }
     if (W.id === 'life' && this.chanT <= 0 && f.mana > 30 && !f.act && G.alliesOf(f, 14).some(a => a.hp < a.maxHp * 0.7) && Math.random() < dt * 2) this.chanT = rand(1, 2);
     if (W.id === 'musket' && d > 10 && los && !hurt) f.rmb = true;
     if (axes) f.rmb = true;

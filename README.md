@@ -13,3 +13,5 @@ Each of these weapons has its own skill tree with two branches and 12 points: up
 ## Sounds
 
 The game makes most sounds itself. The files in `sfx/` were generated with Stable Audio 3 (Stability AI), plus a few recordings from the RPG Sound Pack on OpenGameArt (CC0).
+
+The human body in `js/humandata.js` is made from the Human Base Meshes by Blender Studio (CC0, public domain).

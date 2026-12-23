@@ -33,7 +33,7 @@ function guardSpin(f) {
   const sk = G.curSkill || (f.act && f.act.sk); for (const k of ['q', 'r', 'f']) if (f.kit[f.wid][k] === sk) delete f.st['fu_' + k];
   delete f.st.defiant; if (f.st.brace) f.st.brace.t = 1; // (the hits it took still count for the blow)
   const seen = new Set(); // the blade cuts each enemy as it comes past them, all the way round
-  f.startAct({ kind: 'ability', grit: true, dur: WHIRL.dur, anim: 'gspin', moveMul: 0.35, lockFace: true, range: WHIRL.r, tail: { from: WHIRL.to, mul: 1 }, snds: [swingSnd(0.15, 'heavySwing')],
+  f.startAct({ kind: 'ability', grit: true, dur: WHIRL.dur, anim: 'gspin', moveMul: 0, guide: { to: WHIRL.to }, lockFace: true, range: WHIRL.r, tail: { from: WHIRL.to, mul: 1 }, snds: [swingSnd(0.15, 'heavySwing')],
     update() {
       const th = whirlAngle(f.act ? f.act.t : 0); if (th == null) return;
       for (const e of G.enemiesOf(f)) {
@@ -142,15 +142,15 @@ WEAPONS.gsword = {
   abilities: {
     q: { name: 'Rising Crash', cd: 14, icon: '⤴', desc: 'Leap 5 m and crash down, hitting and slowing everyone where you land.', ai: { min: 3, max: 6.5 },
       use(f) { f.startAct(leapAct(f, { dist: 5.5, r: 2.7, dmg: 180, color: 0xd8e4ff, opts: { slow: { mul: 0.6, t: 2.5 } } })); return true; } },
-    r: { name: 'Steadfast Guard', quick: true, cd: 16, icon: '🛡', desc: 'Brace for 1.5 s: attacks from in front do nothing to you. Then whirl round once and cut everyone around you. Press it again to spin early, or roll out of it without the spin.', ai: { min: 0, max: 3.5 },
+    r: { name: 'Steadfast Guard', quick: true, cd: 16, icon: '🛡', desc: 'Stand your ground for 1.5 s and turn with the camera: attacks from in front do nothing to you. Then whirl round once and cut everyone around you. Press it again to spin early, or roll out of it without the spin.', ai: { min: 0, max: 3.5 },
       use(f) {
         f.addStatus('defiant', 1.6); f.st.brace = { t: 1.7, max: 1.7, n: 0 };
-        f.startAct({ kind: 'stance', dur: 1.5, anim: 'parry', moveMul: 0.3, events: [{ at: 1.42, fn: () => guardSpin(f) }] });
+        f.startAct({ kind: 'stance', dur: 1.5, anim: 'parry', moveMul: 0, guide: { to: 1.5 }, events: [{ at: 1.42, fn: () => guardSpin(f) }] });
         Sfx3(f, 'ironwill'); return true;
       }, follow: { early: true, wait: 0.25, name: 'Guard Spin', icon: '🌀', win: 1.42, max: 3.4, hold: (f) => f.act && f.act.t > 0.5 && f.st.brace && f.st.brace.n > 0, use: (f) => guardSpin(f) } },
-    f: { name: 'Driving Cuts', cd: 14, icon: '⚔', desc: 'Advance with three slashes. The last one roots enemies for 1 s.', ai: { min: 2, max: 6 },
+    f: { name: 'Driving Cuts', cd: 14, icon: '⚔', desc: 'Advance with three slashes where you look: turn the camera to turn the blade, use the movement keys to go another way, roll out at any time. The last one roots enemies for 0.8 s.', ai: { min: 2, max: 6 },
       use(f) {
-        abSwing(f, { anim: 'sweep', hits: [0.17, 0.4, 0.66], dur: 0.88, range: 3.3, arc: 130, dmg: [85, 95, 120], grit: true, sound: 'heavySwing', opts: (i) => (i === 2 ? { root: 0.8, heavy: true } : {}) });
+        abSwing(f, { anim: 'sweep', hits: [0.17, 0.4, 0.66], dur: 0.88, range: 3.3, arc: 130, dmg: [85, 95, 120], grit: true, free: true, follow: {}, sound: 'heavySwing', opts: (i) => (i === 2 ? { root: 0.8, heavy: true } : {}) });
         f.act.moveMul = 0; f.act.range = 7; f.act.dash = { dist: 5.5, from: 0, to: 0.7, dir: fwd(f.yaw), speed: 5.5 / 0.7 };
         return true;
       } }
@@ -187,18 +187,17 @@ WEAPONS.hatchet = {
   },
   heavy(f, c) { if (f.has('axegrip') && f.rmb) return axeThrow(f, 0.4 + 0.6 * c); f.startAct(meleeAct(f, { kind: 'heavy', dmg: 150 + 50 * c, wind: 0.22, dur: 0.6, anim: 'slash', range: 2.5, arc: 90, lunge: 2 })); },
   abilities: {
-    q: { name: 'Bloodrage', cd: 20, icon: '🩸', desc: 'For 8 s: +20% damage, +20% speed, and you heal a little every second.', ai: { min: 0, max: 8 },
+    q: { name: 'Bloodrage', cd: 20, icon: '🩸', desc: 'Let the beast out: for 8 s you glow red, deal +20% damage, run 20% faster and heal a little every second.', ai: { min: 0, max: 8 },
       use(f) {
-        f.addStatus('berserk', 8); G.fx.ring(f.pos, 1.6, 0xff4030); Sfx3(f, 'ironwill');
+        f.addStatus('berserk', 8); G.fx.ring(f.pos, 3.2, 0xff2010); G.fx.burst(f.chest(), 0xff2a18, 26, 6); Sfx3(f, 'ironwill');
         for (let i = 1; i <= 8; i++) G.later(i, () => { if (f.alive) G.heal(f, f, 30); });
         return true;
       } },
-    r: { name: 'Savage Leap', cd: 13, icon: '🐺', desc: 'Pounce 6 m and strike twice. The second hit slows.', ai: { min: 3, max: 7.5 },
+    r: { name: 'Savage Leap', cd: 13, icon: '🐺', desc: 'Swing the axe round like a windmill, twice, pushing forward each time (5 m in all). Both hits stagger, the second also slows. You are a little slower while the axe comes to rest.', ai: { min: 0.5, max: 5.5 },
       use(f) {
-        f.startAct({ kind: 'ability', grit: true, dur: 0.75, anim: 'leap', moveMul: 0, lockFace: true, range: 7.5, dash: { dist: 6.5, from: 0.05, to: 0.4 }, events: [
-          { at: 0.06, fn: () => { f.vy = 5.5; } },
-          { at: 0.42, fn: () => { G.fx.slash(f, 2.8, 120, 0xffc0a0); Sfx3(f, 'dagger'); G.melee(f, 2.8, 120, 100, { kind: 'melee' }); } },
-          { at: 0.58, fn: () => { G.fx.slash(f, 2.8, 120, 0xffc0a0); Sfx3(f, 'slash'); G.melee(f, 2.8, 120, 120, { kind: 'melee', slow: { mul: 0.6, t: 2 } }); } }] });
+        abSwing(f, { anim: 'mill', hits: [0.3, 0.72], dur: 1.12, range: 2.8, arc: 80, dmg: [100, 120], grit: true, follow: {}, wide: [0.12, 0.2], sound: 'heavySwing', opts: (i) => ({ stagger: true, sure: i ? 0.45 : 0.5, ...(i ? { slow: { mul: 0.6, t: 2 } } : {}) }) });
+        const a = f.act, step = (dist, from, to) => ({ dist, from, to, dir: fwd(f.yaw), speed: dist / (to - from) }); a.moveMul = 0; a.range = 5.5;
+        a.dash = step(3, 0.04, 0.3); a.then = { at: 0.42, fn: () => { if (f.act === a) a.dash = step(2, 0.42, 0.7); } }; a.tail = { from: 0.84, mul: 0.6 };
         return true;
       } },
     f: { name: 'Hurl Axe', cd: 10, icon: '🪃', desc: 'Throw your axe. The target is slowed and takes 20% more damage for 5 s.', ai: { min: 4, max: 18 },
@@ -431,7 +430,8 @@ WEAPONS.ice = {
 WEAPONS.void = {
   id: 'void', name: 'Void Gauntlet', role: 'Void Caller', pref: 10, atk: 24, rmb: 'block', mana: true, hpMul: 1.0, speed: 1.0, projSpeed: 30, icon: '🔮', color: '#b080ff',
   desc: 'Half caster, half duelist. Rift Blade turns your attacks into life-stealing sword cuts, Withering Orb weakens all it passes and Siphon Tether drains a target.',
-  rmbText: 'Block (weak)',
+  rmbText: 'Blood for mana: health turns into mana while you hold it. With Rift Blade drawn: block',
+  channel(f, dt) { return bloodMana(f, dt); },
   light(f) {
     if (f.has('voidblade')) {
       const i = f.nextCombo(2);
@@ -460,12 +460,12 @@ WEAPONS.void = {
     } }] });
   },
   abilities: {
-    q: { name: 'Rift Blade', cd: 20, mana: 25, icon: '🗡', desc: 'For 12 s your attacks become sword cuts of void energy that heal you for part of the damage.', ai: { min: 0, max: 12 },
-      use(f) { f.addStatus('voidblade', 12); G.fx.ring(f.pos, 1.5, 0xb080ff); Sfx3(f, 'voidcast'); return true; } },
-    r: { name: 'Withering Orb', cd: 14, mana: 25, icon: '🟣', desc: 'A big slow orb that goes out about 11 m through enemies: each one is slowed and takes 20% more damage for 6 s. It comes back green and sinks into the ground at your feet: a 6.5 m pool that heals you and allies by 32 a second for 4.5 s. Press again to blow it up early (4 m, 120 damage), or to drop the pool where the green orb is.', ai: { min: 3, max: 18 },
+    q: { name: 'Rift Blade', cd: 20, mana: 25, icon: '🗡', desc: 'Your attacks become sword cuts of void energy that heal you for part of the damage, and right mouse blocks. The blade drinks 7 mana a second and stays until your mana is gone.', ai: { min: 0, max: 12 },
+      use(f) { f.addStatus('voidblade', 9999); G.fx.ring(f.pos, 1.5, 0xb080ff); Sfx3(f, 'voidcast'); return true; } },
+    r: { name: 'Withering Orb', cd: 14, mana: 25, icon: '🟣', desc: 'A huge slow orb that goes out about 11 m in a straight line, through enemies, slopes and walls: each one is slowed and takes 20% more damage for 6 s. It comes back green and sinks into the ground at your feet: a 6.5 m pool that heals you and allies by 32 a second for 4.5 s. Press again to blow it up early (4 m, 120 damage), or to drop the pool where the green orb is.', ai: { min: 3, max: 18 },
       use(f) {
         f.startAct({ kind: 'ability', dur: 0.6, anim: 'stabX', moveMul: 0.3, lockFace: true, range: 20, events: [{ at: 0.25, fn: () => {
-          const d = new V3(f.aimDir.x, 0, f.aimDir.z); if (d.lengthSq() < 1e-4) d.copy(fwd(f.yaw)); shot(f, { dir: d.normalize(), model: 'orb', back: true, speed: ORB.speed, dmg: 95, radius: 2.24, life: 6, pierce: true, scale: 4, color: 0x8040e0, color2: 0x200838, opts: { rend: 6, slow: { mul: 0.7, t: 2 }, kind: 'magic' } }); Sfx3(f, 'voidcast');
+          const d = new V3(f.aimDir.x, 0, f.aimDir.z); if (d.lengthSq() < 1e-4) d.copy(fwd(f.yaw)); shot(f, { dir: d.normalize(), model: 'orb', back: true, speed: ORB.speed, dmg: 95, radius: ORB.hit, life: 6, pierce: true, scale: 4, color: 0x8040e0, color2: 0x200838, opts: { rend: 6, slow: { mul: 0.7, t: 2 }, kind: 'magic' } }); Sfx3(f, 'voidcast');
         } }] });
         return true;
       } },

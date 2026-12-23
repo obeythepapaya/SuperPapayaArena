@@ -20,10 +20,12 @@ const SWINGS = {
   slash: { w: [-0.46, 1.72, -0.06, -1.5, 1.15, 0, -0.6, -0.04], s: [[-0.4, 1.58, 0.28, -0.9, 0.6, 0, -0.3, 0.06], [-0.1, 1.3, 0.52, 0, 0, 0, 0.15, 0.16], [0.16, 1.1, 0.42, 1.1, -0.42, 0, 0.5, 0.16], [0.24, 1.04, 0.24, 1.8, -0.5, 0, 0.65, 0.1]] },
   slash2: { w: [0.2, 1.46, 0.22, 2.2, 0.3, 0, 0.65, 0], s: [[0.08, 1.42, 0.42, 1.2, 0.12, 0, 0.35, 0.06], [-0.18, 1.34, 0.54, 0, 0, 0, -0.05, 0.12], [-0.44, 1.3, 0.36, -1.1, 0, 0, -0.45, 0.08], [-0.54, 1.28, 0.14, -1.8, 0.1, 0, -0.6, 0.03]] },
   chop1: { w: [-0.36, 1.84, -0.14, -0.2, 2.3, 0, -0.5, -0.12], s: [[-0.32, 1.88, 0.16, -0.14, 1.5, 0, -0.25, 0.02], [-0.22, 1.52, 0.5, 0, 0.42, 0, 0.1, 0.2], [-0.14, 1.14, 0.5, 0.06, -0.45, 0, 0.35, 0.34], [-0.1, 1.04, 0.42, 0.1, -0.7, 0, 0.4, 0.36]] },
+  // the hatchet's windmill: down past the knee, round behind the back, over the top and down in front, one full turn for every hit (pitch runs on past a full circle)
+  mill: { w: [-0.4, 1.78, -0.16, -0.12, -3.98, 0, -0.5, -0.14], s: [[-0.32, 1.9, 0.16, -0.08, -4.78, 0, -0.25, 0.02], [-0.22, 1.52, 0.5, 0, -5.86, 0, 0.1, 0.2], [-0.16, 1.12, 0.5, 0.04, -6.75, 0, 0.35, 0.34], [-0.16, 0.98, 0.38, 0.06, -7.25, 0, 0.42, 0.38]] },
   thrust: { w: [-0.42, 1.24, -0.16, 0.12, 0.02, 0, -0.65, -0.04], s: [[-0.34, 1.3, 0.16, 0.06, 0.02, 0, -0.2, 0.06], [-0.2, 1.36, 0.5, 0, 0, 0, 0.35, 0.18], [-0.14, 1.36, 0.6, 0, 0, 0, 0.55, 0.24], [-0.15, 1.36, 0.58, 0, 0, 0, 0.5, 0.22]] }
 };
 const SWING_ALT = { sweep: 'sweep2', sweep2: 'sweep', slash: 'slash2', slash2: 'slash', stabR: 'stabL', stabL: 'stabR' };
-const SWING_MULTI_SKIP = ['spin', 'shoot', 'cast', 'throw', 'dash', 'roll', 'wheel', 'lowspin', 'axSpin', 'dashspin'];
+const SWING_MULTI_SKIP = ['spin', 'shoot', 'cast', 'throw', 'dash', 'roll', 'wheel', 'lowspin', 'axSpin', 'dashspin', 'plant'];
 // How far from the middle of the body the end of the swing reaches (m): a little past the metal, and the trail is drawn to it.
 // two = both hands on it. rest = how it is held between attacks. charge = the swing a charged heavy starts from.
 const MELEE = {
@@ -37,8 +39,9 @@ const MELEE = {
   flail: { reach: 2.5, rest: [-0.4, 1.1, 0.26, 0.15, 0.8, 0, -0.12, 0.03], charge: 'slash' }
 };
 // The path a move uses with this weapon, or null (a move with its own old-style animation: casts, shots, dagger stabs)
+const SWING_SEQ = { lungeswipe: ['poke', 'sweep'] }; // (moves made of different swings)
 function swingName(wid, anim) {
-  const m = MELEE[wid]; if (!m) return null;
+  const m = MELEE[wid]; if (!m) return null; if (SWING_SEQ[anim]) anim = SWING_SEQ[anim][0];
   if (anim === 'chop' && !m.two) return 'chop1';
   if (anim === 'rise' && !m.two) return 'rise1';
   if (anim === 'thrust' && m.two) return 'poke';
@@ -57,7 +60,7 @@ function swingSeg(a, t) {
   let i = 0; while (i < nh - 1 && t >= bnd(i + 1)) i++;
   const s0 = bnd(i), s1 = Math.max(s0 + 0.01, bnd(i + 1));
   let anim = a.anim === 'pokes' ? 'poke' : a.anim;
-  if (i % 2 === 1) anim = SWING_ALT[anim] || anim;
+  if (SWING_SEQ[anim]) anim = SWING_SEQ[anim][i] || anim; else if (i % 2 === 1) anim = SWING_ALT[anim] || anim;
   return { i, anim, t: t - s0, at: ev[i].at - s0, dur: s1 - s0 };
 }
 const poseMix = (a, b, k, out) => { for (let i = 0; i < 8; i++) out[i] = a[i] + (b[i] - a[i]) * k; return out; };
@@ -72,6 +75,11 @@ function strikePose(name, u, out) {
 // The whole move at time t: from wherever the weapon was, wind up, strike, follow through, back toward the rest pose
 function swingPose(name, t, at, dur, from, rest, out) {
   const [s0, s1] = swingWindow(at);
+  if (name === 'mill') { // (always round the same way: from wherever the axe points, down and behind; afterwards back to the plain angle)
+    const w = SWINGS.mill.w;
+    if (t < s0) { const u = clamp(t / Math.max(0.01, s0), 0, 1), k = u * u * (3 - 2 * u), p = w[4] + (((from[4] - w[4]) % TAU) + TAU) % TAU, b = Math.sin(Math.PI * u); poseMix(from, w, k, out); out[4] = p + (w[4] - p) * k; out[1] -= b * 0.42; out[2] -= b * 0.2; return out; }
+    if (t > s1) { let k = clamp((t - s1) / Math.max(0.05, dur - s1), 0, 1); k = clamp((k - 0.25) / 0.75, 0, 1); const e = SWINGS.mill.s[3].slice(); e[4] += TAU; return poseMix(e, rest, k * k * (3 - 2 * k), out); }
+  }
   if (t < s0) { const k = clamp(t / Math.max(0.01, s0), 0, 1); poseMix(from, SWINGS[name].w, 1 - Math.pow(1 - k, 2.4), out);
     if (Math.abs(SWINGS[name].w[3] - from[3]) > 1.2) out[4] += Math.sin(Math.PI * Math.min(1, k * 1.4)) * 0.6; // a big turn goes up over the shoulder, not across the front
     return out; }
@@ -90,7 +98,7 @@ const whirlAngle = (t) => { if (t < WHIRL.from) return null; const k = whirlK(t)
 function whirlTime(t) { const [s0, s1] = swingWindow(0.21); return t < WHIRL.from ? t / WHIRL.from * s0 : t < WHIRL.to ? s0 + whirlK(t) * (s1 - s0) : s1 + (t - WHIRL.to) / (WHIRL.dur - WHIRL.to) * (0.5 - s1); }
 // On a slope the blade follows the ground: a swing downhill goes down with it, uphill up. (Only while the blade points away from the body, not when it is lifted over the shoulder.)
 function slopeTilt(pose, f, reach) {
-  const up = Math.abs(pose[4]); if (up > 1.3) return pose; const a = f.yaw + pose[3], r = Math.max(1.2, reach * 0.75), dh = groundH(f.pos.x + Math.sin(a) * r, f.pos.z + Math.cos(a) * r) - groundH(f.pos.x, f.pos.z);
+  const up = Math.abs(wrapAngle(pose[4])); if (up > 1.3) return pose; const a = f.yaw + pose[3], r = Math.max(1.2, reach * 0.75), dh = groundH(f.pos.x + Math.sin(a) * r, f.pos.z + Math.cos(a) * r) - groundH(f.pos.x, f.pos.z);
   if (Math.abs(dh) > 0.05) pose[4] += clamp(Math.atan2(dh, r), -0.75, 0.75) * clamp((1.3 - up) / 0.4, 0, 1); return pose;
 }
 // The cutting line in the world for a pose: from just past the hands to the end of the reach
@@ -124,7 +132,7 @@ function addSweeps(f, a, o) {
   a.reach = Math.max(MELEE[f.wid].reach, o.reach || 0);
   a.sweeps = a.events.map((e, i) => {
     const g = swingSeg(a, e.at - 0.0005), dmg = Array.isArray(o.dmg) ? o.dmg[i] : o.dmg;
-    return { at: g.at, off: e.at - g.at, name: swingName(f.wid, g.anim), reach: a.reach, dmg, arc: o.arc, opts: o.opts(i), onHit: o.onHit, hit: new Set() };
+    return { at: g.at, off: e.at - g.at, name: swingName(f.wid, g.anim), reach: a.reach, dmg, arc: Array.isArray(o.arc) ? o.arc[i] : o.arc, opts: o.opts(i), onHit: o.onHit, hit: new Set() };
   });
 }
 function sweepOne(f, a, sw, t0, t1) {
@@ -141,7 +149,10 @@ function sweepOne(f, a, sw, t0, t1) {
     bladeLine(_sp, lerp(f.prevPos.x, f.pos.x, k), f.pos.y, lerp(f.prevPos.z, f.pos.z, k), f.yaw, reach, _ba, _bb);
     for (let j = near.length - 1; j >= 0; j--) {
       const e = near[j], c = G.capsule(e);
-      if (segToAxis(_ba, _bb, c.x, c.z, c.y0, c.y1, _bc) > c.r + pad) continue;
+      let gap = segToAxis(_ba, _bb, c.x, c.z, c.y0, c.y1, _bc) - c.r - pad;
+      if (gap > 0 && a.wide) { // (a narrow blow that forgives a little on either side: how far off to the right of the blow is the body?)
+        const off = (c.z - f.pos.z) * Math.sin(f.yaw) - (c.x - f.pos.x) * Math.cos(f.yaw); gap -= a.wide[off > 0 ? 1 : 0]; }
+      if (gap > 0) continue;
       if (Math.abs(wrapAngle(yawTo(f.pos, e.pos) - f.yaw)) > sw.arc * Math.PI / 360 + 0.5 && d2(f.pos, e.pos) > 0.9) continue;
       near.splice(j, 1); if (!Phys.los(f.pos, e.pos) || G.shielded(f, e)) continue;
       sw.hit.add(e);
@@ -154,4 +165,18 @@ function sweepOne(f, a, sw, t0, t1) {
       if (f.act !== a) return; // countered
     }
   }
+}
+
+// ---------- the edge of an axe leads the blow ----------
+// Turn of the axe head around its shaft for each swing: worked out from the swing itself, from where the blade is just before and after the hit.
+const EDGE = {};
+function edgeOf(name) {
+  if (EDGE[name] != null) return EDGE[name];
+  const a = strikePose(name, 0.42, []), b = strikePose(name, 0.58, []), tip = (p) => { const c = Math.cos(p[4]); return new THREE.Vector3(p[0] + Math.sin(p[3]) * c * 1.2, p[1] + Math.sin(p[4]) * 1.2, p[2] + Math.cos(p[3]) * c * 1.2); };
+  const v = tip(b).sub(tip(a)), m = strikePose(name, 0.5, []); v.applyQuaternion(new THREE.Quaternion().setFromEuler(new THREE.Euler(-m[4], m[3], m[5] || 0, 'YXZ')).invert());
+  return (EDGE[name] = Math.atan2(-v.x, v.y));
+}
+function turnEdge(f, dt) {
+  const a = f.act, spin = a && ['spin', 'dashspin', 'axSpin', 'gspin'].includes(a.anim), n = !a || !f.edge ? null : spin ? 'sweep' : swingName(f.wid, swingSeg(a, a.t).anim);
+  const to = n && a.kind !== 'swap' ? edgeOf(n) : Math.PI, e = f.edge.rotation; e.z = wrapAngle(e.z + wrapAngle(to - e.z) * (1 - Math.exp(-dt * (n ? 40 : 14)))); // (at rest the edge looks forward)
 }

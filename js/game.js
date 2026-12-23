@@ -95,7 +95,7 @@ G.damage = (src, tgt, amt, o) => {
     if (tgt.stamina <= 0) { tgt.stamina = 0; tgt.blocking = false; tgt.rmb = false; tgt.addStatus('stun', 1.1); G.float(tgt, 'GUARD BREAK', 'crit'); Sfx3(tgt, 'guardBreak'); }
   }
   if (tgt.has('defiant')) dmg *= 0.5;
-  if (tgt.has('fortify')) dmg *= 0.7; if (tgt.has('rend')) dmg *= 1.2; if (src.has('berserk')) dmg *= 1.2;
+  if (tgt.has('planted')) dmg *= 0.4; if (tgt.has('fortify')) dmg *= 0.7; if (tgt.has('rend')) dmg *= 1.2; if (src.has('berserk')) dmg *= 1.2;
   if (src.has('focusbuff') && o.kind === 'ranged') dmg *= 1.25;
   if (o.execute && tgt.hp < tgt.maxHp * o.execute.below) { dmg *= o.execute.mul; crit = true; }
   dmg = Math.max(1, Math.round(dmg));
@@ -113,7 +113,7 @@ G.damage = (src, tgt, amt, o) => {
   if (!blocked && !tgt.has('defiant')) {
     // flinch or stagger, or grit that shrugs it off: poise.js
     if ((o.kind === 'melee' || o.stagger || (o.kind === 'magic' && o.heavy)) && !o.noStagger) {
-      if (o.launch) tgt.takeStagger(true, o.launch); else if (grit) tgt.gritHolds(); else tgt.takeStagger(!!(o.stagger || (o.heavy && o.kind === 'melee')));
+      if (o.launch) tgt.takeStagger(true, o.launch); else if (grit) tgt.gritHolds(); else if (o.sure) tgt.takeStagger(true, o.sure); else tgt.takeStagger(!!(o.stagger || (o.heavy && o.kind === 'melee')));
     }
     if (o.stun) {
       // the same kind of control in a row gets shorter, then the target is briefly immune
@@ -192,7 +192,7 @@ const MELEE_REACH = 1.2; // melee reach bonus (user: longer melee range), also s
 G.capsule = (e) => {
   if (e.cap) return e.cap; // (a pylon)
   let top = 1.82 * MODEL_S;
-  if (e.has('down')) top = 0.55 * MODEL_S; else if (e.act && e.act.anim === 'roll') top = 1.2 * MODEL_S;
+  if (e.has('down')) top = 0.55 * MODEL_S; else if (e.act && e.act.anim === 'roll') top = 1.2 * MODEL_S; else if (e.has('stance')) top = 1.4 * MODEL_S; // (kneeling: the head is lower)
   return { x: e.pos.x, z: e.pos.z, y0: e.pos.y + 0.15 * MODEL_S, y1: e.pos.y + top, r: HIT_R };
 };
 // Ray (origin o, unit dir) against a capsule: distance along the ray where it enters, or -1.
@@ -281,8 +281,7 @@ G.firstEnemyNear = (f, r, arc) => {
 };
 
 G.hitscan = (f, dmg, range, o) => {
-  const o0 = f.chest();
-  const dir = f.aimDir.clone();
+  const ray = gunRay(f), o0 = ray.o, dir = ray.dir;
   if (o.spread) { dir.x += rand(-1, 1) * o.spread; dir.y += rand(-1, 1) * o.spread; dir.z += rand(-1, 1) * o.spread; dir.normalize(); }
   let tEnd = range, hit = null;
   tEnd = Phys.ray3(o0, dir, range).t; // walls, crates and the ground stop the ball
@@ -291,11 +290,11 @@ G.hitscan = (f, dmg, range, o) => {
     if (t >= 0 && t < tEnd) { tEnd = t; hit = e; }
   }
   const end = o0.clone().addScaledVector(dir, tEnd);
-  const tip = f.tipPos(); G.fx.tracer(tip, end); G.fx.shot(tip, dir, 1);
+  const tip = f.tipPos(); const rc = o.over ? ROUND.overload : o.burn && f.wid === 'musket' ? ROUND.emberload : 0; G.fx.tracer(tip, end, rc); G.fx.shot(tip, dir, o.big ? 2 : 1, rc); if (o.big) { G.fx.ring(f.pos, 1.3, 0xffffff); G.fx.dust(f.pos.clone()); }
   G.fx.burst(end, hit ? 0xff5040 : 0xd8c8a0, 6, 3);
   Sfx3(f, o.over ? 'gunHeavy' : o.burn ? 'gunEmber' : f.has('stance') ? 'gunRapid' : o.shot && f.aimHeld > 0.45 ? 'gunAimed' : 'gunshot');
   f.kick = o.over ? 1.9 : o.burn ? 1.25 : 1; // (a heavier charge throws the gun back harder)
-  if (f === G.player) G.shake = Math.min(1, G.shake + (o.over ? 0.34 : 0.12));
+  if (f === G.player) G.shake = Math.min(1, G.shake + (o.over || o.big ? 0.34 : 0.12));
   if (hit) {
     if (o.falloff && tEnd > 20) dmg *= lerp(1, 0.7, clamp((tEnd - 20) / 25, 0, 1)); // long shots lose punch
     const cap = G.capsule(hit);
@@ -313,7 +312,9 @@ G.projectile = (f, o) => {
   // a thrown axe flies along the crosshair's own line, not just toward the point behind it: it leaves the hand, comes onto that line within the first 7 m
   // and from there only falls below it (o.gravity)
   const vel = dir.clone().multiplyScalar(o.speed); let join = null;
-  if (o.cross && f.aimRay) {
+  if (o.lob && f.aimPoint) { // thrown in a small arc that comes down exactly where the crosshair is (o.lob = how far at most)
+    const to = f.aimPoint.clone().sub(p); if (to.length() > o.lob) to.setLength(o.lob); const T = Math.max(0.1, to.length() / o.speed); vel.copy(to).divideScalar(T); vel.y += 0.5 * (o.gravity || 0) * T; dir.copy(to).normalize();
+  } else if (o.cross && f.aimRay) {
     const ray = f.aimRay, far = f.aimPoint.clone().sub(p).dot(ray);
     if (far > 1.2) { const T = Math.min(far, 7) / o.speed, side = f.aimPoint.clone().addScaledVector(ray, -far).sub(p).divideScalar(T); dir.copy(ray); vel.copy(ray).multiplyScalar(o.speed).add(side); join = { t: T, v: side }; }
   } else if (o.cross && o.gravity && f.ctrl && f.ctrl.target) { vel.y += o.gravity * d2(f.pos, f.ctrl.target.pos) / (2 * o.speed); } // (bots aim over the drop)
@@ -591,7 +592,7 @@ function startMatch() {
   G.fighters = [];
   const names = shuffle(BOT_NAMES.slice());
   const quick = Net.q ? Net.q.mode : G.soloQuick || 0, n = G.world ? WAR.size : quick || G.teamSize; G.flip = false;
-  G.practice = n === 0; G.dpsLog = []; G.dpsTotal = 0;
+  G.practice = n === 0; G.noCds = false; G.dpsLog = []; G.dpsTotal = 0;
   G.ffa = n === 8; // free-for-all: 8 fighters, everyone on their own
   G.war = n === WAR.size; G.map = useMap(scene, G.war ? 'war' : quick ? 'temple' : G.mapPick || 'temple');
   const p = new Fighter(0, G.playerWeapons.slice(), Net.isHost ? Net.name : 'You', true); G.player = p; p.human = true;
@@ -615,7 +616,7 @@ function startMatch() {
   } else if (emptyWar()) { // (no connection: alone on the field)
     for (let i = 1; i < n; i++) allies.push(vacant(0)); for (let i = 0; i < n; i++) enemies.push(vacant(1));
   } else if (G.practice) {
-    enemies.push(new Fighter(1, ['sns'], 'Training Dummy', false));
+    enemies.push(new Fighter(1, ['sns'], 'Training Dummy', false), new Fighter(1, ['ice'], COOL_NAME(false), false)); enemies[1].coolDummy = true;
   } else {
     const used = new Set([G.playerWeapons[0]]);
     for (let i = 1; i < n; i++) allies.push(new Fighter(0, botLoadout(used), names.pop(), false));
@@ -671,10 +672,10 @@ function startRound() {
     f.safeT = 0;
     if (f.ctrl) f.ctrl.reset();
   });
-  if (G.practice) { const d = G.fighters[1]; d.reset(new V3(0, 0, -10), 0); G.player.reset(new V3(0, 0, -16.2), 0); }
+  if (G.practice) { const d = G.fighters[1]; d.reset(new V3(0, 0, -10), 0); const c = G.fighters[2]; if (c) c.reset(new V3(...COOL_AT), 0); G.player.reset(new V3(0, 0, -16.2), 0); }
   G.camYaw = G.player.yaw; G.camPitch = 0.22; G.playerTarget = null;
   G.roundTime = G.war ? warTime() : G.ROUND_LEN; G.state = 'countdown'; G.stateT = 3.5; G.lastTick = 4;
-  if (G.practice) { G.camYaw = 0; G.msg('PRACTICE', 'The dummy never fights back · potions refill · Esc to leave', 3.4); }
+  if (G.practice) { G.camYaw = 0; G.msg('PRACTICE', 'The dummies never fight back · hit the Cooldown Dummy on your left to turn cooldowns off · Esc to leave', 3.4); }
   else if (G.war) G.msg(warName(), warRules(), 3.4);
   else G.msg('ROUND ' + G.round, G.ffa ? `Free for all · last one standing · first to ${G.WIN_ROUNDS}` : `${G.scores[0]} - ${G.scores[1]}  ·  first to ${G.WIN_ROUNDS}`, 3.4);
   if (Net.isHost) Net.roundStart();
@@ -690,9 +691,18 @@ class Dummy {
     if (G.time - (f.lastHitT || 0) > 3 && f.hp < f.maxHp) { f.hp = f.maxHp; f.st = {}; }
   }
 }
+// The cooldown dummy: hit it and your skills have no cooldown, hit it again and they are back to normal. (A skill that hits several times counts once.)
+const COOL_AT = [9, 0, -16], COOL_NAME = (on) => 'Cooldown Dummy: ' + (on ? 'COOLDOWNS OFF' : 'hit me');
+G.coolHit = (d) => {
+  const was = d.coolT; d.coolT = G.time; if (was != null && G.time - was < 1) return;
+  G.noCds = !G.noCds; d.name = COOL_NAME(G.noCds); const el = document.querySelector('#pl_' + d.id + ' .plName'); if (el) el.textContent = d.name;
+  G.msg(G.noCds ? 'COOLDOWNS OFF' : 'COOLDOWNS ON', G.noCds ? 'Hit the dummy again for normal cooldowns' : 'Back to normal', 1.8); G.fx.ring(d.pos, 1.8, G.noCds ? 0x40ff80 : 0x60a8ff); Sfx.play('tick', 1);
+};
+G.noCooldowns = (f) => { for (const w in f.cdsBy) for (const k in f.cdsBy[w]) f.cdsBy[w][k] = 0; };
 // practice: the dummy can't die, and the damage meter records your hits
 G.practiceHit = (src, tgt, dmg) => {
   if (!G.practice) return;
+  if (tgt.coolDummy) { tgt.lastHitT = G.time; tgt.hp = Math.max(tgt.hp, 1); if (src === G.player) G.coolHit(tgt); return; }
   if (src === G.player) { G.dpsLog.push({ t: G.time, d: dmg }); G.dpsTotal += dmg; G.lastHitDmg = dmg; }
   if (tgt.isDummy) { tgt.lastHitT = G.time; if (tgt.hp <= 0) tgt.hp = tgt.maxHp; }
 };
@@ -741,6 +751,7 @@ function scoreTable() {
 function showBoard(on) { const b = $('board'); if (on) b.innerHTML = `${G.world && G.state === 'roundEnd' ? `<div class="bdH"><b>${G.lastWin} ${G.scores[0]} - ${G.scores[1]}</b> · next war in <span id="bdT">${Math.max(0, Math.ceil(G.stateT))}</span> s</div>` : ''}<table class="sb">${scoreTable()}</table>`; b.classList.toggle('big', !!G.war); b.classList.toggle('hidden', !on); }
 
 // ================= input =================
+const HEAVY = { from: 0.22, full: 0.82 }; // how long the button is held (s): from here a light heavy attack, from there the full one, which comes by itself
 const keys = {}; const mouse = { l: false, r: false, lDown: 0 };
 function lockPointer() { const c = renderer.domElement; if (c.requestPointerLock) { try { const r = c.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (e) { } } }
 function playing() { return G.state === 'fight' || G.state === 'countdown' || G.state === 'roundEnd'; }
@@ -862,6 +873,7 @@ function playerControl(dt) {
   computeAim(f);
   f.rmb = mouse.r;
   if (!f.W.autoFire && mouse.l) { const held = G.time - mouse.lDown; f.charging = held > 0.22 && !f.act && !f.has('stun') && !f.has('stagger'); if (f.has('stagger') || (f.axeCd > 0 && shotWaits(f))) { mouse.lDown = G.time; f.charging = false; } } // (a hit you have no grit for starts the charge over)
+  if (f.charging && mouse.l && G.time - mouse.lDown >= HEAVY.full) { mouse.l = false; f.charging = false; f.press('heavy', 1); } // fully charged: it strikes by itself
   f.prep = mouse.l && !f.W.autoFire && !f.act; // the weapon goes back the moment the button is pressed
   if (Net.isClient) { Net.sendInput(f, mouse.l); return; } // a friend's screen: the host runs the fight
   if (f.W.autoFire && mouse.l) f.tryLight();
@@ -996,21 +1008,22 @@ const FX = {
   rend:      { icon: '💔', name: 'Armor broken', bad: true, val: () => '+20%', tip: () => '20% more damage taken' },
   brace:     { icon: '🛡', name: 'Calamity Guard', val: () => 'immune', tip: () => 'no damage from in front' },
   defiant:   { icon: '🗿', name: 'Unbreakable', val: () => '-50%', tip: () => 'half damage taken, no stuns/roots/knockback' },
+  planted:   { icon: '🗡️', name: 'Standing firm', val: () => '-60%', tip: () => '60% less damage taken' },
   fortify:   { icon: '🔰', name: 'Fortified', val: () => '-30%', tip: () => '30% less damage taken' },
   berserk:   { icon: '😡', name: 'Frenzy', val: () => '+20%', tip: () => '20% more damage and speed' },
   focusbuff: { icon: '👁', name: 'Focused', val: () => '+25%', tip: () => '25% more ranged damage' },
   empower:   { icon: '⚡', name: 'Empowered', val: s => `+${Math.round((s.mul - 1) * 100)}%`, tip: s => `next hit +${Math.round((s.mul - 1) * 100)}% damage` },
   vanish:    { icon: '👻', name: 'Invisible', val: () => '+30%', tip: () => 'hidden from enemies, 30% faster' },
-  stance:    { icon: '◎', name: 'Deadeye', val: () => 'rapid', tip: () => 'shots without reload, rooted' },
+  stance:    { icon: '◎', name: 'Deadeye', val: (s) => s.n + ' left', tip: () => 'shots without reload; roll to get out' },
   riposte:   { icon: '↺', name: 'Counter stance', val: () => 'parry', tip: () => 'the next hit is countered' },
   tomb:      { icon: '⛄', name: WORK_NAMES['Frozen Shell'] || 'Frozen Shell', val: () => '-100%', tip: () => 'immune to all damage' },
-  voidblade: { icon: '🗡', name: 'Rift Blade', val: () => 'leech', tip: () => 'melee attacks heal you' },
+  voidblade: { icon: '🗡', name: 'Rift Blade', val: () => 'leech', tip: () => 'melee attacks heal you, until your mana is gone', noTimer: true },
   fury:      { icon: '🔥', name: 'Fury', val: () => '+15%', tip: () => '15% more damage dealt, 5% more taken' },
   guard:     { icon: '🏰', name: 'Guard', val: () => '-18%', tip: () => '18% less damage taken, hits heal you' },
   might:     { icon: '💪', name: 'Might', val: s => `+${Math.round((s.mul - 1) * 100)}%`, tip: s => `${Math.round((s.mul - 1) * 100)}% more damage` },
   haste:     { icon: '💨', name: 'Haste', val: s => `+${Math.round((s.mul - 1) * 100)}%`, tip: s => `${Math.round((s.mul - 1) * 100)}% faster` },
-  overload:  { icon: '💣', name: 'Overcharged', val: () => '+60%', tip: () => 'the next shot deals 60% more', noTimer: true },
-  emberload: { icon: '🔥', name: 'Ember round', val: () => 'burn', tip: () => 'the next shot sets the target on fire', noTimer: true },
+  overload:  { icon: '💣', name: WORK_NAMES['Overcharge'] || 'Overcharged', val: () => '+60%', tip: () => 'the next shot deals 60% more', noTimer: true },
+  emberload: { icon: '🔥', name: WORK_NAMES['Ember Load'] || 'Ember round', val: () => 'burn', tip: () => 'the next shot sets the target on fire', noTimer: true },
   answer:    { icon: '↩️', name: 'Answer', val: () => 'heal', tip: () => 'hits heal you for 15%' },
   resolve:   { icon: '🛡', name: 'Counter Attack', val: s => `+${4 * s.n}%`, tip: s => `${4 * s.n}% more damage` },
   rhythm:    { icon: '🥁', name: 'Rhythm', val: s => `+${4 * s.n}%`, tip: s => `${4 * s.n}% more damage` },
@@ -1191,7 +1204,8 @@ function updateHud(dt) {
   const axeWait = f.axeCd > 0 && shotWaits(f);
   $('reload').style.display = ((f.W.autoFire && f.reload > 0) || axeWait) && f.alive ? 'block' : 'none'; if (axeWait) $('reloadFill').style.width = clamp(1 - f.axeCd / (castMode(f) ? CAST_WAIT : AXE_WAIT).quick, 0, 1) * 100 + '%';
   if (f.W.autoFire) $('reloadFill').style.width = (1 - f.reload / (f.W.reloadTime || RELOAD)) * 100 + '%';
-  $('cross').classList.toggle('ads', f.aiming);
+  { const n = f.alive && f.has('stance') ? f.st.stance.n || 0 : 0, el = $('shots'); if (el._n !== n) { el._n = n; el.style.display = n ? 'flex' : 'none'; el.innerHTML = n ? `<b>${n}</b>` + Array.from({ length: FOCUS_SHOTS }, (_, i) => `<i${i < n ? ' class="on"' : ''}></i>`).join('') : ''; } } // (rounds left while kneeling)
+  $('cross').classList.toggle('blocked', gunBlocked(f)); $('cross').classList.toggle('ads', f.aiming);
   $('cross').classList.toggle('steady', f.aiming && f.aimHeld > 0.45);
   // big warning text only for what stops you acting; everything else is in the buff/debuff boxes
   const sts = [];
@@ -1303,7 +1317,7 @@ function update(dt) {
     playerControl(dt);
     for (const f of G.fighters) if (f.ctrl) f.ctrl.update(dt);
     if (!G.practice) G.roundTime -= dt;
-    else { const pl = G.player; if (pl.potions < 3 && pl.potionCd <= 0) pl.potions = 3; if (pl.hp < pl.maxHp * 0.3) pl.hp = pl.maxHp; }
+    else { const pl = G.player; if (pl.potions < 3 && pl.potionCd <= 0) pl.potions = 3; if (pl.hp < pl.maxHp * 0.3) pl.hp = pl.maxHp; if (G.noCds) G.noCooldowns(pl); }
   } else if (G.player) { G.player.moveDir.set(0, 0, 0); for (const f of G.fighters) { f.moveDir.set(0, 0, 0); f.rmb = false; } }
   for (const f of G.fighters) if (!f.gone) f.update(dt);
   updateProjectiles(dt); updateHazards(dt);
@@ -1346,16 +1360,15 @@ function updateProjectiles(dt) {
     if (p.o.back) orbFly(p, dt);
     p.vel.y -= (p.o.gravity || 0) * dt;
     var prev = p.pos.clone();
-    let wall = false; { const L = p.vel.length() * dt; if (L > 1e-5) { const q = Phys.ray3(prev, p.vel.clone().multiplyScalar(dt / L), L); if (q.what) { wall = true; p.pos.addScaledVector(p.vel, dt * Math.max(0, q.t - 0.04) / L); } else p.pos.addScaledVector(p.vel, dt); } }
+    let wall = false; { const L = p.vel.length() * dt; if (L > 1e-5) { const q = p.o.back ? {} : Phys.ray3(prev, p.vel.clone().multiplyScalar(dt / L), L); if (q.what) { wall = true; p.pos.addScaledVector(p.vel, dt * Math.max(0, q.t - 0.04) / L); } else p.pos.addScaledVector(p.vel, dt); } }
     if (p.join && !wall && (p.join.t -= dt) <= 0) { p.vel.sub(p.join.v); p.pos.addScaledVector(p.join.v, p.join.t); p.join = null; } // (on the crosshair's line now)
     p.mesh.position.copy(p.pos); p.wall = wall;
     if (!isBall(p.o.model)) flyTurn(p.mesh, p.vel);
     else { p.trail -= dt; if (p.trail <= 0) { p.trail = 0.02; Net.mute++; G.fx.particle(p.pos, new V3(rand(-0.5, 0.5), rand(0, 1), rand(-0.5, 0.5)), pick([p.o.color, p.o.color2 || 0xffb040]), (p.o.model === 'bomb' ? 0.045 : 0.1) * (p.o.scale || 1), 0.3, -1); Net.mute--; } }
     }
-    if (p.o.back && !p.ret && (p.wall || Phys.inside(p.pos.x, p.pos.z, p.pos.y, p.o.radius * 0.4))) { p.pos.copy(prev); orbTurn(p); p.wall = false; } // (a wall sends it back early)
     let dead = p.life <= 0;
     if (p.stuck) { if (!dead) continue; }
-    if (!dead && (p.wall || Phys.inside(p.pos.x, p.pos.z, p.pos.y, p.o.radius * 0.4) || p.pos.y < groundH(p.pos.x, p.pos.z))) { dead = true; if (!p.wall) p.snag = prev; p.wall = true; }
+    if (!dead && !p.o.back && (p.wall || Phys.inside(p.pos.x, p.pos.z, p.pos.y, p.o.radius * 0.4) || p.pos.y < groundH(p.pos.x, p.pos.z))) { dead = true; if (!p.wall) p.snag = prev; p.wall = true; }
     if (dead && p.o.trap) { p.o.trap = false; G.trapLand(p.owner, prev, p.sk); scene.remove(p.mesh); G.projectiles.splice(i, 1); continue; }
     if (dead && p.o.stick && !p.stuck && p.life > -1) { dead = false; p.stuck = { on: null }; p.life = p.o.stick; p.vel.set(0, 0, 0); p.pos.copy(prev); Sfx3At(p.pos, 'trapSet'); continue; }
     if ((!dead || (p.wall && p.life > 0)) && !p.ret) { // (someone right in front of the wall still gets hit; an orb on its way back heals instead: orbFly)

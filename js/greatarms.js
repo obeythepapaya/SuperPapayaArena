@@ -26,6 +26,20 @@ Object.assign(Effects.prototype, {
     for (let i = 0; i < 6; i++) this.particle(new V3(p.x, y + 0.2, p.z), new V3(rand(-2.4, 2.4), rand(2.5, 5), rand(-2.4, 2.4)), pick([0x8d8272, 0xb8ab94]), rand(0.05, 0.1), 0.6, 12, false);
     this.smoke(new V3(p.x, y + 0.2, p.z), 1, 0.5);
   },
+  // A crater: a sunken dark floor with a sharp glowing rim and broken slabs along it, cracks running through it; the light in it swells until it bursts after `wait` s
+  crater(p, r, wait) {
+    const y = groundH(p.x, p.z), at = { x: p.x, z: p.z }, dur = wait + 1.5, lay = (ri, ro, m, up, n) => { const q = new THREE.Mesh(groundRing(at, ri, ro, n || 1, 72), m); q.rotation.x = -Math.PI / 2; q.position.set(p.x, y + up, p.z); return q; };
+    const dm = this.mat(0x0b0705, 0, false), gm = this.mat(0xff9a30, 0), em = this.mat(0xffdc8a, 0), late = (t) => (t < wait ? 1 : Math.max(0, 1 - (t - wait) / 1.5)), pop = (t) => Math.min(1, t / 0.07);
+    this.add(lay(0.01, r, dm, 0.035, 12), dur, (e, u) => { const t = u * dur; dm.opacity = 0.5 * pop(t) * late(t); }, true);
+    this.crack(p, r, 0xffa030, dur); this.crack(p, r * 0.97, 0xffd070, dur);
+    this.add(lay(0.01, r, gm, 0.055, 12), wait + 0.12, (e, u) => { gm.opacity = 0.05 + 0.26 * u * u; }, true); // (the warning: it gets brighter up to the burst)
+    this.add(lay(r - 0.13, r, em, 0.09), dur, (e, u) => { const t = u * dur; em.opacity = (t < wait ? 0.75 + 0.25 * Math.sin(t * 30) : 0.9 * late(t)) * pop(t); }, true);
+    if (!this._slabM) { this._slabM = [0x2b251e, 0x352e26, 0x211c17].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.95, flatShading: true })); this._slabG = new THREE.BoxGeometry(1, 1, 1); this._slabM.forEach(m => (m.userData.keep = true)); }
+    const g = new THREE.Group(); for (let i = 0; i < 16; i++) { const a = i / 16 * TAU + rand(-0.12, 0.12), d = r * rand(0.93, 1.02), q = new THREE.Mesh(this._slabG, this._slabM[i % 3]), x = p.x + Math.sin(a) * d, z = p.z + Math.cos(a) * d; q.scale.set(rand(0.4, 0.75), 0.14, rand(0.3, 0.5)); q.rotation.set(-rand(0.35, 0.7), a, rand(-0.15, 0.15), 'YXZ'); q.position.set(x, groundH(x, z) + 0.08, z); q.castShadow = true; g.add(q); }
+    this.add(g, dur, (e, u) => { const t = u * dur; g.position.y = -0.35 * (1 - pop(t)) - (t > dur - 0.5 ? (t - dur + 0.5) * 0.8 : 0); }, true);
+    for (let i = 0; i < 12; i++) { const a = rand(0, TAU), d = r * rand(0.1, 0.6); this.particle(new V3(p.x + Math.sin(a) * d, y + 0.1, p.z + Math.cos(a) * d), new V3(Math.sin(a) * 1.5, rand(2, 4), Math.cos(a) * 1.5), pick([0x8d8272, 0xb8ab94, 0x6f6658]), rand(0.05, 0.11), 0.6, 12, false); }
+    this.dust(p);
+  },
   // Three waves that roll out to the real edge of the blow, over broken ground
   quake(p, r) {
     const y = groundH(p.x, p.z); this.crack(p, r, 0xffb060, 1.8); this.dust(p);

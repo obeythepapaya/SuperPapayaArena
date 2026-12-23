@@ -59,7 +59,7 @@ const Net = (() => {
     evs.push([type, ...args.map(enc)]);
   };
   // every visual effect call made on the host is repeated on friends' screens (only the outer call: an explosion's own sparks come with it)
-  const FXN = ['particle', 'burst', 'slash', 'cone', 'ring', 'explosion', 'tracer', 'shot', 'tell', 'gritHit', 'telegraph', 'pillar', 'flame', 'smoke', 'dust', 'heal', 'zone', 'spike', 'blizzard', 'tether', 'rift', 'howl', 'crack', 'rocks', 'quake', 'whirl', 'vortex', 'chain', 'shards', 'healPool', 'pylonHit', 'iceCrust', 'megaSpike', 'hail'];
+  const FXN = ['particle', 'burst', 'slash', 'cone', 'ring', 'explosion', 'tracer', 'shot', 'tell', 'gritHit', 'telegraph', 'pillar', 'flame', 'smoke', 'dust', 'heal', 'zone', 'spike', 'blizzard', 'tether', 'rift', 'howl', 'crack', 'rocks', 'quake', 'crater', 'whirl', 'vortex', 'chain', 'shards', 'healPool', 'pylonHit', 'iceCrust', 'megaSpike', 'hail'];
   let depth = 0;
   for (const m of FXN) {
     const orig = Effects.prototype[m]; if (!orig) continue;
@@ -781,6 +781,11 @@ const Net = (() => {
         q.look = now + 2500; const r = (rooms(q.mode) || []).filter(x => x.k < q.k && x.free > 0 && okRoom(q.mode, x.k))[0]; if (r) { const m = q.mode; leave(); N.findMatch(m, { k: r.k, note: 'Found somebody, joining…' }); return; }
       }
       if (now > q.at) startMatch(); return;
+    }
+    // the same while you only fight bots: a duel is left at once, a 3v3 between two rounds (seen twice in a row, so nobody is pulled out for a place that has just closed)
+    if (!qPeer && q.k && !hf().length && now > (q.look || 0) && G.state === (q.mode === 1 ? 'fight' : 'roundEnd')) {
+      q.look = now + 2500; const r = (rooms(q.mode) || []).find(x => x.k < q.k && x.free > 0 && okRoom(q.mode, x.k)), m = q.mode;
+      if (r && q.seen === r.k) { leave(); toMenu(); N.findMatch(m, { k: r.k, note: 'Found a real player, joining…' }); return; } q.seen = r ? r.k : 0; if (r && m === 3) q.look = now + 600;
     }
     if (q.redo && now > q.redo) { // duel: somebody came or left
       q.redo = 0; if (hf().length) startMatch(); else { q.next = 0; q.at = now + Q_WAIT; toMenu(); } return;

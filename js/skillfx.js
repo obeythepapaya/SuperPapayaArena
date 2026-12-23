@@ -13,7 +13,7 @@ const SKILLFX = {
   gsword_1: { col: 0x5ab4ff, map: { ironwill: 'sk_guard', heavySwing: 'sk_counter' } },
   gsword_8: { col: 0xff6a5a, map: { stab: 'sk_impale' } },
   gsword_9: { col: 0xffd36b, cue: 'sk_roarUp', map: { slam: 'sk_earth' } },
-  hatchet_0: { col: 0xff4030, flo: ['roar', 0.6], map: { ironwill: 'sk_blood' } },
+  hatchet_0: { col: 0xff4030, flo: ['roar', 0.9], map: { ironwill: 'sk_blood' } },
   hatchet_1: { col: 0xff8a4a, cue: 'sk_pounce' },
   hatchet_3: { col: 0xffb070, map: { dagger: 'sk_whirl' } },
   hatchet_2: { col: 0xffc048, pose: 'thHurl', map: { javelin: 'sk_axe' } },
@@ -32,15 +32,15 @@ const SKILLFX = {
   sns_3: { col: 0xffd36b, map: { block: 'sk_gong' } },
   sns_0: { col: 0x7fb4ff, map: { charge: 'sk_bulwark' } },
   sns_2: { col: 0xffe07a, flo: ['will', 0.55], map: { ironwill: 'sk_will' } },
-  musket_6: { col: 0xffc060, flo: ['ram', 0.6], map: { reload: 'sk_powder' } },
-  musket_7: { col: 0xff6a1a, flo: ['flint', 0.5], map: { reload: 'sk_flint' } },
+  musket_6: { col: 0xff0a1e, flo: ['ram', 0.6], map: { reload: 'sk_powder' } },
+  musket_7: { col: 0x2cff4a, flo: ['flint', 0.5], map: { reload: 'sk_flint' } },
   musket_2: { col: 0x9fffe0, flo: ['brace', 0.35], map: { focus: 'sk_deadeye' } },
   musket_1: { col: 0xc0c8d0, map: { trapSet: 'sk_trap' } },
   musket_8: { col: 0xffe04a, map: { swing: 'sk_fuse', trapSet: 'sk_ticking' } },
   musket_9: { col: 0xffffff, map: { gunshot: 'sk_repel' } },
   void_0: { col: 0xc060ff, flo: ['unsheathe', 0.5], map: { voidcast: 'sk_riftBlade' } },
   void_6: { col: 0x7030d0, pose: 'vOpen', map: { voidcast: 'sk_riftGround' } },
-  void_7: { col: 0xb080ff, pose: 'vScream', cue: 'sk_inhale', map: { voidcast: 'sk_scream' } },
+  void_7: { col: 0xb080ff, pose: 'vScream', map: { voidcast: 'sk_scream' } },
   void_1: { col: 0x8a50ff, pose: 'vOrb', map: { voidcast: 'sk_orb', meteor: 'sk_voidBoom', boom: 'sk_voidBoom' } },
   void_2: { col: 0xff60d0, pose: 'vTether', map: { voidcast: 'sk_tether' } },
   void_8: { col: 0xe060c0, pose: 'vClaw', map: { voidcast: 'sk_rip' } },
@@ -108,7 +108,12 @@ const skillSound = (name) => { const s = G.curSkill && SKILLFX[G.curSkill.id]; r
     sk_roarUp: (S, d, t) => { growl(S, d, t, 0.45, 70, 150, 0.2, 0.25); },
     sk_earth: (S, d, t) => { thud(S, d, t, 95, 1.1); growl(S, d, t, 0.8, 120, 48, 0.24, 0.02); N(S, d, t + 0.03, 0.9, 420, 60, 0.7, 0.02, 1, 'lowpass'); crackle(S, d, t + 0.05, 9, 0.4, 700, 2400, 0.16); },
     // ---- hatchets: wood, breath and turning axes ----
-    sk_blood: (S, d, t) => { growl(S, d, t, 0.75, 105, 165, 0.26, 0.12); for (const k of [0.1, 0.28, 0.72, 0.9]) O(S, d, t + k, 0.14, 68, 40, 0.5); },
+    // a beast let loose: a breath in, then a rough roar that opens up and sinks away (two voices close together make it rattle), and its breath after it
+    sk_blood: (S, d, t) => {
+      N(S, d, t, 0.2, 500, 1500, 0.4, 0.14, 1.2); O(S, d, t + 0.14, 0.2, 88, 46, 0.4);
+      const h = S.hot(d, 2.2, 0.8), r = t + 0.16; for (const [m, v] of [[1, 1], [1.23, 0.9], [1.52, 0.6], [2.04, 0.4]]) { O(S, h, r, 0.32, 105 * m, 215 * m, 0.17 * v, 'sawtooth', 0.05, 1300); O(S, h, r + 0.24, 0.95, 215 * m, 82 * m, 0.17 * v, 'sawtooth', 0.06, 1000); }
+      N(S, d, r, 1.1, 900, 420, 0.8, 0.12, 1.1); N(S, d, r + 0.05, 0.8, 2300, 1100, 0.3, 0.1, 1.4); for (let i = 0; i < 9; i++) N(S, d, r + 0.55 + i * 0.055, 0.05, 520 - i * 25, 300, 0.45 * (1 - i / 11), 0.004, 1.5);
+    },
     sk_pounce: (S, d, t) => { growl(S, d, t, 0.2, 170, 240, 0.14, 0.03); N(S, d, t + 0.05, 0.36, 500, 1500, 0.35, 0.15, 0.9); },
     sk_whirl: (S, d, t) => { const n = Math.min(4, count('whirl', t, 0.4)), k = 1 + n * 0.16; N(S, d, t, 0.13, 700 * k, 2600 * k, 0.75, 0.05, 1.8); },
     sk_axe: (S, d, t) => { whup(S, d, t, 6, 0.075, 820, 0.7); thud(S, d, t, 150, 0.2); },
@@ -198,7 +203,7 @@ const skillSound = (name) => { const s = G.curSkill && SKILLFX[G.curSkill.id]; r
     sk_hoar: (S, d, t) => { O(S, d, t, 0.4, 170, 42, 0.8, 'sine', 0.002); N(S, d, t, 0.5, 6500, 1500, 0.6, 0.003, 1.2); crackle(S, d, t + 0.03, 16, 0.5, 1800, 5200, 0.3); glass(S, d, t + 0.05, 8, 0.05, 2200, 4600, 0.07); }
   });
   // levels, from measuring each one, so that no skill is lost in the noise of a fight and none drowns the others
-  const LV = { cuts: 1.4, rend: 1.8, reap: 1.6, guard: 0.83, counter: 0.73, impale: 1.1, roarUp: 0.83, earth: 0.62, blood: 0.62, pounce: 1.3, whirl: 6.4, axe: 2.5, axeFast: 6.5, axeRot: 1.6, draw: 3.6, spearThrow: 4.9, scrape: 0.94, wheel: 2.7, wheelHit: 5.1, rush: 0.62, flurry: 3.7, vault: 0.8, cyclone: 4.4, edge: 3.5, leap: 1.3, leapHit: 0.83, gong: 0.62, bulwark: 0.62, will: 0.77, powder: 0.62, flint: 3, deadeye: 0.97, trap: 0.99, fuse: 3.5, ticking: 1.2, riftBlade: 0.8, riftGround: 0.62, inhale: 4.6, scream: 0.78, orb: 0.93, tether: 1, rip: 2.8, bubble: 0.62, embers: 3.4, cometUp: 0.62, comet: 0.68, inhaleFire: 6, combust: 0.62, emberDash: 1.8, bolt: 2.1, rime: 3.2, wind: 6.5, blizzard: 3.7, shards: 3, totem: 0.69, shell: 0.62, hoar: 0.62 };
+  const LV = { cuts: 1.4, rend: 1.8, reap: 1.6, guard: 0.83, counter: 0.73, impale: 1.1, roarUp: 0.83, earth: 0.62, blood: 0.88, pounce: 1.3, whirl: 6.4, axe: 2.5, axeFast: 6.5, axeRot: 1.6, draw: 3.6, spearThrow: 4.9, scrape: 0.94, wheel: 2.7, wheelHit: 5.1, rush: 0.62, flurry: 3.7, vault: 0.8, cyclone: 4.4, edge: 3.5, leap: 1.3, leapHit: 0.83, gong: 0.62, bulwark: 0.62, will: 0.77, powder: 0.62, flint: 3, deadeye: 0.97, trap: 0.99, fuse: 3.5, ticking: 1.2, riftBlade: 0.8, riftGround: 0.62, inhale: 4.6, scream: 0.78, orb: 0.93, tether: 1, rip: 2.8, bubble: 0.62, embers: 3.4, cometUp: 0.62, comet: 0.68, inhaleFire: 6, combust: 0.62, emberDash: 1.8, bolt: 2.1, rime: 3.2, wind: 6.5, blizzard: 3.7, shards: 3, totem: 0.69, shell: 0.62, hoar: 0.62 };
   for (const k in LV) SOUNDS['sk_' + k].gain = LV[k];
   SOUNDS.sk_repel.gain = SOUNDS.gunAimed.gain = 0.8; SOUNDS.gunHeavy.gain = 0.76;
   for (const k in SOUNDS) if (k.startsWith('sk_') || k.startsWith('gun')) { SOUNDS[k].reverb = SOUNDS[k].reverb ?? 0.5; SOUNDS[k].ref = SOUNDS[k].ref ?? 5; } // (skills carry further than swings: hearing one is half of dodging it)

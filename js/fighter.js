@@ -20,10 +20,20 @@ const PACE = { light: 1.15, heavy: 1.18, ability: 1.2 };
 // Basic hits stay quick; heavies and skills carry the weight.
 const wp = (light, heavy, ability) => ({ light, heavy, ability });
 const WEAPON_PACE = { gsword: wp(0.75, 0.75, 0.75), gaxe: wp(0.95, 0.82, 0.87), hammer: wp(1.08, 0.92, 0.92), spear: wp(1.04, 0.72, 0.85), sns: wp(0.95, 0.85, 0.85), fire: wp(0.9, 0.85, 0.85), ice: wp(0.9, 0.85, 0.85), void: wp(0.92, 0.85, 0.85) }, slowOf = (wid, kind) => (WEAPON_PACE[wid] && WEAPON_PACE[wid][kind]) || 1;
-const pace = (a) => (a.anim === 'shoot' ? 1 : (a.slow || 1) / (PACE[a.kind] || 1));
+const pace = (a) => (a.anim === 'shoot' || a.anim === 'brace' ? 1 : (a.slow || 1) / (PACE[a.kind] || 1));
 const rollSpeed = (() => { const h = (u) => 0.8 + 0.45 * Math.sin(Math.PI * Math.pow(u, 0.62)); let s = 0; for (let i = 0; i < 200; i++) s += h((i + 0.5) / 200) / 200; return (u) => h(clamp(u, 0, 1)) / s; })();
 // How fast you can walk during a move: held back while it winds up and hits, then your legs come back during the follow-through
 const inTail = (a) => !!(a && a.tail && a.t >= a.tail.from); // the end of a spin, where you already walk and turn freely
+// A skill that is not locked in one direction: it turns with the camera, and its advance goes where you look, or where the movement keys point
+// (slower to the sides, slowest backward). Bots turn after their target, but slowly enough to be sidestepped.
+function guideAct(f, a, dt) {
+  const g = a.guide, own = f.isPlayer || f.human; if (a.t > g.to) return;
+  f.yaw += turnStep(wrapAngle((g.cross && own ? crossYaw(f, g.cross) : own ? f.aimYaw ?? f.faceYaw : f.faceYaw) - f.yaw), dt, own ? 20 : 3);
+  const d = a.dash; if (!d || d.dirVec || a.kind === 'stance') return; if (d.base == null) d.base = d.speed;
+  const keys = own && f.moveDir.lengthSq() > 0.01, off = keys ? Math.abs(wrapAngle(Math.atan2(f.moveDir.x, f.moveDir.z) - f.yaw)) : 0;
+  d.dir = keys ? f.moveDir.clone().normalize() : fwd(f.yaw); d.speed = d.base * (off > 2 ? 0.45 : off > 1.1 ? 0.75 : 1); if (keys && g.idle) d.speed = 0; // (idle: only pushes on while you hold no key)
+  for (const e of G.targets(f)) { const x = e.pos.x - f.pos.x, z = e.pos.z - f.pos.z, m = Math.hypot(x, z); if (m < 1.35 && (x * d.dir.x + z * d.dir.z) > m * 0.5) d.speed = 0; } // (stops at the enemy instead of sliding past them)
+}
 const followMove = (a) => {
   if (inTail(a)) return a.tail.mul;
   const m = a.moveMul ?? 0.35; if (!['light', 'heavy', 'ability'].includes(a.kind) || !a.events.length || m >= 0.85 || a.onEnd) return m;
@@ -156,13 +166,14 @@ class Fighter {
   // Bends one arm so its hand is at (x, y, z) in body space: shoulder, elbow (down and a little out), hand.
   armTo(arm, x, y, z) {
     const t = Fighter._ik || (Fighter._ik = { v: new V3(), u: new V3(), f: new V3(), p: new V3(), q: new THREE.Quaternion(), m: new THREE.Matrix4(), x: new V3(), y: new V3(), z: new V3() });
+    const A = this.armLen ? this.armLen[0] : ARM_A, B = this.armLen ? this.armLen[1] : ARM_B; // (the connected body has its own arm lengths: human.js)
     const v = t.v.set(x, y - WAIST, z).applyQuaternion(t.q.copy(this.upper.quaternion).invert()); v.y += WAIST; v.sub(arm.position);
     let d = v.length(); if (d < 1e-3) return;
-    v.divideScalar(d); d = clamp(d, 0.12, (ARM_A + ARM_B) * 0.995);
-    const ca = clamp((ARM_A * ARM_A + d * d - ARM_B * ARM_B) / (2 * ARM_A * d), -1, 1), sa = Math.sqrt(1 - ca * ca);
+    v.divideScalar(d); d = clamp(d, 0.12, (A + B) * 0.995);
+    const ca = clamp((A * A + d * d - B * B) / (2 * A * d), -1, 1), sa = Math.sqrt(1 - ca * ca);
     const pole = t.p.set(arm.position.x > 0 ? 0.55 : -0.55, -1, -0.45); pole.addScaledVector(v, -pole.dot(v)).normalize();
     const u = t.u.copy(v).multiplyScalar(ca).addScaledVector(pole, sa); // along the upper arm
-    const f = t.f.copy(v).multiplyScalar(d).addScaledVector(u, -ARM_A).divideScalar(ARM_B); // along the forearm
+    const f = t.f.copy(v).multiplyScalar(d).addScaledVector(u, -A).divideScalar(B); // along the forearm
     const c = clamp(u.dot(f), -1, 1);
     t.y.copy(u).negate(); t.z.copy(f).addScaledVector(u, -c); if (t.z.lengthSq() < 1e-6) t.z.copy(pole).negate(); t.z.normalize(); t.x.crossVectors(t.y, t.z);
     arm.quaternion.setFromRotationMatrix(t.m.makeBasis(t.x, t.y, t.z));
@@ -181,7 +192,7 @@ class Fighter {
     if (this.twohand && this.grips) {
       const slide = this.wid === 'spear' ? -Math.max(0, h.position.z - 0.12) * 0.75 : 0; // the hands slide back along the shaft on a long stab
       const F = this.free || {}; v.set(0, 0, (this.gripAt ?? this.grips[0]) + slide).applyQuaternion(h.quaternion).add(h.position); if (F.R) v.set(...F.R); this.armTo(this.armR, v.x, v.y, v.z);
-      if (!busyL) { v.set(0, 0, (F.R ? 0.2 : this.grips[1]) + slide).applyQuaternion(h.quaternion).add(h.position); if (F.L) v.set(...F.L); this.armTo(this.armL, v.x, v.y, v.z); }
+      if (!busyL) { v.set(0, 0, (F.R ? 0.2 : this.gripL ?? this.grips[1]) + slide).applyQuaternion(h.quaternion).add(h.position); if (F.L) v.set(...F.L); this.armTo(this.armL, v.x, v.y, v.z); }
     } else if (M) {
       this.armTo(this.armR, h.position.x, h.position.y, h.position.z);
       if (this.blade) this.aimHeld3(this.blade, this.armR, h.quaternion);
@@ -202,19 +213,21 @@ class Fighter {
     for (const w in this.wsets) for (const r of this.wsets[w].roots) r.visible = (w === this.wid);
     const ws = this.wsets[this.wid];
     this.tipMark = ws.tip; this.baseMark = ws.base;
-    this.vblade = ws.vblade; this.chain = ws.chain || null; this.grips = ws.grips || null; this.holdOff = ws.holdOff || null; this.holdTilt = ws.holdTilt || 0;
+    this.vblade = ws.vblade; this.chain = ws.chain || null; this.edge = ws.edge || null; this.grips = ws.grips || null; this.holdOff = ws.holdOff || null; this.holdTilt = ws.holdTilt || 0;
     this.twohand = ws.twohand; this.blade = ws.blade; this.shield = ws.shield; this.muzzle = ws.muzzle; this.gemGlow = ws.gemGlow;
     this.combo = 0; for (const k of ['fu_q', 'fu_r', 'fu_f']) delete this.st[k];
     if (this === G.player && typeof buildSlots === 'function' && document.getElementById('slots')) buildSlots();
   }
   trySwap() {
-    if (this.wids.length < 2 || !this.alive || this.has('stun') || this.reeling() || G.state !== 'fight' || this.swapCd > 0) return false;
+    if (this.wids.length < 2 || !this.alive || G.state !== 'fight' || this.swapCd > 0) return false;
+    const hurt = this.has('stun') || this.reeling() || this.has('down'); // (stunned, staggered or on the ground: the weapon changes all the same, and you stay as helpless as you were)
+    const hold = this.act && this.act.kind === 'stance' && !this.act.events.length; // (a guard or another hold: switching ends it, like a roll does)
     const rolling = this.act && this.act.kind === 'dodge' && !this.recovered(); // (the roll goes on, with the other weapon in hand)
-    if (this.act && !rolling && !['light', 'heavy', 'swap', 'drink'].includes(this.act.kind) && !this.loose() && !this.landed() && !this.recovered()) return false; // (out of a skill once it has hit)
-    if (!rolling) this.act = null; this.buffer = null; delete this.st.stance;
+    if (this.act && !this.has('stun') && !rolling && !hold && !['light', 'heavy', 'swap', 'drink'].includes(this.act.kind) && !this.loose() && !this.landed() && !this.recovered()) return false; // (out of a skill once it has hit)
+    if (!rolling) this.act = null; this.buffer = null; delete this.st.stance; if (hold) { delete this.st.riposte; delete this.st.tomb; this.mole = null; }
     this.applyWeapon(1 - this.wi);
     this.swapCd = 0.35;
-    if (!rolling) this.startAct({ kind: 'swap', dur: 0.15, anim: 'swap', moveMul: 1 });
+    if (!rolling && !hurt) this.startAct({ kind: 'swap', dur: 0.15, anim: 'swap', moveMul: 1 });
     Sfx3(this, STEEL.has(this.wid) ? 'swapSteel' : 'swap', 0.7);
     if (this === G.player && G.onSwap) G.onSwap();
     return true;
@@ -392,7 +405,7 @@ class Fighter {
     const h = this.line[0], rolling = this.act && this.act.kind === 'dodge';
     if ((rolling || !h || (h.k && this.waitOf(h.wid, h.k) > 0.25)) && this.trySwap()) { this.line.length = 0; return true; } // (a skill about to go off goes first; a roll always switches at once)
     if (this.wids.length < 2 || !this.alive || G.state !== 'fight' || this.line.some(x => x.swap)) return false;
-    this.line.push({ swap: true, until: G.time + QUEUE.hold, last: G.time + QUEUE.most + 0.5 }); return false;
+    this.line.push({ swap: true, until: Infinity, last: Infinity }); return false; // (never forgotten: it happens as soon as the skill has hit)
   }
   waitOf(w, k) { const ab = this.kit[w][k]; return Math.max(0, this.cdsBy[w][k] - ab.cd * (usesOf(this, ab) - 1)); }
   queueSkill(k) {
@@ -451,7 +464,7 @@ class Fighter {
     if (!this.alive || this.has('stun') || this.reeling() || this.has('root') || G.state !== 'fight' || this.stamina < ROLL.cost || this.has('exhaust')) return false;
     if (this.act && !['light', 'heavy', 'stance', 'swap', 'drink'].includes(this.act.kind)) {
       // an ability can be rolled out of once it has done its damage (its follow-through)
-      if (!this.landed() && !this.recovered()) return false;
+      if (!this.act.free && !this.landed() && !this.recovered()) return false; // (`free`: at any moment)
     }
     this.stamina -= ROLL.cost; this.staminaDelay = 0.9;
     if (this.act && this.act.kind === 'stance') for (const k of ['q', 'r', 'f']) delete this.st['fu_' + k];
@@ -524,7 +537,7 @@ class Fighter {
     }
     // regen, cooldowns, potion
     if (this.staminaDelay > 0) this.staminaDelay -= dt; else if (!this.blocking) this.stamina = Math.min(100, this.stamina + 28 * dt);
-    if (this.W.mana && !this.channeling) this.mana = Math.min(100, this.mana + 6 * dt);
+    if (this.has('voidblade')) { if (!Net.isClient) bladeMana(this, dt); } else if (this.W.mana && !this.channeling) this.mana = Math.min(100, this.mana + 6 * dt);
     if (this.healing) { const h = Math.min(this.healing.left, this.healing.rate * dt); const before = this.hp; this.hp = Math.min(this.maxHp, this.hp + h * (this.has('wither') ? 0.6 : 1) * this.hk[this.wid].heal); this.stats.heal += this.hp - before; this.healing.left -= h; if (this.healing.left <= 0.5) this.healing = null; }
     // cooldowns tick on both weapons, also the one on your back
     for (const w in this.cdsBy) { const c = this.cdsBy[w]; for (const k in c) c[k] = Math.max(0, c[k] - dt); }
@@ -536,13 +549,13 @@ class Fighter {
 
     const stunned = this.has('stun');
     if (stunned && this.act && this.act.kind !== 'dodge') this.act = null;
-    if (this.act && this.act.kind === 'dodge' && this.rmb && this.recovered()) this.act = null; // up into a block
+    if (this.act && this.act.kind === 'dodge' && this.rmb && this.act.t > ROLL.to && rmbMode(this) === 'block') this.act = null; // up into a block (the roll itself always goes its full way)
     // right mouse modes
     const W = this.W; const free = !this.act && !stunned && G.state === 'fight';
     const throwing = this.wid === 'hatchet' && this.has('axegrip');
-    this.blocking = W.rmb === 'block' && !throwing && this.rmb && free && this.stamina > 0 && !this.has('exhaust') && !this.has('stagger');
+    const mode = rmbMode(this); this.blocking = mode === 'block' && !throwing && this.rmb && free && this.stamina > 0 && !this.has('exhaust') && !this.has('stagger');
     this.aiming = (W.rmb === 'aim' || throwing) && this.rmb && !stunned && G.state === 'fight';
-    this.channeling = W.rmb === 'channel' && this.rmb && free ? W.channel(this, dt) : !!(this.act && this.act.flames);
+    this.channeling = mode === 'channel' && this.rmb && free ? W.channel(this, dt) : !!(this.act && this.act.flames);
     if (this.blocking) this.staminaDelay = Math.max(this.staminaDelay, 0.4);
     if (this.charging && !free) this.charging = false;
 
@@ -581,7 +594,7 @@ class Fighter {
     { const a = this.act, hit = a && (a.kind === 'light' || a.kind === 'heavy'), aim = this.aiming && this.wid === 'musket'; // (aiming a musket is slow already)
       if (hit || (a && a.kind === 'ability' && a.events.length && !inTail(a))) { const cap = a.range > 8 && !a.dash ? FIGHT_SLOW.ranged : FIGHT_SLOW.melee, m = followMove(a); if (m > cap && !aim) sp *= cap / m; if (hit) { this.fightCap = cap; this.fightT = this.wid === 'musket' ? 0 : FIGHT_SLOW.after; } }
       else if (a && a.kind === 'dodge') this.fightT = 0; else if (this.fightT > 0) { this.fightT -= dt; if (!a) sp *= this.fightCap; } }
-    if (this.blocking) sp *= this.hk[this.wid].wall ? 0.65 : 0.45; if (this.aiming) sp *= throwing ? 0.8 : 0.5; // (also right after a shot, while you keep aiming)
+    if (this.blocking) sp *= this.hk[this.wid].wall ? 0.65 : 0.45; if (this.aiming && !(this.act && this.act.kind === 'dodge')) sp *= throwing ? 0.8 : 0.5; // (also right after a shot, while you keep aiming)
     if (this.channeling) sp *= 0.45; if (this.charging) sp *= 0.55;
     if (this.has('exhaust')) sp *= 0.7;
     if (this.has('stagger')) sp *= 0.3;
@@ -589,7 +602,7 @@ class Fighter {
     this.sp = sp; // (multiplayer: friends' screens predict their own movement with this)
     const mv = this.mvV || (this.mvV = new V3()), out = this.moveDir.lengthSq() > 0.01 || !this.rollOut || mv.lengthSq() < 0.05 ? (this.rollOut = false, 0) : Math.exp(-dt * 26); // (only a roll that ends without a key held takes one short last step)
     mv.set(this.moveDir.x * sp + mv.x * out, 0, this.moveDir.z * sp + mv.z * out);
-    const ac = this.act;
+    const ac = this.act; if (ac && ac.guide && !stunned) guideAct(this, ac, dt);
     if (ac && ac.steer && ac.dash && ac.t <= ac.dash.to && this.moveDir.lengthSq() > 0.01) { // a rush you can bend a little with the movement keys (never turn round)
       const w = wrapAngle(Math.atan2(this.moveDir.x, this.moveDir.z) - Math.atan2(ac.dash.dir.x, ac.dash.dir.z)); if (Math.abs(w) < 2.2) ac.dash.dir.applyAxisAngle(UP, clamp(w, -ac.steer * dt, ac.steer * dt));
     }
@@ -627,7 +640,7 @@ class Fighter {
 
   animate(dt) {
     this.mend(); const g = this.group; g.position.copy(this.pos); g.rotation.set(0, this.yaw, 0);
-    const b = this.body, U = this.upper.rotation; b.rotation.set(0, 0, 0); b.position.set(0, 0, 0); b.scale.set(1, 1, 1); U.set(0, 0, 0); this._roll = null;
+    const b = this.body, U = this.upper.rotation; b.rotation.set(0, 0, 0); b.position.set(0, 0, 0); b.scale.setScalar(rageSize(this, dt)); U.set(0, 0, 0); this._roll = null;
     const a = this.act, M = MELEE[this.wid] || null, H = this.hold;
     const LL = this.legL.rotation, LR = this.legR.rotation, KL = this.legL.userData.low.rotation, KR = this.legR.userData.low.rotation;
     const aR = this.armR.rotation, aL = this.armL.rotation, eR = this.armR.userData.low.rotation, eL = this.armL.userData.low.rotation;
@@ -678,8 +691,8 @@ class Fighter {
       const c = this._cape || (this._cape = { a: 0.12, v: 0, s: 0 }), want = 0.1 + clamp(along * 0.085, -0.05, 0.75) + (a && a.dash ? 0.3 : 0);
       c.v += ((want - c.a) * 60 - c.v * 9) * dt; c.a = clamp(c.a + c.v * dt, 0, 1.2); c.s = lerp(c.s, clamp(-across * 0.05 - (this._prev ? this._prev[29] : 0) * 0.25, -0.5, 0.5), 1 - Math.exp(-dt * 7));
       this.cape.rotation.x = c.a * 0.55; this.cape.rotation.z = c.s * 0.5;
-      const p = this.cape.geometry.attributes.position, ph = G.time * (3 + speed * 1.1) + this.id * 2, am = 0.012 + speed * 0.006;
-      for (let i = 0; i < p.count; i++) { const d = -this.capeY[i], x = this.capeX[i]; p.setX(i, x * (1 + d * 0.35) + c.s * d * d * 0.3); p.setZ(i, -c.a * 0.4 * d * d - Math.sin(ph - d * 5 + x * 4) * am * d * 2 + x * x * 0.5); }
+      const p = this.cape.geometry.attributes.position, ph = G.time * (3 + speed * 1.1) + this.id * 2, am = 0.012 + speed * 0.006, hang = this.capeOut ? this.capeOut + (this._sk ? Math.max(0, -Math.min(this._sk[2], this._sk[3])) * 0.22 : 0) : 0; // (over the skirt, not through it)
+      for (let i = 0; i < p.count; i++) { const d = -this.capeY[i], x = this.capeX[i]; p.setX(i, x * (1 + d * 0.35) + c.s * d * d * 0.3); p.setZ(i, -c.a * 0.4 * d * d - Math.sin(ph - d * 5 + x * 4) * am * d * 2 + x * x * 0.5 - hang * clamp((d - 0.18) / 0.4, 0, 1)); }
       p.needsUpdate = true; if (this.id % 2 === Math.floor(G.time * 60) % 2) this.cape.geometry.computeVertexNormals();
     }
     left(0.36, 1.12 + sw * 0.1, 0.16 - sw * 0.25);
@@ -733,6 +746,13 @@ class Fighter {
             const wu = [-0.1, 1.95, 0.2, 0, -1.0, 0, -0.15, -0.12], hit = [-0.06, 1.0, 0.62, 0, -0.85, 0, 0.1, 0.5], k = clamp(sg.t / Math.max(0.05, sg.at), 0, 1);
             if (k < 0.6) poseMix(this._from, wu, ease(k / 0.6), P); else if (k < 1) poseMix(wu, hit, (k - 0.6) / 0.4, P); else poseMix(hit, M.rest, sm(p, 0.7, 1), P);
             snap = true; stance = 1; break;
+          }
+          // the greatsword lifted point down in both hands, then planted upright in the stone and held there, and drawn out again
+          case 'plant': {
+            const wu = [-0.05, 1.86, 0.3, 0, -1.42, 0, 0, -0.16], hit = [-0.04, 1.2, 0.5, 0, -1.5, 0, 0, 0.2], t1 = PLANT.stab, t2 = PLANT.burst + 0.12;
+            if (a.t < t1 * 0.62) poseMix(this._from, wu, ease(a.t / (t1 * 0.62)), P); else if (a.t < t1) poseMix(wu, hit, Math.pow((a.t - t1 * 0.62) / (t1 * 0.38), 2), P); else poseMix(hit, M.rest, sm(a.t, t2, a.dur), P);
+            const down = sm(a.t, t1 * 0.6, t1) * (1 - sm(a.t, t2, a.dur - 0.04)); if (a.t > t1 && a.t < t2) P[1] += Math.sin(a.t * 90) * 0.012 * sm(a.t, t1 + 0.1, PLANT.burst); // (the sword trembles as the ground builds up)
+            this._plant = down; snap = true; stance = 0.55; this.head.rotation.x = 0.35 * down; break;
           }
           case 'parry': if (this.twohand) setP(-0.2, 1.32, 0.42, 1.25, 0.35, 0, -0.1, 0.05); else setP(-0.3, 1.3, 0.42, 1.1, 0.75, 0, -0.1, 0.05); stance = 0.7; break;
           case 'throw': {
@@ -792,6 +812,7 @@ class Fighter {
         case 'cast': if (!M) { H.rotation.x = -Math.sin(p * Math.PI) * 0.6; H.position.z = 0.32 + Math.sin(p * Math.PI) * 0.25; U.x = Math.sin(p * Math.PI) * 0.12; } break;
         case 'cast2': if (!M) { H.rotation.x = lerp(-1.2, 0, ease(down)); H.position.y = 1.2 + (1 - down) * 0.35; aR.x = aL.x = lerp(-2.4, -1.1, down); eR.x = eL.x = -0.3; } break;
         case 'throw': if (!M) { if (this.twohand) { H.position.y = 1.5; H.rotation.x = -0.3; H.position.z = lerp(-0.2, 0.9, ease(down)); } else { aR.x = lerp(lerp(0, -2.8, up), -0.6, ease(down)); eR.x = -0.9 * (1 - down); U.y = lerp(-0.4 * up, 0.4, down); } } break;
+        case 'plant': { const k = this._plant || 0; b.position.y -= 0.3 * k; LL.x -= 0.95 * k; KL.x += 1.25 * k; LR.x += 0.12 * k; KR.x += 1.05 * k; break; } // (down on one knee behind the sword)
         case 'leap': b.rotation.x = Math.sin(p * Math.PI) * 0.25; LL.x = 0.5 * Math.sin(p * Math.PI); LR.x = -1.2 * Math.sin(p * Math.PI); KL.x = KR.x = 1.2 * Math.sin(p * Math.PI); stance = 0; break;
         case 'roll': {
           const dd = a.dash ? a.dash.dir : fwd(this.yaw);
@@ -824,16 +845,16 @@ class Fighter {
       stance = Math.max(stance, 0.6);
     }
     // guns: carried low and across, at the shoulder to aim and shoot (following your aim up and down), tipped up to reload
-    this.gun = this.wid === 'musket' || this.wid === 'blunder'; this.free = { L: null, R: null }; this.gripAt = null;
+    this.gun = this.wid === 'musket' || this.wid === 'blunder'; this.free = { L: null, R: null }; this.gripAt = this.gripL = null; this._tilt = lerp(this._tilt || 0, this._cheek || 0, 1 - Math.exp(-dt * 14)); this._cheek = 0; this.head.rotation.z = this._tilt;
     if (this.gun) {
-      const sh = a && a.anim === 'shoot', aimP = Math.asin(clamp(this.aimDir.y || 0, -0.8, 0.8));
+      const sh = a && (a.anim === 'shoot' || a.anim === 'brace'), aimP = Math.asin(clamp(this.aimDir.y || 0, -0.8, 0.8));
       const ld = loading(this), ts = a && TOSS[a.anim]; if (sh) this._shoulder = 0.3; if (ld || ts) this._shoulder = 0; if (this.rod) this.rod.visible = false;
       this._shoulder = Math.max(0, (this._shoulder || 0) - dt);
       if (ts) { tossPose(this, a, U); stance = Math.max(stance, 0.55); }
       else if (ld) loadPose(this, U);
-      else if (sh || this.aiming || this._shoulder > 0) {
+      else if (sh || this.aiming || this._shoulder > 0 || this.has('stance')) {
         const kt = sh ? a.t - (a.events && a.events.length ? a.events[0].at : 0) : 1, kick = kt > 0 && kt < 0.6 ? Math.min(1, kt / 0.025) * Math.exp(-kt * 9) * Math.cos(kt * 7) * (this.kick || 1) : 0; // back hard with the bang, then it swings down again
-        H.position.set(-0.17, 1.5 + kick * 0.06, 0.2 - kick * 0.19); H.rotation.set(-aimP - kick * 0.36, 0.02, 0); U.y = -0.45 - kick * 0.12; U.x = 0.06 - kick * 0.2; stance = Math.max(stance, 0.5);
+        shoulderPose(this, a, aimP, kick, kt, U); stance = Math.max(stance, 0.5);
       } else if (this.reload > 0.2 && this.wid !== 'musket') { H.position.set(-0.05, 1.02 + Math.sin(G.time * 9) * 0.02, 0.3); H.rotation.set(-0.85 + Math.sin(G.time * 9) * 0.05, 0.45, 0); U.x = 0.12; this.head.rotation.x = 0.25; }
       else { H.position.set(-0.16, 1.14, 0.2); H.rotation.set(-0.3, 0.6, 0); }
     } else if (this.aiming && !a) { H.position.set(-0.12, 1.5, 0.25); }
@@ -892,7 +913,8 @@ class Fighter {
       if (c >= 1 && !this.chargeFull) { this.chargeFull = true; Sfx3(this, 'chargeReady', 0.7); G.fx.burst(this.chest(), 0xffd36b, 8, 2); }
       this.chargeGlow = 0.15 + c * 0.25 * (0.6 + 0.4 * Math.sin(G.time * 20));
     } else { this.chargeFull = false; this.chargeStart = G.time; }
-    if (this.has('stance')) { b.position.y = -0.14; LL.x = -0.6; LR.x = 0.45; KL.x = 0.7; KR.x = 0.3; }
+    if (a && a.anim === 'brace') bracePose(a, b, LL, LR, KL, KR);
+    if (this.has('stance') && !this._roll && !this.has('down') && !(a && a.anim === 'roll')) { b.position.y = -0.42; LL.x = -1.5; LR.x = 0.12; KL.x = 1.5; KR.x = 1.5; LL.y = LR.y = 0; LL.z = 0.12; LR.z = -0.1; } // down on one knee
     if (this.yOff > 0.05 && !(a && (a.anim === 'roll' || a.anim === 'leap'))) { // in the air: knees tucked
       const k = clamp(this.yOff / 0.5, 0, 1); LL.x = lerp(LL.x, -0.9, k); LR.x = lerp(LR.x, -0.2, k); KL.x = lerp(KL.x, 1.3, k); KR.x = lerp(KR.x, 0.9, k);
       if (!a && !this.blocking && !this.aiming) { aR.z -= 0.35 * k; aL.z += 0.35 * k; }
@@ -942,10 +964,10 @@ class Fighter {
     const stun = this.has('stun');
     this.stars.visible = stun; if (stun) { this.stars.rotation.y += dt * 6; b.rotation.z = Math.sin(G.time * 9) * 0.08; }
     this.rootFx.visible = this.has('root'); woundFx(this, dt);
-    if (this.vblade) this.vblade.visible = this.has('voidblade');
+    if (this.vblade) this.vblade.visible = this.has('voidblade'); if (this.wid === 'musket') gunGlow(this); if (this.edge) turnEdge(this, dt);
     const tomb = this.has('tomb') && !(this.act && this.act.anim === 'iShell'); // (Frozen Shell: a real block of ice, poise.js)
-    this.aura.visible = this.has('riposte') || !!this.healing || tomb || this.has('fortify') || this.has('berserk');
-    if (this.aura.visible) this.aura.material.color.setHex(tomb ? 0x8fd8ff : this.has('defiant') ? 0xffd36b : this.has('riposte') ? 0xffffff : this.has('berserk') ? 0xff4030 : this.has('fortify') ? 0x6aa8ff : 0x46ff7a);
+    this.aura.visible = this.has('riposte') || !!this.healing || tomb || this.has('fortify');
+    if (this.aura.visible) this.aura.material.color.setHex(tomb ? 0x8fd8ff : this.has('defiant') ? 0xffd36b : this.has('riposte') ? 0xffffff : this.has('fortify') ? 0x6aa8ff : 0x46ff7a);
     this.aura.material.opacity = tomb ? 0.6 : this.healing && !this.has('defiant') ? 0.1 + Math.sin(G.time * 10) * 0.04 : 0.18;
     if (this.gemGlow) this.gemGlow.scale.setScalar(1 + Math.sin(G.time * 8) * 0.15 + (this.channeling ? 0.5 : 0));
     // invisibility
