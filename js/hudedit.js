@@ -1,37 +1,40 @@
 'use strict';
 // HUD editor (pause menu): click a piece, then move it, size it, fade it, hide it, or choose how its number looks.
-// Saved per browser in localStorage 'emberfall.hud' as { id: { x, y, s, o, w, h, a, n, hide } }:
+// Saved per browser in localStorage 'emberfall.hud2' (the first one was for the HUD before v68, with other places) as { id: { x, y, s, o, w, h, a, n, hide } }:
 // pixel offset, scale, the corner it grows from, width, height, opacity, number style, hidden. Missing = as designed.
 const HudEdit = (() => {
   // size: 's' = one size for the whole piece, 'wh' = real width and height (the bars), 'sw' / 'swh' = size plus width (and height)
   const PARTS = [
-    { id: 'bottom', name: 'Bars and skills together', size: 's', group: true },
-    { id: 'hpBar', name: 'Health', size: 'wh', h: 22, num: true }, { id: 'stBar', name: 'Stamina', size: 'wh', h: 14, num: true }, { id: 'mpBar', name: 'Mana', size: 'wh', h: 14, num: true },
-    { id: 'slots', name: 'Skills', size: 's' }, { id: 'weapName', name: 'Weapons', size: 's' }, { id: 'potRow', name: 'Potions', size: 's' },
+    { id: 'bottom', name: 'Bars and potion together', size: 's', group: true }, { id: 'slotCol', name: 'Weapons and skills together', size: 's', group: true },
+    { id: 'hpBar', name: 'Health', size: 'wh', h: 26, num: true }, { id: 'stBar', name: 'Stamina', size: 'wh', h: 17, num: true }, { id: 'mpBar', name: 'Mana', size: 'wh', h: 13, num: true },
+    { id: 'slots', name: 'Skills', size: 's' }, { id: 'weapName', name: 'Weapon in hand', size: 's' }, { id: 'altRow', name: 'Other weapon', size: 's' }, { id: 'potRow', name: 'Potions', size: 's' },
     { id: 'myFx', name: 'Your buffs / debuffs', size: 's' }, { id: 'myStatus', name: 'Stunned / rooted text', size: 's' },
     { id: 'topbar', name: 'Score & timer', size: 's' }, { id: 'tgt', name: 'Target frame', size: 'sw' }, { id: 'teamL', name: 'Your team', size: 's' }, { id: 'teamR', name: 'Enemy team', size: 's' },
-    { id: 'feed', name: 'Kill feed', size: 's' }, { id: 'gchat', name: 'Chat', size: 'swh', h: 170 }, { id: 'minimap', name: 'Minimap', size: 's' }, { id: 'dps', name: 'Damage meter', size: 's' }, { id: 'center', name: 'Big messages', size: 's' },
+    { id: 'feed', name: 'Kill feed', size: 's' }, { id: 'gchat', name: 'Chat', size: 'swh', h: 170 }, { id: 'minimap', name: 'Minimap', size: 's', off: true }, { id: 'dps', name: 'Damage meter', size: 's' }, { id: 'center', name: 'Big messages', size: 's' },
   ];
-  const INSIDE = ['hpBar', 'stBar', 'mpBar', 'slots', 'weapName', 'potRow', 'myFx', 'myStatus']; // these sit in 'bottom' and move with it
-  const KEY = 'emberfall.hud', LIM = { s: [0.4, 2.5], w: [80, 1200], h: [6, 80] }, limOf = (P, k) => P.id === 'gchat' && k === 'h' ? [40, 500] : LIM[k];
+  const INSIDE = { hpBar: 'bottom', stBar: 'bottom', mpBar: 'bottom', potRow: 'bottom', myFx: 'bottom', myStatus: 'bottom', slots: 'slotCol', weapName: 'slotCol', altRow: 'slotCol' }; // these sit in a bigger piece and move with it
+  const KEY = 'emberfall.hud2', LIM = { s: [0.4, 2.5], w: [80, 1200], h: [6, 80] }, limOf = (P, k) => P.id === 'gchat' && k === 'h' ? [40, 500] : LIM[k];
+  const unit = () => clamp(Math.min(innerHeight / 780, innerWidth / 1240), 0.75, 2.2); let U = 1; // everything grows with the window
   let lay = {};
   try { const o = JSON.parse(localStorage.getItem(KEY) || '{}'); if (o && typeof o === 'object') for (const P of PARTS) if (o[P.id] && typeof o[P.id] === 'object') lay[P.id] = o[P.id]; } catch (e) { lay = {}; }
   for (const id in lay) { const l = lay[id]; for (const k of ['x', 'y', 's', 'w', 'h', 'a']) if (k in l && !Number.isFinite(l[k])) delete l[k]; l.x = l.x || 0; l.y = l.y || 0; l.s = l.s || 1; }
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(lay)); } catch (e) { } };
   const get = id => lay[id] || (lay[id] = { x: 0, y: 0, s: 1 });
-  const outer = id => INSIDE.includes(id) && lay.bottom ? lay.bottom.s : 1;
+  const outer = id => { const g = lay[INSIDE[id]]; return g ? g.s : 1; };
+  const gone = P => { const l = lay[P.id]; return l && l.hide != null ? l.hide : !!P.off; }; // (off: only there once you ask for it)
   const put = (el, k, v) => { if (el.style[k] !== v) el.style[k] = v; };
   // the side it grows away from, so bigger pieces stay on screen
   const cornerOf = (r) => { const cx = (r.left + r.right) / 2 / innerWidth, cy = (r.top + r.bottom) / 2 / innerHeight; return `${cx < 0.33 ? 'left' : cx > 0.67 ? 'right' : 'center'} ${cy < 0.33 ? 'top' : cy > 0.67 ? 'bottom' : 'center'}`; };
 
   function apply() {
+    const u = Math.round(unit() * 100) / 100; if (u !== U) { U = u; document.documentElement.style.setProperty('--u', u); }
     for (const P of PARTS) {
       const el = document.getElementById(P.id); if (!el) continue;
       const l = lay[P.id], s = l ? l.s : 1, r0 = el.getBoundingClientRect();
       if (P.size === 'wh') { // a bar: its place in the stack stays the same size, so the other pieces do not jump
         const w = l && l.w, h = l && l.h;
         put(el, 'width', w ? w + 'px' : ''); put(el, 'marginLeft', w ? `calc((100% - ${w}px) / 2)` : ''); put(el, 'marginRight', w ? `calc((100% - ${w}px) / 2)` : '');
-        put(el, 'height', h ? h + 'px' : ''); put(el, 'marginBottom', h ? (P.h - h) + 'px' : ''); put(el, 'fontSize', h ? Math.round((h * 0.3 + 6) * 10) / 10 + 'px' : '');
+        put(el, 'height', h ? h + 'px' : ''); put(el, 'marginBottom', h ? (P.h * U - h) + 'px' : ''); put(el, 'fontSize', h ? Math.round((h * 0.3 + 6) * 10) / 10 + 'px' : '');
       } else if (P.size !== 's') { put(el, 'width', l && l.w ? l.w + 'px' : ''); if (P.id === 'gchat') put($('gLog'), 'maxHeight', l && l.h ? l.h + 'px' : ''); }
       if (r0.width > 0) put(el, 'transformOrigin', (l && l.o) || cornerOf(r0));
       // pieces centred with transform: translate(-50%) would drift when scaled (the scale stretches that shift too);
@@ -46,7 +49,7 @@ const HudEdit = (() => {
       }
       if (!l) fx = fy = 0; el._fx = fx; el._fy = fy;
       put(el, 'translate', l ? `${Math.round(l.x + ex + fx)}px ${Math.round(l.y + ey + fy)}px` : ''); put(el, 'scale', s !== 1 ? String(s) : '');
-      put(el, 'visibility', l && l.hide && !on ? 'hidden' : ''); put(el, 'opacity', l && l.hide && on ? '0.25' : l && l.a != null && l.a < 1 ? String(l.a) : '');
+      put(el, 'visibility', gone(P) && !on ? 'hidden' : ''); put(el, 'opacity', gone(P) && on ? '0.25' : l && l.a != null && l.a < 1 ? String(l.a) : '');
     }
   }
   // the number on a bar, the way you chose it
@@ -67,7 +70,7 @@ const HudEdit = (() => {
       b.box.classList.toggle('sel', b === sel);
     }
   }
-  const sizeNow = (b, k) => { const l = lay[b.P.id] || {}; return l[k] || Math.round(k === 'h' ? b.P.h : b.el.offsetWidth); };
+  const sizeNow = (b, k) => { const l = lay[b.P.id] || {}; return l[k] || Math.round(k === 'h' ? b.P.h * (b.P.id === 'gchat' ? 1 : U) : b.el.offsetWidth); };
   function select(b) { sel = b; place(); panel(); }
 
   // ---- the settings of the chosen piece
@@ -80,7 +83,7 @@ const HudEdit = (() => {
     if (P.size.includes('h')) h += row('h', 'Height', sizeNow(sel, 'h'), ...limOf(P, 'h'), ' px');
     h += row('a', 'Visibility', Math.round((l.a ?? 1) * 100), 10, 100, '%');
     if (P.num) h += `<label class="heR"><span>Number</span><select id="heNum">${Object.entries(NUMS).map(([k, n]) => `<option value="${k}"${(l.n || 'both') === k ? ' selected' : ''}>${n}</option>`).join('')}</select></label>`;
-    h += `<label class="heR"><span>Show it</span><input type="checkbox" id="heShow"${l.hide ? '' : ' checked'}></label><button class="btn sm" id="heOne">Reset this piece</button>`;
+    h += `<label class="heR"><span>Show it</span><input type="checkbox" id="heShow"${gone(P) ? '' : ' checked'}></label><button class="btn sm" id="heOne">Reset this piece</button>`;
     box.innerHTML = h; $('hePick').value = P.id;
     box.querySelectorAll('input[type=range]').forEach(e => {
       const k = e.dataset.k, u = k === 's' || k === 'a';
@@ -165,5 +168,5 @@ const HudEdit = (() => {
 
   apply();
   const hb = document.getElementById('hudBtn'); if (hb) hb.onclick = open;
-  return { open, close, apply, num, get editing() { return on; } };
+  return { open, close, apply, num, unit, get editing() { return on; } };
 })();

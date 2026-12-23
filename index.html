@@ -96,7 +96,7 @@
   #hpTxt, #stTxt, #mpTxt { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-weight:700; line-height:1; font-variant-numeric:tabular-nums; white-space:nowrap; text-shadow:0 1px 2px #000, 0 0 3px #000; }
   #stFill { height:100%; background:linear-gradient(180deg,#f0d070,#c49a2c); }
   #stFill.low { background:#a0602a; }
-  #mpFill { height:100%; background:linear-gradient(180deg,#6aa8ff,#2f5fc0); }
+  #manaFill { height:100%; background:linear-gradient(180deg,#6aa8ff,#2f5fc0); }
   #slotRow { display:flex; align-items:flex-end; gap:16px; }
   #weapName { font-family:Cinzel,serif; font-size:13px; color:var(--gold); text-align:right; width:120px; text-shadow:0 1px 3px #000; }
   #slots { display:flex; gap:8px; }
@@ -265,6 +265,36 @@
   .sbW { width:52px; padding-right:0 !important; white-space:nowrap; } .sbN { text-align:left !important; font-weight:700; min-width:110px; color:var(--t); } .sbK { font-weight:800; } .sbD { position:relative; min-width:120px; } .sbD i { position:absolute; left:6px; top:5px; bottom:5px; background:var(--t); opacity:.28; border-radius:3px; } .sbD b { position:relative; }
   .sb tr.me td, #endTable tr.me td { background:rgba(255,255,255,.07); } .sb tr.dead td { opacity:.5; } #board.low { top:62%; }
   #board.big, #board.big.low { top:max(54%, 330px); } #board.big .sb { font-size:13px; } #board.big .sb td, #board.big .sb th { padding:2px 13px; } #board.big .bdH { padding:0 0 4px; }
+  /* The look of the HUD since v68: bars in the middle, potion left of them, weapon and skills in the right corner (user: no map; it can be switched on in the HUD editor); thin light edges on dark glass */
+  :root { --u:1; } /* one size for all of it, from the size of the window (hudedit.js) */
+  #hud { --line:rgba(236,226,200,.55); --glass:rgba(12,12,12,.5); }
+  #bottom { bottom:calc(40px*var(--u)); display:block; }
+  #potRow { position:absolute; right:calc(100% + 22px*var(--u)); bottom:0; } #midCol { display:flex; flex-direction:column; align-items:center; gap:calc(6px*var(--u)); }
+  #slotCol { position:absolute; right:calc(34px*var(--u)); bottom:calc(40px*var(--u)); display:flex; flex-direction:column; align-items:flex-start; gap:calc(8px*var(--u)); } #slotRow { align-items:center; gap:calc(10px*var(--u)); }
+  #bars { width:min(calc(400px*var(--u)),34vw); gap:calc(3px*var(--u)); } .bar { border-radius:0; background:rgba(16,16,16,.62); border:1px solid var(--line); height:calc(17px*var(--u)); } .bar.hp { height:calc(26px*var(--u)); font-size:calc(14px*var(--u)); } .bar.mp { height:calc(13px*var(--u)); font-size:calc(9.5px*var(--u)); }
+  #hpFill { background:linear-gradient(180deg,#fff,#d9d6cc); } #hpChip { background:#c23a2c; } #healFill { background:rgba(110,230,130,.75); }
+  #stFill, #stFill.low { background:linear-gradient(180deg,#ffdf4a,#d9ab14); } #stFill.low { background:linear-gradient(180deg,#d98a3a,#a55a1c); } #manaFill { background:linear-gradient(180deg,#7fb4ff,#3d6fd6); }
+  #stBar::after { content:''; position:absolute; inset:0; background:linear-gradient(90deg,transparent calc(45% - 1px),rgba(0,0,0,.75) calc(45% - 1px),rgba(0,0,0,.75) calc(45% + 1px),transparent calc(45% + 1px),transparent calc(90% - 1px),rgba(0,0,0,.75) calc(90% - 1px),rgba(0,0,0,.75) calc(90% + 1px),transparent calc(90% + 1px)); }
+  #hpTxt, #stTxt, #mpTxt { z-index:1; text-shadow:0 0 2px #000, 0 0 3px #000, 0 1px 3px #000, 0 0 5px #000; }
+  .slot { width:calc(62px*var(--u)); height:calc(62px*var(--u)); border-radius:0; border:1px solid var(--line); background:radial-gradient(circle at 50% 38%, color-mix(in srgb, var(--w,#777) 62%, #1b1613), color-mix(in srgb, var(--w,#777) 24%, #0c0a09) 88%); }
+  .slot.ready { border-color:#efe6cc; box-shadow:inset 0 0 0 1px rgba(0,0,0,.5), 0 1px 6px rgba(0,0,0,.5); } .slot.pot { --w:#5a5a5a; }
+  .slot.queued { border-color:#8fd0ff; box-shadow:0 0 14px #8fd0ff; } .slot.aim { border-color:#fff; box-shadow:0 0 14px #fff; } .slot.loaded { border-color:#ffb040; box-shadow:0 0 16px #ff9a30, inset 0 0 12px rgba(255,170,60,.45); } .slot.drinking { box-shadow:0 0 12px rgba(80,255,120,.8); }
+  .slot .sKey, #altRow .wk { background:#0b0b0b; color:#fff; border:1px solid rgba(255,255,255,.22); border-radius:3px; font:700 calc(12px*var(--u))/calc(18px*var(--u)) Inter,sans-serif; width:calc(20px*var(--u)); height:calc(18px*var(--u)); text-align:center; text-shadow:none; }
+  .slot .sKey { left:50%; top:auto; bottom:calc(-24px*var(--u)); transform:translateX(-50%); } .slot.cool .sKey { color:#fff; } .sCd { border-radius:0; } .sCount { font-size:calc(15px*var(--u)); } .tip { bottom:calc(74px*var(--u)); }
+  #weapName .wBig { width:calc(84px*var(--u)); height:calc(62px*var(--u)); display:flex; align-items:center; justify-content:center; } #weapName img { width:calc(84px*var(--u)); height:calc(84px*var(--u)); object-fit:contain; margin:calc(-11px*var(--u)) 0; filter:drop-shadow(0 2px 3px #000); } #weapName .wic { width:calc(52px*var(--u)); height:calc(52px*var(--u)); line-height:calc(52px*var(--u)); font-size:calc(30px*var(--u)); }
+  #altRow { display:flex; align-items:center; gap:calc(4px*var(--u)); min-height:calc(32px*var(--u)); padding-left:calc(8px*var(--u)); } #altRow .aW { width:calc(44px*var(--u)); height:calc(32px*var(--u)); display:flex; align-items:center; justify-content:center; margin:0 calc(4px*var(--u)); } #altRow img { width:calc(42px*var(--u)); height:calc(42px*var(--u)); object-fit:contain; margin:calc(-5px*var(--u)) 0; opacity:.9; filter:drop-shadow(0 1px 2px #000); }
+  .aS { position:relative; width:calc(30px*var(--u)); height:calc(30px*var(--u)); display:flex; align-items:center; justify-content:center; font-size:calc(16px*var(--u)); border:1px solid var(--line); background:radial-gradient(circle at 50% 38%, color-mix(in srgb, var(--w) 45%, #17130f), #0c0a09 90%); } .aS b { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:calc(14px*var(--u)); text-shadow:0 0 3px #000, 0 1px 2px #000; } .aS.cool span { filter:grayscale(1) brightness(.35); }
+  #minimap { left:calc(26px*var(--u)); right:auto; bottom:auto; top:max(41vh,calc(14px + 322px*var(--u))); width:calc(176px*var(--u)); height:calc(176px*var(--u)); box-sizing:border-box; border:3px solid rgba(236,226,200,.8); box-shadow:0 0 0 1px rgba(0,0,0,.5), 0 2px 10px rgba(0,0,0,.45); }
+  #gchat { left:calc(26px*var(--u)); bottom:calc(36px*var(--u)); } #gLog div { background:none; padding:1px 2px; text-shadow:0 1px 2px #000, 0 0 4px #000; } #gLog { max-height:min(calc(170px*var(--u)), calc(100vh - max(41vh,calc(14px + 322px*var(--u))) - calc(60px*var(--u)))); } #gchat.open #gLog div { background:rgba(0,0,0,.4); }
+  .tm { background:linear-gradient(90deg,rgba(10,10,10,.55),rgba(10,10,10,.12)); border:0; border-radius:0; } #teamR .tm { background:linear-gradient(270deg,rgba(10,10,10,.55),rgba(10,10,10,.12)); } .tmName { text-shadow:0 1px 2px #000, 0 0 3px #000; } .tmBar { border-radius:0; height:calc(5px*var(--u)); } #teamL { left:calc(26px*var(--u)); } #teamR { right:calc(26px*var(--u)); }
+  #roundInfo { background:none; border:0; border-radius:0; border-bottom:1px solid var(--line); text-shadow:0 1px 3px #000, 0 0 5px #000; position:relative; padding:2px calc(34px*var(--u)) calc(5px*var(--u)); } #roundInfo::after { content:''; position:absolute; left:50%; bottom:calc(-5px*var(--u)); width:calc(8px*var(--u)); height:calc(8px*var(--u)); background:#efe6cc; transform:translateX(-50%) rotate(45deg); box-shadow:0 0 3px #000; }
+  #tgt { background:linear-gradient(180deg,rgba(10,10,10,.5),rgba(10,10,10,.28)); border:0; border-radius:0; top:calc(70px*var(--u)); } .tgBar { border-radius:0; border-color:var(--line); height:calc(16px*var(--u)); }
+  .fx { border-radius:0; } .fx.good { border:1px solid #7fe08c; } .fx.bad { border:1px solid #ff5a4a; } .fxrow.big .fx { width:calc(46px*var(--u)); height:calc(46px*var(--u)); } .feedItem { background:linear-gradient(270deg,rgba(10,10,10,.6),rgba(10,10,10,.15)); border-radius:0; text-shadow:0 1px 2px #000; } #feed { right:calc(26px*var(--u)); } .war #feed { top:max(41vh,calc(14px + 322px*var(--u))); }
+  .plBar, .plMini { border-radius:0; }
+  .teamlist { width:calc(172px*var(--u)); gap:calc(5px*var(--u)); } .tmName { font-size:calc(13px*var(--u)); } .war .tmName { font-size:calc(11px*var(--u)); } .war .tmBar { height:calc(4px*var(--u)); } .tmName .wic { width:calc(16px*var(--u)); height:calc(16px*var(--u)); line-height:calc(16px*var(--u)); font-size:calc(11px*var(--u)); vertical-align:middle; }
+  .score { font-size:calc(30px*var(--u)); width:calc(56px*var(--u)); } #roundNum { font-size:calc(11px*var(--u)); } #timer { font-size:calc(21px*var(--u)); } #tgt { width:min(calc(340px*var(--u)),80vw); } #tgName { font-size:calc(14px*var(--u)); } #tgHp { font-size:calc(11px*var(--u)); } #tgTips { font-size:max(11px,calc(9.5px*var(--u))); }
+  .bar { font-size:calc(11px*var(--u)); } #hud .sIcon { font-size:calc(30px*var(--u)); } #hud .sCdT { font-size:calc(17px*var(--u)); } #hud .slot.cool .sCdT { font-size:calc(32px*var(--u)); } #myStatus { font-size:calc(13px*var(--u)); min-height:calc(18px*var(--u)); } #myFx { min-height:0; margin:0; }
+  .fxrow.big .fxi { font-size:calc(21px*var(--u)); margin-top:calc(-10px*var(--u)); } .fxrow.big .fxv { font-size:calc(12px*var(--u)); } .fxrow.big .fxt { font-size:calc(11px*var(--u)); } #gchat { font-size:calc(13.5px*var(--u)); width:min(calc(320px*var(--u)),28vw); } .feedItem { font-size:calc(12px*var(--u)); } #dps { bottom:calc(230px*var(--u)); }
   /* HUD layout editor */
   .hudEditing #tgt.hidden { display:block !important; } .hudEditing #feed, .hudEditing #gchat { min-width:170px; min-height:60px; }
   .hudEditing #tgt { min-height:40px; } .hudEditing #center { opacity:1; min-width:200px; min-height:60px; }
@@ -360,7 +390,7 @@
 
 <div id="menu">
   <h1>PAPAYA WORLD</h1>
-  <div class="tag">Free in your browser · nothing to download · <span id="ver">v67-all</span></div>
+  <div class="tag">Free in your browser · nothing to download · <span id="ver">v68-all</span></div>
   <div id="devMenu" style="display:none"></div>
   <button class="btn" id="newVer" type="button" style="display:none;margin:8px auto 0">New version is out: click to update</button>
   <!-- 1. start screen -->
@@ -388,7 +418,7 @@
   <div class="controls">
     <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move &nbsp;·&nbsp; <kbd>Mouse</kbd> look &nbsp;·&nbsp; <kbd>Left click</kbd> light attack (hold for a charged heavy) &nbsp;·&nbsp;
     <kbd>Right click</kbd> block / aim &nbsp;·&nbsp; <kbd>Shift</kbd> dodge roll (45 of 100 stamina) &nbsp;·&nbsp; <kbd>Space</kbd> jump &nbsp;·&nbsp;
-    <kbd>Q</kbd><kbd>R</kbd><kbd>F</kbd> abilities (hold to aim the ones you place on the ground) &nbsp;·&nbsp; <kbd>1</kbd> / <kbd>Wheel</kbd> swap weapon &nbsp;·&nbsp; <kbd>E</kbd> health potion (3 per round) &nbsp;·&nbsp; <kbd>Tab</kbd> scoreboard &nbsp;·&nbsp; <kbd>Enter</kbd> chat (online) &nbsp;·&nbsp; <kbd>H</kbd> show hitboxes &nbsp;·&nbsp; <kbd>Esc</kbd> pause
+    <kbd>Q</kbd><kbd>R</kbd><kbd>F</kbd> abilities (hold to aim the ones you place on the ground) &nbsp;·&nbsp; <kbd>1</kbd> swap weapon &nbsp;·&nbsp; <kbd>Wheel</kbd> camera closer / further &nbsp;·&nbsp; <kbd>E</kbd> health potion (3 per round) &nbsp;·&nbsp; <kbd>Tab</kbd> scoreboard &nbsp;·&nbsp; <kbd>Enter</kbd> chat (online) &nbsp;·&nbsp; <kbd>H</kbd> show hitboxes &nbsp;·&nbsp; <kbd>Esc</kbd> pause
     <div class="note">Dodging gives a moment of invulnerability. Blocking from the front drains stamina; heavy attacks drain it faster. Run out and your guard breaks, and you are exhausted (slower, no dodge or block) until it recovers.
     Light hits make you flinch and stop light attacks and casts; heavy attacks and some skills stagger you for half a second. A fighter with <b>grit</b> (grey-white waves running over the body) cannot be flinched or staggered: melee heavies have it until the blow lands, and so do many skills. Blocking cuts the damage and costs stamina; how much depends on the weapon, shields are best. A hatchet with Throwing Grip on aims with right click instead of blocking. Repeated stuns and roots get shorter, then the target is briefly immune. Daggers deal extra damage from behind.</div>
   </div>
@@ -495,16 +525,18 @@
   <div id="center"><div id="bigMsg"></div><div id="subMsg"></div></div>
   <div id="feed"></div>
   <div id="bottom">
-    <div id="myStatus"></div>
-    <div id="myFx" class="fxrow big"></div>
-    <div id="potRow"><span class="pb"></span><span class="pb"></span><span class="pb"></span><span class="ptxt">E</span></div>
-    <div id="bars">
-      <div class="bar hp" id="hpBar"><div id="healFill"></div><div id="hpChip"></div><div id="hpFill"></div><span id="hpTxt"></span></div>
-      <div class="bar st" id="stBar"><div id="stFill"></div><span id="stTxt"></span></div>
-      <div class="bar mp" id="mpBar"><div id="mpFill"></div><span id="mpTxt"></span></div>
+    <div id="potRow"></div>
+    <div id="midCol">
+      <div id="myStatus"></div>
+      <div id="myFx" class="fxrow big"></div>
+      <div id="bars">
+        <div class="bar st" id="stBar"><div id="stFill"></div><span id="stTxt"></span></div>
+        <div class="bar hp" id="hpBar"><div id="healFill"></div><div id="hpChip"></div><div id="hpFill"></div><span id="hpTxt"></span></div>
+        <div class="bar mp" id="mpBar"><div id="manaFill"></div><span id="mpTxt"></span></div>
+      </div>
     </div>
-    <div id="slotRow"><div id="weapName"></div><div id="slots"></div></div>
   </div>
+  <div id="slotCol"><div id="altRow"></div><div id="slotRow"><div id="weapName"></div><div id="slots"></div></div></div>
   <div id="gchat"><div id="gLog"></div><input id="gIn" maxlength="140" placeholder="Say something… (Enter sends)" autocomplete="off" spellcheck="false"></div>
   <canvas id="minimap" width="170" height="170"></canvas>
   <div id="board" class="hidden"></div>
@@ -535,38 +567,38 @@
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="js/util.js?v=211a"></script>
-<script src="js/sound.js?v=211a"></script>
-<script src="js/music.js?v=211a"></script>
-<script src="js/map.js?v=211a"></script>
-<script src="js/arenas.js?v=211a"></script>
-<script src="js/crags.js?v=211a"></script>
-<script src="js/swing.js?v=211a"></script>
-<script src="js/weapons.js?v=211a"></script>
-<script src="js/weapons2.js?v=211a"></script>
-<script src="js/weapons3.js?v=211a"></script>
-<script src="js/trees.js?v=211a"></script>
-<script src="js/fighter.js?v=211a"></script>
-<script src="js/models2.js?v=211a"></script>
-<script src="js/outfit.js?v=211a"></script>
-<script src="js/ai.js?v=211a"></script>
-<script src="js/skillfx.js?v=211a"></script>
-<script src="js/power.js?v=211a"></script>
-<script src="js/samples.js?v=211a"></script>
-<script src="js/poise.js?v=211a"></script>
-<script src="js/effects.js?v=211a"></script>
-<script src="js/throws.js?v=211a"></script>
-<script src="js/voidfx.js?v=211a"></script>
-<script src="js/greatarms.js?v=211a"></script>
-<script src="js/pylon.js?v=211a"></script>
-<script src="js/terrain.js?v=211a"></script>
-<script src="js/icefx.js?v=211a"></script>
-<script src="js/net.js?v=211a"></script>
-<script src="js/perf.js?v=211a"></script>
-<script src="js/game.js?v=211a"></script>
-<script src="js/musket.js?v=211a"></script>
-<script src="js/treeui.js?v=211a"></script>
-<script src="js/hudedit.js?v=211a"></script>
-<script src="js/version.js?v=211a"></script>
+<script src="js/util.js?v=212a"></script>
+<script src="js/sound.js?v=212a"></script>
+<script src="js/music.js?v=212a"></script>
+<script src="js/map.js?v=212a"></script>
+<script src="js/arenas.js?v=212a"></script>
+<script src="js/crags.js?v=212a"></script>
+<script src="js/swing.js?v=212a"></script>
+<script src="js/weapons.js?v=212a"></script>
+<script src="js/weapons2.js?v=212a"></script>
+<script src="js/weapons3.js?v=212a"></script>
+<script src="js/trees.js?v=212a"></script>
+<script src="js/fighter.js?v=212a"></script>
+<script src="js/models2.js?v=212a"></script>
+<script src="js/outfit.js?v=212a"></script>
+<script src="js/ai.js?v=212a"></script>
+<script src="js/skillfx.js?v=212a"></script>
+<script src="js/power.js?v=212a"></script>
+<script src="js/samples.js?v=212a"></script>
+<script src="js/poise.js?v=212a"></script>
+<script src="js/effects.js?v=212a"></script>
+<script src="js/throws.js?v=212a"></script>
+<script src="js/voidfx.js?v=212a"></script>
+<script src="js/greatarms.js?v=212a"></script>
+<script src="js/pylon.js?v=212a"></script>
+<script src="js/terrain.js?v=212a"></script>
+<script src="js/icefx.js?v=212a"></script>
+<script src="js/net.js?v=212a"></script>
+<script src="js/perf.js?v=212a"></script>
+<script src="js/game.js?v=212a"></script>
+<script src="js/musket.js?v=212a"></script>
+<script src="js/treeui.js?v=212a"></script>
+<script src="js/hudedit.js?v=212a"></script>
+<script src="js/version.js?v=212a"></script>
 </body>
 </html>

@@ -3,7 +3,7 @@
 const G = {
   fighters: [], projectiles: [], hazards: [], timers: [], state: 'menu', prevState: null, time: 0,
   scores: [0, 0], round: 1, roundId: 0, roundTime: 0, stateT: 0, diff: 'normal', playerWeapons: ['gsword', 'hatchet'], teamSize: 3,
-  camYaw: Math.PI, camPitch: 0.22, zoomT: 0, shake: 0, player: null, playerTarget: null, specIdx: 0, hitStop: 0,
+  camYaw: Math.PI, camPitch: 0.22, camDist: 5.8, camD: 5.8, zoomT: 0, shake: 0, player: null, playerTarget: null, specIdx: 0, hitStop: 0,
   ROUND_LEN: 150, WIN_ROUNDS: 3, sens: 1, fov: 70, loadout: {}
 };
 let renderer, scene, camera;
@@ -17,7 +17,7 @@ function Sfx3At(p, name, vol) { if (camera) Sfx.play(skillSound(name), vol ?? 1,
 function loadSettings() {
   try {
     const s = JSON.parse(localStorage.getItem('emberfall.settings') || '{}');
-    if (s.sens) G.sens = s.sens; if (s.fov) G.fov = s.fov; if (s.vol != null) Sfx.volume = s.vol; if (s.spk) Sfx.spk = s.spk; if (s.music != null) Music.volume = s.music; if (s.gfx) Perf.set(s.gfx);
+    if (s.sens) G.sens = s.sens; if (s.fov) G.fov = s.fov; if (Number.isFinite(s.cam)) G.camDist = clamp(s.cam, ...CAM_ZOOM); if (s.vol != null) Sfx.volume = s.vol; if (s.spk) Sfx.spk = s.spk; if (s.music != null) Music.volume = s.music; if (s.gfx) Perf.set(s.gfx);
     const ob = (x) => (x && typeof x === 'object' ? x : {}), full = { loadout: ob(s.loadout), treeSeen: ob(s.treeSeen) };
     if (FOCUS.on) { G.fullBuild = full; const b = ob(s.focusBuild || JSON.parse(JSON.stringify(full))); G.loadout = ob(b.loadout); G.treeSeen = ob(b.treeSeen); } else { G.loadout = full.loadout; G.treeSeen = full.treeSeen; } // (the full builds wait untouched until everything comes back)
     if (!FOCUS.on && s.focusBuild) G.focusBuild = s.focusBuild;
@@ -28,7 +28,7 @@ function loadSettings() {
 }
 function saveSettings() {
   Net.gearChanged();
-  try { localStorage.setItem('emberfall.settings', JSON.stringify({ name: Net.name, hideIp: Net.hideIp, ...(FOCUS.on ? { ...G.fullBuild, focusBuild: { loadout: G.loadout, treeSeen: G.treeSeen } } : { loadout: G.loadout, treeSeen: G.treeSeen, focusBuild: G.focusBuild }), sens: G.sens, fov: G.fov, vol: Sfx.volume, spk: Sfx.spk, music: Music.volume, gfx: Perf.mode, weapons: G.playerWeapons, diff: G.diff, teamSize: G.teamSize, map: G.mapPick })); } catch (e) { }
+  try { localStorage.setItem('emberfall.settings', JSON.stringify({ name: Net.name, hideIp: Net.hideIp, ...(FOCUS.on ? { ...G.fullBuild, focusBuild: { loadout: G.loadout, treeSeen: G.treeSeen } } : { loadout: G.loadout, treeSeen: G.treeSeen, focusBuild: G.focusBuild }), sens: G.sens, fov: G.fov, cam: Math.round(G.camDist * 100) / 100, vol: Sfx.volume, spk: Sfx.spk, music: Music.volume, gfx: Perf.mode, weapons: G.playerWeapons, diff: G.diff, teamSize: G.teamSize, map: G.mapPick })); } catch (e) { }
 }
 
 // ================= combat API (used by weapons.js) =================
@@ -793,7 +793,7 @@ const HoldCast = {
     g.add(landMesh(p, 0.01, r, mat(0.28), 0.11, false, 40), landMesh(p, r - 0.16, r, mat(0.95), 0.13, false, 60), landMesh(p, 0.01, 0.16, mat(0.9), 0.13, true, 12)); scene.add(g); const s = $('slot_' + this.k); if (s) s.classList.add('aim');
   }
 };
-let wheelT = -1e9; // (one turn of the wheel = one switch)
+let zoomSave = 0;
 function setupInput() {
   GameChat.setup();
   document.addEventListener('keydown', (e) => {
@@ -817,7 +817,7 @@ function setupInput() {
     else if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyC') { f.press('dodge', (f.moveDir.lengthSq() > 0.01 ? f.moveDir : fwd(G.camYaw).negate()).clone()); }
   });
   document.addEventListener('keyup', (e) => { keys[e.code] = false; const hk = { KeyQ: 'q', KeyR: 'r', KeyF: 'f' }[e.code]; if (hk) HoldCast.up(hk); if (e.code === 'Tab' && !(G.world && G.state === 'roundEnd')) showBoard(false); });
-  document.addEventListener('wheel', (e) => { const t = performance.now(); if (G.player && G.state === 'fight' && Math.abs(e.deltaY) > 2 && t - wheelT > 400) { wheelT = t; G.player.press('swap'); } }, { passive: true });
+  document.addEventListener('wheel', (e) => { if (!document.pointerLockElement || GameChat.on || !playing() || Math.abs(e.deltaY) < 1) return; G.camDist = clamp(G.camDist * (1 + clamp(e.deltaY * (e.deltaMode ? 33 : 1), -100, 100) * 0.0013), ...CAM_ZOOM); clearTimeout(zoomSave); zoomSave = setTimeout(saveSettings, 800); }, { passive: true }); // the wheel moves the camera in and out
   const c = renderer.domElement;
   c.addEventListener('mousedown', (e) => {
     GameChat.close();
@@ -870,6 +870,7 @@ function playerControl(dt) {
 function computeAim(f) {
   const cd = new V3(); camera.getWorldDirection(cd);
   const o = camera.position.clone();
+  const eye = o.clone(); o.addScaledVector(cd, Math.max(0, G.camD - 0.6)); // (what is between the camera and you is not what you aim at)
   let tEnd = 90; let best = null, bestAng = 0.2;
   const see = Phys.ray3(o, cd, 90); tEnd = see.t;
   for (const e of G.fighters) {
@@ -878,8 +879,8 @@ function computeAim(f) {
     const t = G.rayCapsule(o, cd, G.capsule(e), 0);
     if (t >= 0 && t < tEnd) tEnd = t;
     // soft target for abilities (closest to crosshair)
-    const ang = c.sub(o).normalize().angleTo(cd);
-    if (ang < bestAng && !e.has('vanish') && Phys.los(f.pos, e.pos)) { bestAng = ang; best = e; }
+    const ang = c.sub(eye).normalize().angleTo(cd);
+    if (ang < bestAng && (e.pos.x - f.pos.x) * cd.x + (e.pos.z - f.pos.z) * cd.z > -1 && !e.has('vanish') && Phys.los(f.pos, e.pos)) { bestAng = ang; best = e; }
   }
   // placed skills land where the crosshair meets the ground; a wall in the way: at the foot of that wall
   if (!f.groundAim) f.groundAim = new V3();
@@ -914,6 +915,27 @@ Fighter.prototype.getAimGround = function (maxD) {
 };
 
 // ================= camera =================
+const CAM_ZOOM = [2.4, 9]; // (m behind you; the mouse wheel goes from one to the other)
+// How far from a the way is free in this direction: walls, crates and pillars, and the drawn things that are not in the list of obstacles
+function camFree(a, d, L) { return L < 1e-3 ? 0 : Math.max(0, Phys.ray3(a, d, L + 0.25).t - 0.25); }
+// The same for what is drawn but has no place in the list (tops of pillars, branches). The ground itself is left out: ray3 knows it.
+const camRay = new THREE.Raycaster();
+function camSeen(a, d, L) {
+  const M = G.map; if (!M || L < 1e-3) return L;
+  if (!M.camSolid) { // every piece once, with the ball it fits in, so only the few near you are looked at
+    const list = M.camSolid = [], m4 = new THREE.Matrix4(); M.root.updateMatrixWorld(true);
+    M.root.traverse(o => {
+      if (!o.isMesh || !o.visible || (o.material.transparent && o.material.opacity < 0.9) || o.material.isShaderMaterial || o.material.blending === THREE.AdditiveBlending) return;
+      const g = o.geometry; if ((g.index ? g.index.count : g.attributes.position.count) / 3 >= 1500) return; if (!g.boundingSphere) g.computeBoundingSphere();
+      const add = (mw) => { const q = new THREE.Mesh(g, CAM_MAT); q.matrixWorld.copy(mw); const b = g.boundingSphere.clone().applyMatrix4(mw); list.push({ q, c: b.center, r: b.radius }); };
+      if (o.isInstancedMesh) for (let k = 0; k < o.count; k++) { o.getMatrixAt(k, m4); add(m4.premultiply(o.matrixWorld)); } else add(o.matrixWorld);
+    });
+  }
+  camRay.set(a, d); camRay.near = 0; camRay.far = L + 0.25; let t = L; const l = [];
+  for (const o of M.camSolid) { const R = o.r + L + 0.3; if (o.c.distanceToSquared(a) > R * R) continue; l.length = 0; o.q.raycast(camRay, l); for (const h of l) t = Math.min(t, h.distance - 0.25); }
+  return Math.max(0, t);
+}
+const CAM_MAT = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }); // (both sides: from under a tree its branches count too)
 function updateCamera(dt) {
   let f = G.player;
   if (G.state === 'menu') {
@@ -929,7 +951,8 @@ function updateCamera(dt) {
   }
   const zoom = f === G.player && f.aiming && f.alive ? 1 : 0;
   G.zoomT = lerp(G.zoomT, zoom, Math.min(1, dt * 10));
-  const dist = lerp(4.6, 2.3, G.zoomT), shoulder = lerp(0.75, 0.62, G.zoomT);
+  G.camGo = lerp(G.camGo || G.camDist, G.camDist, 1 - Math.exp(-dt * 12)); // (the wheel's steps run into each other)
+  const dist = lerp(G.camGo, Math.min(G.camGo, 2.3), G.zoomT); let shoulder = lerp(lerp(0.7, 0.45, clamp((G.camGo - 4) / 5, 0, 1)), 0.62, G.zoomT);
   camera.fov = lerp(G.fov, G.fov * 0.6, G.zoomT); camera.updateProjectionMatrix();
   const raw = new V3(f.pos.x, f.pos.y + 1.65 * MODEL_S + 0.1, f.pos.z);
   // the camera eases after its subject (smooths knockbacks and dashes); snaps when it changes who it follows
@@ -940,12 +963,18 @@ function updateCamera(dt) {
   const cp = Math.cos(G.camPitch), sp = Math.sin(G.camPitch);
   const dir = new V3(Math.sin(G.camYaw) * cp, -sp, Math.cos(G.camYaw) * cp);
   const right = new V3(-Math.cos(G.camYaw), 0, Math.sin(G.camYaw));
-  // pull the camera in if a pillar or wall is behind the player
-  let dd = dist;
-  const h2 = Math.hypot(dir.x, dir.z);
-  if (h2 > 1e-3) { const back = Phys.rayT(target.x, target.z, -dir.x / h2, -dir.z / h2, dist * h2 + 0.3); dd = Math.min(dist, Math.max(1.2, back / h2 - 0.35)); }
-  camera.position.copy(target).addScaledVector(dir, -dd).addScaledVector(right, shoulder);
-  { const low = groundH(camera.position.x, camera.position.z) + 0.35; if (camera.position.y < low) camera.position.y = low; }
+  // walls: first the step to the side, then the way back, for the middle and the edges of the picture. In at once, out again gently.
+  const back = dir.clone().negate(), upv = new V3().crossVectors(right, dir).normalize(); if (upv.y < 0) upv.negate();
+  const from = target.clone(), sd = camFree(target, right, shoulder); shoulder = Math.min(shoulder, sd); from.addScaledVector(right, shoulder);
+  let free = camFree(from, back, dist);
+  for (const [x, y] of [[-0.32, 0], [0.32, 0], [0, 0.2], [0, -0.2]]) { const q = from.clone().addScaledVector(right, x).addScaledVector(upv, y); if (Phys.inside(q.x, q.z, q.y, 0)) continue; free = Math.min(free, camFree(q, back, dist)); }
+  free = Math.min(free, camSeen(from, back, free));
+  { const c = target.clone().setY(target.y - 0.45), v = from.clone().addScaledVector(back, free).sub(c), L = v.length(); if (L > 0.5) free *= Math.min(1, camSeen(c, v.divideScalar(L), L) / L); } // (and the line from the camera to your chest)
+  free = Math.max(0.15, free); G.camD = free < G.camD ? free : lerp(G.camD, free, 1 - Math.exp(-dt * 7)); if (!(G.camD >= 0.15)) G.camD = free;
+  if (G.camCut !== f) { G.camCut = f; G.camD = free; }
+  camera.position.copy(from).addScaledVector(back, G.camD);
+  { const low = groundH(camera.position.x, camera.position.z) + 0.25; if (camera.position.y < low) camera.position.y = low; }
+  f.camFade = clamp((G.camD - 0.45) / 0.9, 0.12, 1); // too close to see past yourself: you turn see-through
   if (G.shake > 0) { camera.position.x += rand(-1, 1) * G.shake * 0.12; camera.position.y += rand(-1, 1) * G.shake * 0.12; G.shake = Math.max(0, G.shake - dt * 3); }
   camera.lookAt(camera.position.clone().add(dir));
 }
@@ -1043,8 +1072,8 @@ G.onSwap = () => showSwapPop();
 // Weapon pictures: each weapon model is drawn once into a small image (cached), for the swap pop-up
 const WeaponPics = (() => {
   let r = null, sc = null, cam = null; const cache = {};
-  function get(f) {
-    const w = f.wid; if (w in cache) return cache[w];
+  function get(f, w = f.wid) {
+    if (w in cache) return cache[w];
     try {
       if (!r) {
         r = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true }); r.setSize(160, 160); r.outputEncoding = THREE.sRGBEncoding;
@@ -1088,18 +1117,20 @@ function placeSwapPop() {
 }
 function buildSlots() {
   const f = G.player, W = f.W;
-  $('weapName').innerHTML = `<span class="wk" title="Press 1 to switch weapons">1</span><div class="wsl">${f.wids.map((w, i) => `<div class="wslot${i === f.wi ? ' on' : ''}">${wIc(w)} ${WEAPONS[w].name}</div>`).join('')}</div>`; // (one key switches back and forth)
+  const wp = (w) => { const p = WeaponPics.get(f, w); return p ? `<img src="${p}" alt="">` : wIc(w); };
+  $('weapName').innerHTML = `<div class="wBig" title="${W.name}">${wp(f.wid)}</div>`;
+  const o = f.wids[1 - f.wi]; $('altRow').innerHTML = o ? `<span class="wk" title="Press 1 to switch weapons">1</span><div class="aW" title="${WEAPONS[o].name}">${wp(o)}</div>${['q', 'r', 'f'].map(k => `<div class="aS" id="alt_${k}" style="--w:${WEAPONS[o].color || '#a08050'}" title="${f.kit[o][k].name}"><span>${f.kit[o][k].icon}</span><b></b></div>`).join('')}` : ''; // (your other weapon, small: its skills and what they still have to wait)
   $('mpBar').style.display = f.wids.some(w => WEAPONS[w].mana) ? '' : 'none';
   const slots = $('slots'); slots.innerHTML = '';
   for (const k of ['q', 'r', 'f']) {
     const ab = f.kit[f.wid][k];
-    const s = document.createElement('div'); s.className = 'slot'; s.id = 'slot_' + k;
+    const s = document.createElement('div'); s.className = 'slot'; s.id = 'slot_' + k; s.style.setProperty('--w', W.color || '#a08050');
     s.innerHTML = `<div class="sIcon">${ab.icon}</div><div class="sKey">${k.toUpperCase()}</div><div class="sCd"></div><div class="sCdT"></div>${usesOf(f, ab) > 1 ? '<div class="sCount"></div>' : ''}<div class="tip"><b>${ab.name}</b>${ab.mana ? ` · ${ab.mana} mana` : ''} · ${ab.cd}s<br>${ab.desc}</div>`;
     slots.appendChild(s);
   }
   const pot = document.createElement('div'); pot.className = 'slot pot'; pot.id = 'slot_e';
   pot.innerHTML = `<div class="sIcon">🧪</div><div class="sKey">E</div><div class="sCd"></div><div class="sCdT"></div><div class="sCount"></div><div class="tip"><b>Health Potion</b> · 12s<br>Heals 35% of your health over 1.2 s. 3 per round.</div>`;
-  slots.appendChild(pot);
+  $('potRow').replaceChildren(pot);
 }
 function buildHud() {
   buildSlots();
@@ -1135,7 +1166,7 @@ function updateHud(dt) {
   $('healFill').style.width = (f.healing ? Math.min(f.maxHp, f.hp + f.healing.left) / f.maxHp * 100 : 0) + '%';
   $('stFill').style.width = f.stamina + '%';
   $('stFill').classList.toggle('low', f.stamina < ROLL.cost);
-  $('mpFill').style.width = f.mana + '%';
+  $('manaFill').style.width = f.mana + '%';
   for (const k of ['q', 'r', 'f']) {
     const ab = f.kit[f.wid][k]; const s = $('slot_' + k);
     const cd = waitFor(f, k), many = usesOf(f, ab) > 1; if (many) s.querySelector('.sCount').textContent = usesLeft(f, k);
@@ -1151,8 +1182,8 @@ function updateHud(dt) {
   ps.querySelector('.sCd').style.height = (f.potionCd / 12 * 100) + '%';
   ps.querySelector('.sCdT').textContent = f.potionCd > 0 ? Math.ceil(f.potionCd) : '';
   ps.querySelector('.sCount').textContent = f.potions;
-  document.querySelectorAll('#potRow .pb').forEach((x, i) => { x.classList.toggle('used', i >= f.potions); x.classList.toggle('drinking', !!f.healing && i === f.potions); });
-  $('potRow').classList.toggle('cd', f.potionCd > 0);
+  ps.classList.toggle('drinking', !!f.healing);
+  const ow = f.wids[1 - f.wi]; if (ow) for (const k of ['q', 'r', 'f']) { const el = $('alt_' + k), c = f.cdsBy[ow][k]; if (!el) continue; const x = c > 0 ? String(Math.ceil(c)) : ''; if (el._x !== x) { el._x = x; el.lastChild.textContent = x; el.classList.toggle('cool', c > 0); } }
   ps.classList.toggle('empty', f.potions <= 0); ps.classList.toggle('cool', f.potionCd > 0);
   // charge bar
   const ch = $('charge');
@@ -1185,7 +1216,7 @@ function updateHud(dt) {
     const s = hidden ? null : screenOf(new V3(e.pos.x, e.pos.y + 2.35 * MODEL_S, e.pos.z));
     const dist = camera.position.distanceTo(e.pos);
     if (!s || dist > 60) { el.style.display = 'none'; continue; }
-    el.style.display = 'block'; el.style.transform = `translate(${s.x}px, ${s.y}px) translate(-50%,-100%) scale(${clamp(1.25 - dist / 50, 0.6, 1.1)})`;
+    el.style.display = 'block'; el.style.transform = `translate(${s.x}px, ${s.y}px) translate(-50%,-100%) scale(${clamp(1.25 - (dist - G.camD + 4) / 50, 0.6, 1.1) * Math.max(1, HudEdit.unit() * 0.8)})`;
     el.querySelector('.plFill').style.width = (e.hp / e.maxHp * 100) + '%';
     el.querySelector('.plChip').style.width = ((e.chip ?? e.hp) / e.maxHp * 100) + '%';
     el.querySelector('.plHeal').style.width = (e.healing ? Math.min(e.maxHp, e.hp + e.healing.left) / e.maxHp * 100 : 0) + '%';
@@ -1213,11 +1244,11 @@ function updateHud(dt) {
   drawMinimap();
 }
 function drawMinimap() {
+  if ($('minimap').style.visibility === 'hidden') return;
   const c = $('minimap'), g = c.getContext('2d'), S = c.width, k = S / 2 / (ARENA_R + 1.5), dot = G.war ? 2.6 : 3.5;
   g.clearRect(0, 0, S, S);
   g.save(); g.translate(S / 2, S / 2);
-  g.fillStyle = 'rgba(20,16,12,0.65)'; g.beginPath(); g.arc(0, 0, S / 2 - 1, 0, TAU); g.fill();
-  g.strokeStyle = 'rgba(232,198,106,0.6)'; g.lineWidth = 2; g.stroke();
+  g.fillStyle = 'rgba(12,12,12,0.55)'; g.fillRect(-S / 2, -S / 2, S, S); g.beginPath(); g.rect(-S / 2, -S / 2, S, S); g.clip();
   // map is drawn with -z up so the blue gate is at the bottom
   const X = (x) => -x * k, Y = (z) => -z * k;
   if (G.map.mini) g.drawImage(G.map.mini, -ARENA_R * k, -ARENA_R * k, ARENA_R * 2 * k, ARENA_R * 2 * k);
@@ -1247,6 +1278,7 @@ function loop(now) {
   stepFrame(now);
 }
 function stepFrame(now) {
+  if (now <= last) return; // (two pictures at the same moment: no time went by, so nothing moves. Dividing by that time once broke fighters for good: they went invisible)
   Perf.frame(now - last);
   let dt = clamp((now - last) / 1000, 0, 0.05); last = now; // (never backwards)
   // hit-stop: the world nearly freezes for a few hundredths of a second when a big hit lands

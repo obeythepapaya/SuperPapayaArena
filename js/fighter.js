@@ -612,13 +612,21 @@ class Fighter {
     if (!(this.act && this.act.lockFace && !inTail(this.act)) && !stunned) {
       this.yaw += turnStep(wrapAngle(this.faceYaw - this.yaw), dt, this.isPlayer || this.human ? TURN : 10);
     }
-    this.velEst.set((this.pos.x - this.prevPos.x) / dt, 0, (this.pos.z - this.prevPos.z) / dt);
+    if (dt > 1e-4) this.velEst.set((this.pos.x - this.prevPos.x) / dt, 0, (this.pos.z - this.prevPos.z) / dt);
     this.prevPos.copy(this.pos);
     Net.mute++; this.animate(dt); Net.mute--; // looks only: each screen animates for itself
   }
 
+  // A number that is not a number spreads from picture to picture and the figure is not drawn any more: start those afresh
+  mend() {
+    if (!Number.isFinite(this.yaw)) this.yaw = Number.isFinite(this.faceYaw) ? this.faceYaw : 0; if (!Number.isFinite(this.faceYaw)) this.faceYaw = this.yaw;
+    if (!Number.isFinite(this.velEst.x + this.velEst.z)) this.velEst.set(0, 0, 0); if (!Number.isFinite(this.walk)) this.walk = 0;
+    if (this._prev) for (let i = 0; i < this._prev.length; i++) if (!Number.isFinite(this._prev[i])) this._prev[i] = 0;
+    if (this._lh && !this._lh.every(Number.isFinite)) this._lh = null; if (this._mv && !Object.values(this._mv).every(Number.isFinite)) this._mv = null; if (this._cape && !Number.isFinite(this._cape.a + this._cape.v + this._cape.s)) this._cape = null;
+  }
+
   animate(dt) {
-    const g = this.group; g.position.copy(this.pos); g.rotation.set(0, this.yaw, 0);
+    this.mend(); const g = this.group; g.position.copy(this.pos); g.rotation.set(0, this.yaw, 0);
     const b = this.body, U = this.upper.rotation; b.rotation.set(0, 0, 0); b.position.set(0, 0, 0); b.scale.set(1, 1, 1); U.set(0, 0, 0); this._roll = null;
     const a = this.act, M = MELEE[this.wid] || null, H = this.hold;
     const LL = this.legL.rotation, LR = this.legR.rotation, KL = this.legL.userData.low.rotation, KR = this.legR.userData.low.rotation;
@@ -943,6 +951,7 @@ class Fighter {
     // invisibility
     let op = 1;
     if (this.has('vanish')) op = (G.player && G.player.team === this.team) ? 0.35 : 0.06;
+    if (this.camFade < 1 && G.camSubject === this) op = Math.min(op, Math.round(this.camFade * 20) / 20);
     this.setOpacity(op);
     // hit flash
     this.showFlash(dt);
