@@ -9,7 +9,7 @@ const Samples = {
   load(ctx) {
     if (this.started) return; this.started = true;
     const one = async (n, i) => {
-      const r = await fetch(`sfx/${n}${i}.mp3?v=3`); if (!r.ok) throw 0; const b = await ctx.decodeAudioData(await r.arrayBuffer());
+      const r = await fetch(`sfx/${n}${i}.mp3?v=4`); if (!r.ok) throw 0; const b = await ctx.decodeAudioData(await r.arrayBuffer());
       // where it starts and where it is loudest (an mp3 has a little silence in front; every browser cuts it differently)
       const x = b.getChannelData(0), w = Math.floor(b.sampleRate * 0.005); let pk = 0, at = 0, top = 0; const env = [];
       for (let k = 0; k + w < x.length; k += w) { let s = 0; for (let j = 0; j < w; j++) s += x[k + j] * x[k + j]; env.push(s); if (s > pk) { pk = s; at = k; } }

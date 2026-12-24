@@ -458,7 +458,7 @@ function renderSkills() {
         const s = G.loadout[w]; const j = s.indexOf(a.id);
         if (j >= 0) s.splice(j, 1);              // click a chosen skill = remove it
         else { if (s.length >= 3) s.shift(); s.push(a.id); } // full: the oldest pick makes room
-        Sfx.init(); Sfx.play('tick', 0.5);
+        Sfx.init(); Sfx.play('pick', 0.5);
         renderSkills(); saveSettings();
       };
       grid.appendChild(c);
@@ -791,7 +791,7 @@ const GameChat = {
     const f = G.fighters.find(x => x.name === from), d = document.createElement('div'), b = document.createElement('b'), log = $('gLog');
     b.textContent = from + ': '; if (f) b.style.color = TEAM_CSS[f.team]; d.append(b, text); // (as plain text: nobody can slip code in)
     log.appendChild(d); while (log.children.length > 30) log.firstChild.remove(); log.scrollTop = log.scrollHeight;
-    setTimeout(() => d.classList.add('old'), 12000); if (f !== G.player) Sfx.play('tick', 0.6);
+    setTimeout(() => d.classList.add('old'), 12000); if (f !== G.player) Sfx.play('pick', 0.6);
   },
   clear() { $('gLog').innerHTML = ''; this.close(); },
   open() {

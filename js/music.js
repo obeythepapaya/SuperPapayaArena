@@ -1,5 +1,6 @@
 'use strict';
-// Title music: an original battle theme, played live by WebAudio (no music files).
+// Title music: an original techno battle theme (sfx/menu.mp3, written note by note in SoundMaker/make_techno.py: E minor, 133 bpm, a 57.6 s loop).
+// Until v84 this one was played, and it still is when the file can't be loaded: a battle theme played live by WebAudio.
 // D minor, 132 bpm, a 16-bar loop: drums and strings build up, then horns take the melody, then choir and the climax.
 const Music = (() => {
   const BPM = 132, S16 = 60 / BPM / 4, BARS = 16;
@@ -14,13 +15,22 @@ const Music = (() => {
   const MEL_A = [[[74, 0, 2], [69, 2, 1], [74, 3, 1]], [[77, 0, 2], [76, 2, 1], [74, 3, 1]], [[72, 0, 2], [74, 2, 1], [77, 3, 1]], [[76, 0, 3], [72, 3, 1]]];
   const MEL_B = [[[81, 0, 2], [79, 2, 1], [77, 3, 1]], [[79, 0, 2], [77, 2, 1], [74, 3, 1]], [[77, 0, 1.5], [76, 1.5, 0.5], [74, 2, 1], [77, 3, 1]], [[76, 0, 2], [73, 2, 1], [69, 3, 1]]];
 
-  let rewire = null;
+  // ---- the track
+  const LOOP = 57.6, AT = 0.165, LEVEL = 0.45; // (AT: just inside the piece of the end that stands in front, see make_techno.py)
+  let track = null, loading = null, src = null, tg = null, failed = false;
+  const load = () => loading || (loading = fetch('sfx/menu.mp3?v=1').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(b => ctx.decodeAudioData(b)).then(b => { track = b; }).catch(() => { failed = true; }));
+  function playTrack() {
+    if (src) return; tg = ctx.createGain(); tg.gain.value = LEVEL; tg.connect(vol2); src = ctx.createBufferSource(); src.buffer = track; src.loop = true; src.loopStart = AT; src.loopEnd = AT + LOOP; src.connect(tg); src.start(ctx.currentTime + 0.05, AT);
+  }
+  function endTrack() { const s = src, g = tg; if (!s) return; src = tg = null; const n = ctx.currentTime; g.gain.setTargetAtTime(0.0001, n, 0.3); s.stop(n + 1.8); s.onended = () => g.disconnect(); }
+
+  let rewire = null, vol2 = null;
   function ensure() {
     if (typeof Sfx === 'undefined') return false;
     Sfx.init(); ctx = Sfx.ctx; if (!ctx) return false;
     if (!out) {
       const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 3; const hp = ctx.createBiquadFilter(), trim = ctx.createGain(); hp.type = 'highpass'; hp.frequency.value = 48; hp.Q.value = 0.6; trim.gain.value = 0.9; const lo = ctx.createBiquadFilter(); lo.type = 'lowshelf'; lo.frequency.value = 130; lo.gain.value = -5; comp.connect(hp); hp.connect(lo); lo.connect(trim); // (no rumble under the drums, and room to spare at full volume)
-      trim.connect(Sfx.music); rewire = () => { trim.disconnect(); trim.connect(Sfx.music); };
+      trim.connect(Sfx.music); vol2 = ctx.createGain(); vol2.gain.value = vol; vol2.connect(Sfx.music); rewire = () => { trim.disconnect(); trim.connect(Sfx.music); vol2.disconnect(); vol2.connect(Sfx.music); };
       out = ctx.createGain(); out.gain.value = 0; out.connect(comp);
       bus = ctx.createGain(); bus.gain.value = 0.55; bus.connect(out);
       // a big hall
@@ -103,21 +113,27 @@ const Music = (() => {
   }
   function start() {
     if (on || vol <= 0.001 || !ensure()) return;
-    on = true; step = 0; nextT = ctx.currentTime + 0.12;
+    on = true; if (!failed && !api.live) { if (track) playTrack(); else load().then(() => { if (on && !src) { if (track) playTrack(); else live(); } }); return; }
+    live();
+  }
+  function live() {
+    step = 0; nextT = ctx.currentTime + 0.12;
     out.gain.cancelScheduledValues(ctx.currentTime); out.gain.setTargetAtTime(vol, ctx.currentTime, 0.4);
     clearInterval(timer); timer = setInterval(tick, 40); tick();
   }
   function stop() {
-    if (!on) return; on = false;
+    if (!on) return; on = false; endTrack();
     if (ctx && out) { out.gain.cancelScheduledValues(ctx.currentTime); out.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.35); }
     const tm = timer; setTimeout(() => { if (!on) clearInterval(tm); }, 1500);
   }
   function setVolume(v) {
-    vol = v;
+    vol = v; if (vol2) vol2.gain.setTargetAtTime(v, ctx.currentTime, 0.08);
     if (on && out) { out.gain.cancelScheduledValues(ctx.currentTime); out.gain.setTargetAtTime(Math.max(0.0001, v), ctx.currentTime, 0.1); }
     if (v <= 0.001) stop();
   }
   // (testing: schedule the next `sec` seconds at once)
   const prime = (sec) => { while (nextT < sec) { sched(step, nextT); nextT += S16; step = (step + 1) % (BARS * 16); } };
-  return { start, stop, setVolume, prime, rewire: () => { if (rewire) rewire(); }, get volume() { return vol; }, set volume(v) { vol = v; }, get playing() { return on; } };
+  // (live = true: the old theme; for the trailer tool)
+  const api = { live: false, load: () => { ensure(); return load(); }, start, stop, setVolume, prime, rewire: () => { if (rewire) rewire(); }, get volume() { return vol; }, set volume(v) { vol = v; }, get playing() { return on; } };
+  return api;
 })();
