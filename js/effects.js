@@ -1,6 +1,6 @@
 'use strict';
 // Short-lived visual effects. Everything fades and is removed by update().
-const GLOW = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <premultiplied_alpha_fragment>', 'gl_FragColor = vec4(gl_FragColor.rgb * gl_FragColor.a, gl_FragColor.a * 0.7);'); };
+const GLOW = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <premultiplied_alpha_fragment>', 'gl_FragColor = vec4(gl_FragColor.rgb * gl_FragColor.a * uGlowK, gl_FragColor.a * 0.7);').replace('void main() {', 'uniform float uGlowK;\nvoid main() {'); sh.uniforms.uGlowK = Gfx.GLOWK; };
 const GLOWKEY = () => 'glow';
 class Effects {
   constructor(scene) {

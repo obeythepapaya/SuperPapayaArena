@@ -104,7 +104,7 @@ const Samples = {
   // ---- void
   use('sk_orb', 'void_orb', 0.5, (S, d, t) => put(S, d, t, 'void_orb', { peak: 0.16 }));
   use('sk_blood', 'ghost_scream', 0.8, (S, d, t) => put(S, d, t + 0.14, 'ghost_scream', { rate: 0.52, peak: 0.3, vol: 0.55, len: 1.3 })); // (slowed to half: a throat, not a ghost)
-  use('sk_scream', 'ghost_scream', 0.5, (S, d, t) => put(S, d, t, 'ghost_scream', { peak: 0.35 }));
+  use('sk_scream', 'ghost_scream', 0.5, (S, d, t) => put(S, d, t, 'ghost_scream', { peak: 0.07 }));
   SOUNDS.sk_voidBoom = Object.assign((S, d, t) => SOUNDS.boom(S, d, t), SOUNDS.boom); // (the orb blown up)
   use('sk_voidBoom', 'void_boom', 0.35, (S, d, t) => { put(S, d, t, 'void_boom'); put(S, d, t, 'void_boom', { rate: 1.9, vol: 0.5 }); });
   // ---- steel, cloth and glass (real recordings)

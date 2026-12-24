@@ -319,7 +319,7 @@ Fighter.prototype.moveSkirt = function (dt, speed) {
       }
       case 'ice': case 'void': {
         // an armored gauntlet on the right arm (the left hand stays bare), from fingertip to elbow: crystals growing out of the ice ones, claws and a dark heart on the void ones
-        const I = w === 'ice', c = glowOf(this, I ? 0x8fdcff : 0xa060ff), plate = mat(I ? 0xb8d4e8 : 0x1c1526, { roughness: 0.28, metalness: 0.8 }), core = mat(c, { emissive: c, roughness: 0.15, metalness: 0.1 }); plate.map = Tex.metal(); core.emissiveIntensity = I ? 0.55 : 1.1; const edge = I ? m.steel : mat(0x8a6ab8, { roughness: 0.3, metalness: 0.9 });
+        const I = w === 'ice', c = glowOf(this, I ? 0x8fdcff : 0xa060ff), RL = typeof Gfx !== 'undefined' && Gfx.real, plate = mat(I ? (RL ? 0x56707f : 0xb8d4e8) : 0x1c1526, { roughness: RL ? 0.42 : 0.28, metalness: 0.8 }), core = mat(c, { emissive: c, roughness: 0.15, metalness: 0.1 }); plate.map = Tex.metal(); core.emissiveIntensity = I ? 0.55 : 1.1; const edge = I ? m.steel : mat(0x8a6ab8, { roughness: 0.3, metalness: 0.9 });
         if (this.skel) { buildGauntlet(this, w, set, plate, core, edge); muzzle(R, 0, -0.07, 0); }
         else {
         for (const a of [R]) {
@@ -355,6 +355,8 @@ const WICON = {
   ice: ['#7fdcff', '<path d="M9 30V21L5 15 7.5 13.5 10.5 17V7.500H13.500V14H14.500V5H17.500V14H18.500V6.500H21.500V15H22.500V10H25.500V21L22 25.500V30Z" fill="#bfeaff"/><g stroke="#1f6fa8" stroke-width="1.7" stroke-linecap="round"><path d="M17 17.500V26.500M13.1 19.8 20.9 24.200M20.9 19.8 13.1 24.2"/></g>'],
   void: ['#b070ff', '<path d="M9 30V21L4.5 14 8 14 10.5 17 10 6 13.5 13.500H14.500L16 3 17.5 13.500H18.500L22 5 21.5 15H22.500L27 9 25.5 21 22 25.500V30Z" fill="#b98aff"/><ellipse cx="16.8" cy="21.5" rx="5" ry="3.4" fill="#1a0a2e"/><circle cx="16.8" cy="21.5" r="1.7" fill="#f0c8ff"/>']
 };
+// pictures of the real weapons for the menus, made from the game's own models
+const wPic = (w) => `<img class="wpic" src="img/w_${w}.webp?v=1" alt="" draggable="false">`;
 const wIc = (w, cls) => { const i = WICON[w]; return i ? `<span class="wic ${cls || ''}" style="--w:${i[0]}" title="${WEAPONS[w].name}"><svg viewBox="0 0 32 32" fill="none">${i[1]}</svg></span>` : `<span class="wic em ${cls || ''}" style="--w:${WEAPONS[w].color || '#ccc'}" title="${WEAPONS[w].name}">${WEAPONS[w].icon}</span>`; };
 
 // ---------- the gauntlets: cut out of the skin of the hand and the forearm, so they sit on the fingers, bend at the wrist and turn with the arm ----------

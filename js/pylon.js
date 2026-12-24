@@ -33,7 +33,7 @@ function pylonLook(mesh, team) {
 Object.assign(Effects.prototype, {
   // ice chips fly off; at the end the whole crystal bursts
   pylonHit(p, src, left) {
-    if (src && src === G.player) G.hitmarker();
+    if (src && src === G.player) G.hitmarker((MELEE[src.wid] ? 0 : HIT.FAR) | HIT.SHIELD);
     const end = !(left > 0), y = p.y;
     for (let i = 0; i < (end ? 46 : 13); i++) { const a = rand(0, TAU), s = rand(1.5, end ? 6 : 3.6); this.particle(new V3(p.x + Math.cos(a) * 0.25, y + rand(0.3, end ? 2.3 : 1.7), p.z + Math.sin(a) * 0.25), new V3(Math.cos(a) * s, rand(0.8, end ? 5 : 3), Math.sin(a) * s), pick([0xd8f4ff, 0x8fd8ff, 0x4aa8e8, 0xffffff]), rand(0.05, end ? 0.16 : 0.1), rand(0.45, 0.85), 11, false); }
     if (end) { this.burst(new V3(p.x, y + 1.2, p.z), 0xc8f0ff, 22, 6); this.ring(new V3(p.x, y, p.z), 2, 0x9fe4ff); }

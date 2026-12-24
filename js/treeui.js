@@ -58,7 +58,7 @@ const TreeUI = {
   simple() {
     const P = G.playerWeapons, w = P[this.tab], W = WEAPONS[w]; if (!TREES[w]) this.open = 'w';
     const skills = this.open === 'q', kit = (x) => TREES[x] ? this.three(x).map(i => nodeOf(x, i)) : [];
-    $('load').innerHTML = P.map((x, i) => `<div class="lw${i === this.tab ? ' cur' : ''}"><button class="lwW${i === this.tab && !skills ? ' cur' : ''}" data-i="${i}"><span>${WEAPONS[x].icon}</span><div><em>Weapon ${i + 1}</em>${WEAPONS[x].name}</div><u>Change</u></button>
+    $('load').innerHTML = P.map((x, i) => `<div class="lw${i === this.tab ? ' cur' : ''}"><button class="lwW${i === this.tab && !skills ? ' cur' : ''}" data-i="${i}"><span>${wPic(x)}</span><div><em>Weapon ${i + 1}</em>${WEAPONS[x].name}</div><u>Change</u></button>
       <div class="lwS">${kit(x).map((n, k) => `<button class="lwK${i === this.tab && skills && k === this.slot ? ' cur' : ''}" data-i="${i}" data-k="${k}"><i>${'QRF'[k]}</i><span>${n.ic}</span>${n.n}</button>`).join('')}</div></div>`).join('');
     const now = skills ? this.three(w) : null, tile = (id, ic, name, on, tag) => `<button class="tl${on ? ' on' : ''}" data-id="${id}">${tag ? `<i>${tag}</i>` : ''}<span>${ic}</span>${name}</button>`;
     let head, tiles, foot = '';
@@ -68,7 +68,7 @@ const TreeUI = {
       foot = T.filter(n => !n.sk && nodeShown(n)).map(n => { const on = this.ids(w).includes(n.id); return `<button class="btn sm xt${on ? ' on' : ''}" data-id="${n.id}">${n.ic} ${n.n}: ${on ? 'on' : 'off'}</button>`; }).join('') + '<button class="btn sm" id="useSug">Use suggested skills</button>';
     } else {
       head = `Choose weapon <i>${this.tab + 1}</i>`;
-      tiles = CLASSES.flatMap(c => c.wids).map(x => { const k = P.indexOf(x); return tile(x, WEAPONS[x].icon, WEAPONS[x].name, k === this.tab, k >= 0 ? k + 1 : ''); }).join('');
+      tiles = CLASSES.flatMap(c => c.wids).map(x => { const k = P.indexOf(x); return tile(x, wPic(x), WEAPONS[x].name, k === this.tab, k >= 0 ? k + 1 : ''); }).join('');
       const mine = classOf(P); foot = '<span>Ready pairs</span>' + CLASSES.map(c => `<button class="btn sm pr${c.id === mine ? ' on' : ''}" data-id="${c.id}">${c.wids.map(x => WEAPONS[x].name).join(' + ')}</button>`).join('');
     }
     $('gearPick').innerHTML = `<div class="gpH">${head}</div><div class="gpT${!skills && CLASSES.length > 3 ? " ws" : ""}">${tiles}</div><div id="gpI"></div><div class="gpF">${foot}</div>`;
@@ -90,18 +90,18 @@ const TreeUI = {
     $('pgGear').classList.toggle('simple', FOCUS.on); if (FOCUS.on) return this.simple();
     // ---- ready pairs and the weapon row
     const mine = classOf(G.playerWeapons);
-    $('classes').innerHTML = CLASSES.map(c => `<div class="cls${mine === c ? ' on' : ''}" data-id="${c.id}" style="--c:${c.color}"><div class="clN">${WEAPONS[c.wids[0]].icon}${WEAPONS[c.wids[1]].icon} ${c.name}</div><div class="clW">${c.wids.map(w => WEAPONS[w].name).join(' + ')}</div><div class="clD">${c.desc}</div></div>`).join('');
-    $('wslots').innerHTML = G.playerWeapons.map((x, i) => `<div class="pickB${i === this.tab ? ' cur' : ''}" data-i="${i}"><em>${i === this.tab ? 'Choosing weapon ' + (i + 1) : 'Select weapon ' + (i + 1)}</em><span>${WEAPONS[x].icon}</span>${WEAPONS[x].name}</div>`).join('');
+    $('classes').innerHTML = CLASSES.map(c => `<div class="cls${mine === c ? ' on' : ''}" data-id="${c.id}" style="--c:${c.color}"><div class="clN">${wPic(c.wids[0])}${wPic(c.wids[1])}<br>${c.name}</div><div class="clW">${c.wids.map(w => WEAPONS[w].name).join(' + ')}</div><div class="clD">${c.desc}</div></div>`).join('');
+    $('wslots').innerHTML = G.playerWeapons.map((x, i) => `<div class="pickB${i === this.tab ? ' cur' : ''}" data-i="${i}"><em>${i === this.tab ? 'Choosing weapon ' + (i + 1) : 'Select weapon ' + (i + 1)}</em><span>${wPic(x)}</span>${WEAPONS[x].name}</div>`).join('');
     document.querySelectorAll('#wslots .pickB').forEach(e => e.onclick = () => this.chooseWeaponSlot(+e.dataset.i));
     const all = CLASSES.flatMap(c => c.wids);
-    $('wrow').innerHTML = all.map(w => { const i = G.playerWeapons.indexOf(w); return `<div class="wc${i >= 0 ? ' on' : ''}${i === this.tab ? ' cur' : ''}" data-w="${w}">${i >= 0 ? `<b>${i + 1}</b>` : ''}<span>${WEAPONS[w].icon}</span>${WEAPONS[w].name}</div>`; }).join('');
+    $('wrow').innerHTML = all.map(w => { const i = G.playerWeapons.indexOf(w); return `<div class="wc${i >= 0 ? ' on' : ''}${i === this.tab ? ' cur' : ''}" data-w="${w}">${i >= 0 ? `<b>${i + 1}</b>` : ''}<span>${wPic(w)}</span>${WEAPONS[w].name}</div>`; }).join('');
     const lean = FOCUS.on && !FOCUS.more; if (lean) this.more = false; $('moreW').classList.toggle('hidden', lean); box.classList.toggle('focus', FOCUS.on); box.classList.toggle('two', FOCUS.on && !!TREES[G.playerWeapons[this.tab]] && TREES[G.playerWeapons[this.tab]].nodes.some(n => !n.sk && nodeShown(n)));
     $('classGrid').classList.toggle('hidden', !this.more); $('picks').classList.toggle('hidden', !this.more); $('moreW').textContent = this.more ? 'Hide the other weapons' : 'More weapons';
     document.querySelectorAll('.cls').forEach(e => e.onclick = () => { G.playerWeapons = CLASSES.find(c => c.id === e.dataset.id).wids.slice(); G.pickSlot = 0; this.tab = 0; this.slot = 0; Sfx.init(); Sfx.play('take_' + G.playerWeapons[0], 0.8); refreshCards(); saveSettings(); });
     document.querySelectorAll('.wc').forEach(e => e.onclick = () => this.pickWeapon(e.dataset.w));
     // ---- the tree of the chosen tab
     const w = G.playerWeapons[this.tab], W = WEAPONS[w];
-    const tabs = `<div class="trT on">${W.icon} ${W.name} skills</div>`;
+    const tabs = `<div class="trT on">${wPic(this.w || W.id || Object.keys(WEAPONS).find(k => WEAPONS[k] === W))} ${W.name} skills</div>`;
     if (!TREES[w]) { box.innerHTML = `<div class="trTop">${tabs}</div><div class="trHint" style="padding:14px">The ${W.name} has no skill tree yet: choose its three skills below.</div>`; this.wire(null); return; }
     const ids = this.ids(w), sk = ids.filter(i => nodeOf(w, i).sk).map(i => nodeOf(w, i)), left = FOCUS.on ? 3 - sk.length : TREE_POINTS - ids.length, kit = treeKit(w, ids), free = ['q', 'r', 'f'].map(k => kit[k]); // (an empty place still gets a plain skill, without upgrades)
     box.innerHTML = `<div class="trTop">${tabs}<div class="trP${left ? ' has' : ''}">${FOCUS.on ? `${sk.length} of 3 skills` : `${left} point${left === 1 ? '' : 's'} left`}</div><button class="btn sm" id="trSug">Suggested</button><button class="btn sm" id="trReset">Reset</button></div>

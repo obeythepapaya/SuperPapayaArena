@@ -24,12 +24,12 @@ const Keys = {
   }
 };
 const Opt = {
-  KEY: 'papaya.options', DEF: { aim: 0.6, invert: false, toggle: false, quick: false, shake: 1, nums: 'all', cross: 'cross', crossCol: '#ffffff', crossSize: 1, fps: false }, v: null, wait: null, tab: 'mouse',
+  KEY: 'papaya.options', DEF: { aim: 0.6, invert: false, toggle: false, quick: false, shake: 1, nums: 'mine', cross: 'cross', crossCol: '#ffffff', crossSize: 1, fps: false }, v: null, wait: null, tab: 'mouse',
   load() {
     this.v = { ...this.DEF }; let s = {}; try { s = JSON.parse(localStorage.getItem(this.KEY) || '{}') || {}; } catch (e) { }
     for (const k in this.DEF) if (typeof s[k] === typeof this.DEF[k]) this.v[k] = s[k];
     const v = this.v, n = (x, a, b, d) => (Number.isFinite(x) ? clamp(x, a, b) : d); v.aim = n(v.aim, 0.2, 1.5, 0.6); v.shake = n(v.shake, 0, 1, 1); v.crossSize = n(v.crossSize, 0.5, 2, 1);
-    if (!/^#[0-9a-f]{6}$/i.test(v.crossCol)) v.crossCol = this.DEF.crossCol; if (!['cross', 'dot', 'circle'].includes(v.cross)) v.cross = 'cross'; if (!['all', 'mine', 'off'].includes(v.nums)) v.nums = 'all';
+    if (!/^#[0-9a-f]{6}$/i.test(v.crossCol)) v.crossCol = this.DEF.crossCol; if (!['cross', 'dot', 'circle'].includes(v.cross)) v.cross = 'cross'; if (v.nums !== 'off') v.nums = 'mine';
     Keys.map = {}; const m = s.keys; if (m && typeof m === 'object') for (const [a] of Keys.list) if (typeof m[a] === 'string' && /^[A-Za-z0-9]{2,20}$/.test(m[a]) && m[a] !== 'Escape') Keys.put(a, m[a]);
     if (new Set(Keys.list.map(x => Keys.at(x[0]))).size < Keys.list.length) Keys.map = {}; // (two actions on one key: a broken save)
   },
@@ -39,8 +39,8 @@ const Opt = {
     document.querySelectorAll('kbd[data-k]').forEach(e => { e.textContent = Keys.label(e.dataset.k); }); if (G.player && G.state !== 'menu') { try { buildSlots(); } catch (e) { } }
     $('fpsN').style.display = v.fps ? '' : 'none'; if (v.fps) this.count();
   },
-  // which numbers float over the fighters (words such as DODGE or EXHAUSTED always do)
-  shows(f, text, cls) { const n = this.v.nums; if (n === 'all' || !/^[-+]?\d/.test(text)) return true; return n === 'mine' && cls !== 'other' && (f === G.player || cls === 'mine' || cls === 'crit' || cls === 'blocked'); },
+  // the numbers beside the health bars, on or off (words such as DODGE or EXHAUSTED always show; only your own ever do: hitfeel.js)
+  shows(f, text) { return this.v.nums !== 'off' || !/^[-+✦]*\d/.test(text); },
   count() { // pictures per second, twice a second
     if (this.counting) return; this.counting = true; let n = 0, t0 = performance.now();
     const go = (t) => { if (!this.v.fps) { this.counting = false; return; } n++; if (t - t0 >= 500) { $('fpsN').textContent = Math.round(n * 1000 / (t - t0)) + ' fps'; n = 0; t0 = t; } requestAnimationFrame(go); }; requestAnimationFrame(go);
@@ -57,7 +57,7 @@ const Opt = {
       mouse: () => this.row('Mouse speed', this.range('sens', 0.3, 2.5, 0.05, G.sens || 1, pc)) + this.row('Speed while aiming', this.range('aim', 0.2, 1.5, 0.05, v.aim, pc), 'Musket and thrown weapons, compared with the normal speed') + this.row('Upside-down mouse', this.pick('invert', yn, String(v.invert)), 'Mouse forward looks down') +
         this.row('Block and aim', this.pick('toggle', [['false', 'Hold'], ['true', 'Press on / off']], String(v.toggle))) + this.row('Skills you place on the ground', this.pick('quick', [['false', 'Hold to aim'], ['true', 'Cast at once']], String(v.quick))),
       keys: () => `<div class="oKeys">${Keys.list.map(([a, n]) => `<div class="oRow"><b>${n}</b><button class="btn sm oK${this.wait === a ? ' wait' : ''}" data-key="${a}">${this.wait === a ? 'Press a key…' : Keys.label(a)}</button></div>`).join('')}</div><p class="oP">Click one, then press a key or an extra mouse button. A key that is already taken swaps places. Esc cancels. Left and right click stay attack and block.</p><button class="btn sm" data-reset="1">Back to the normal keys</button>`,
-      screen: () => this.row('Field of view', this.range('fov', 60, 95, 1, G.fov, (x) => x + '°')) + this.row('Camera shake on heavy hits', this.range('shake', 0, 1, 0.1, v.shake, pc)) + this.row('Damage numbers', this.pick('nums', [['all', 'Everybody'], ['mine', 'Only mine'], ['off', 'None']], v.nums)) +
+      screen: () => this.row('Field of view', this.range('fov', 60, 95, 1, G.fov, (x) => x + '°')) + this.row('Camera shake on heavy hits', this.range('shake', 0, 1, 0.1, v.shake, pc)) + this.row('Damage numbers', this.pick('nums', [['mine', 'On'], ['off', 'Off']], v.nums)) +
         this.row('Crosshair', this.pick('cross', [['cross', 'Cross'], ['dot', 'Dot'], ['circle', 'Circle']], v.cross)) + this.row('Crosshair color', ['#ffffff', '#7dff6a', '#4fe3ff', '#ffe14a', '#ff5fd0'].map(c => `<button class="oC${c === v.crossCol ? ' on' : ''}" style="background:${c}" data-o="crossCol" data-v="${c}" aria-label="${c}"></button>`).join('')) +
         this.row('Crosshair size', this.range('crossSize', 0.5, 2, 0.1, v.crossSize, pc)) + this.row('Frames per second', this.pick('fps', yn, String(v.fps)), 'A small counter in the corner')
     };

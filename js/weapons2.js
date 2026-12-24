@@ -468,14 +468,14 @@ WEAPONS.ice = {
         } }] });
         return true;
       } },
-    f: { name: 'Frozen Shell', cd: 22, icon: '⛄', desc: 'Encase yourself in ice for 3 s: nothing gets to you and mana returns. The ice itself can take 400 damage: enemies can hack it open, and then it does nothing to them. Left whole it bursts at the end, damaging and rooting enemies nearby. Dodge to break out early.', ai: { min: 0, max: 99, noLos: true, cond: (f) => f.hp < f.maxHp * 0.4 },
+    f: { name: 'Frozen Shell', cd: 22, icon: '⛄', desc: 'Encase yourself in ice for 3 s: nothing gets to you and mana returns. The ice itself can take 400 damage: enemies can hack it open, and then it does nothing to them. Left whole it bursts at the end, damaging and rooting enemies nearby. Press again after 0.2 s (or roll) to break out early, without the burst.', ai: { min: 0, max: 99, noLos: true, cond: (f) => f.hp < f.maxHp * 0.4 },
       use(f) {
         f.addStatus('tomb', 3, { hp: SHELL_HP, n: 100 }); for (const k of ['burn', 'bleed', 'poison']) delete f.st[k];
         Sfx3(f, 'ice');
         f.startAct({ kind: 'stance', dur: 3, anim: 'parry', moveMul: 0, update(dt) { f.mana = Math.min(100, f.mana + 14 * dt); },
-          onEnd() { delete f.st.tomb; G.fx.explosion(f.chest(), 3, 0x8fd8ff); Sfx3(f, 'boom', 0.6); G.aoe(f, f.pos, 3, 120, { kind: 'magic', root: 1 }); } });
+          onEnd() { delete f.st.tomb; for (const k of ['q', 'r', 'f']) delete f.st['fu_' + k]; G.fx.explosion(f.chest(), 3, 0x8fd8ff); Sfx3(f, 'boom', 0.6); G.aoe(f, f.pos, 3, 120, { kind: 'magic', root: 1 }); } });
         return true;
-      } }
+      }, follow: { early: true, wait: 0.2, name: 'Break out', icon: '⛏', win: 3, max: 3, hold: () => false, use: (f) => { delete f.st.tomb; G.fx.burst(f.chest(), 0xdff4ff, 18, 5); Sfx3(f, 'pylonBreak', 0.6); return true; } } }
   }
 };
 
@@ -515,9 +515,9 @@ WEAPONS.void = {
   abilities: {
     q: { name: 'Rift Blade', cd: 20, mana: 25, icon: '🗡', desc: 'Your attacks become sword cuts of void energy that heal you for part of the damage, and right mouse blocks. Holding it costs no mana. It stays until a skill takes you down to 0 mana: with the blade out you can cast even without enough mana, but that empties you and the blade is gone. Press again to put it away and shoot again: the cooldown starts when the blade is gone.', ai: { min: 0, max: 12 },
       use(f) { f.addStatus('voidblade', 9999); G.fx.ring(f.pos, 1.5, 0xb080ff); Sfx3(f, 'voidcast'); return true; } },
-    r: { name: 'Withering Orb', cd: 14, mana: 25, icon: '🟣', desc: 'A huge slow orb that goes out about 11 m in a straight line, through enemies, slopes, walls and blocks: each one is slowed and takes 20% more damage for 6 s. It comes back green and sinks into the ground at your feet: a 6.5 m pool that heals you and allies by 32 a second for 4.5 s. Press again to blow it up early (4 m, 120 damage), or to drop the pool where the green orb is.', ai: { min: 3, max: 18 },
+    r: { name: 'Withering Orb', cd: 14, mana: 25, icon: '🟣', desc: 'A huge slow orb that goes out about 11 m in a straight line, through enemies, slopes, walls and blocks: each one is slowed and takes 20% more damage for 6 s. It leaves the moment you cast it, comes back green to the spot where you cast it and sinks into the ground there: a 6.5 m pool that heals only you and your team by 32 a second for 4.5 s. Press again to blow it up early (4 m, 120 damage), or to drop the pool where the green orb is.', ai: { min: 3, max: 18 },
       use(f) {
-        f.startAct({ kind: 'ability', dur: 0.6, anim: 'stabX', moveMul: 0.3, lockFace: true, range: 20, events: [{ at: 0.25, fn: () => {
+        f.startAct({ kind: 'ability', dur: 0.4, anim: 'stabX', moveMul: 0.3, lockFace: true, range: 20, events: [{ at: 0, fn: () => {
           const d = new V3(f.aimDir.x, 0, f.aimDir.z); if (d.lengthSq() < 1e-4) d.copy(fwd(f.yaw)); shot(f, { dir: d.normalize(), model: 'orb', back: true, speed: ORB.speed, dmg: 95, radius: ORB.hit, life: 6, pierce: true, scale: 4, color: 0x8040e0, color2: 0x200838, opts: { rend: 6, slow: { mul: 0.7, t: 2 }, kind: 'magic', unblockable: true } }); Sfx3(f, 'voidcast');
         } }] });
         return true;

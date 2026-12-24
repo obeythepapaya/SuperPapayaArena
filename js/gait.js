@@ -54,5 +54,24 @@ const Gait = (() => {
       y += w * (Math.max(THIGH * Math.cos(s[0]) + SHIN * Math.cos(s[0] + s[2]), THIGH * Math.cos(s[1]) + SHIN * Math.cos(s[1] + s[3])) - THIGH - SHIN) * lerp(1, S.bob, 0.5) + w * (h > 0.7 ? Math.sin((h - 0.7) / 0.3 * Math.PI) : 0) * 0.045 * run * S.bob * amp; }
     return y;
   }
-  return { of, legs, stand, STYLE };
+  // ---- the body above the legs (user, 2026-12-24: natural and loose instead of stiff, like a film). Measured on people: the hips move about 5 cm from side to side and tip 7 to 9 degrees
+  // in all, the shoulders work against them, and the shock of a landing foot runs up to the head a moment later. No two steps are quite alike, and nobody stands dead still.
+  //   m: sn, cs = where the stride is, go, run, idle, landed = a foot has just come down, busy = fighting or aiming (then the body holds itself), hip = the way the feet point
+  const near0 = (t, i) => Math.sin(t * 1.31 + i) * 0.5 + Math.sin(t * 2.17 + i * 2.3) * 0.3 + Math.sin(t * 3.7 + i * 4.1) * 0.2;
+  function loose(f, dt, m, b, U, LL, LR, KL, KR) {
+    const S = of(f), B = f._loose || (f._loose = { q: 1, v: 1, vt: 1, k: 0, kv: 0, s: 0, sv: 0, n: 0, l: 0, z: 0, zv: 0 }), h = Math.min(dt, 0.034), A = m.go * (0.62 + 0.38 * m.run), w = clamp(0.75 + S.sway * 8.3, 0.9, 1.4), t = G.time, id = f.id * 1.7;
+    B.q = lerp(B.q, m.busy ? 0.3 : 1, 1 - Math.exp(-dt * 9)); const q = B.q; if (m.landed) { B.vt = rand(0.82, 1.18); B.kv += A * (0.5 + 0.95 * m.run) * w * rand(0.75, 1.25) * S.bob; B.sv += (m.sn > 0 ? 1 : -1) * A * (0.35 + 0.5 * m.run) * rand(0.6, 1.4); } B.v = lerp(B.v, B.vt, 1 - Math.exp(-dt * 8));
+    B.kv += (-404 * B.k - 12.5 * B.kv) * h; B.k += B.kv * h; B.sv += (-250 * B.s - 9.5 * B.sv) * h; B.s += B.sv * h; B.n = lerp(B.n, B.k, 1 - Math.exp(-dt * 32)); // (springs: the shock goes through the body and dies away)
+    // standing: the weight rests on one leg, then on the other
+    const stand = Math.tanh(2.4 * Math.sin(t * 0.43 + id) + 0.8 * Math.sin(t * 0.19 + id * 2)) * m.idle * (m.busy ? 0.35 : 1) ; B.l = lerp(B.l, stand, 1 - Math.exp(-dt * 3));
+    const c = m.cs * A * B.v * w * q, list = c * 0.066 + B.l * 0.05, shift = c * lerp(0.032, 0.02, m.run) + B.l * 0.034, pel = m.sn * A * (0.085 + 0.05 * m.run) * (0.5 + 0.5 * q);
+    const zq = (B.zv + 26 * (B.z - list)) * h, ze = Math.exp(-26 * h); B.z = list + (B.z - list + zq) * ze; B.zv = (B.zv - 26 * zq) * ze; // (the tilt as it will really be: the body's joints follow a little late)
+    b.position.x += shift + 0.95 * B.z; b.rotation.z += list; b.rotation.y += pel; b.position.y -= B.k * 0.34; b.rotation.x += near0(t, id) * 0.012 * m.go * q;
+    const keep = -(B.z + shift / 0.9) * Math.cos(m.hip); LL.z += keep; LR.z += keep; // (the hips move over the feet, the feet stay on their line)
+    if (B.l > 0) { KR.x += 0.2 * B.l; LR.x -= 0.1 * B.l; } else { KL.x -= 0.2 * B.l; LL.x += 0.1 * B.l; }
+    U.y += -pel - Math.sin(m.walk - 0.25 * (m.back ? -1 : 1)) * A * S.twist * (0.85 + 0.35 * m.run) * (m.back ? 0.3 : 1) * (0.35 + 0.65 * q) + near0(t * 0.8, id + 3) * (0.018 + 0.016 * m.go) * q;
+    U.z += -(MELEE[f.wid] ? list : B.z) * 1.1 + B.s * (MELEE[f.wid] ? 0.55 : 0.3) * q + near0(t * 0.9, id + 6) * 0.016 * q; U.x += B.k * 0.95 * (0.4 + 0.6 * q);
+    return B;
+  }
+  return { of, legs, loose, stand, STYLE };
 })();

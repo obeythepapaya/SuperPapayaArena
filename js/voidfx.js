@@ -31,17 +31,17 @@ function orbBoom(f) {
   }
 }
 function orbFly(p, dt) {
-  const f = p.owner; p.age = (p.age || 0) + dt; let vx, vz;
+  const f = p.owner, home = p.home || (p.home = f.pos.clone()); p.age = (p.age || 0) + dt; let vx, vz; // (home: where it was cast; it goes back there, not after you)
   if (!p.ret) {
     const d = p.dir || (p.dir = new V3(p.vel.x, 0, p.vel.z).normalize()), u = clamp(p.age / ORB.out, 0, 1), s = ORB.speed * (1 - u * u * u); vx = d.x * s; vz = d.z * s;
     if (p.age >= ORB.out + ORB.hang) orbTurn(p);
   } else {
-    p.retT += dt; const dx = f.pos.x - p.pos.x, dz = f.pos.z - p.pos.z, l = Math.hypot(dx, dz) || 1, s = ORB.back * Math.min(1, 0.35 + p.retT / 0.18); vx = dx / l * s; vz = dz / l * s;
-    if (l < 1.3 || !f.alive) { p.life = 0; if (f.alive) orbPool(f, f.pos); }
+    p.retT += dt; const dx = home.x - p.pos.x, dz = home.z - p.pos.z, l = Math.hypot(dx, dz) || 1, s = ORB.back * Math.min(1, 0.35 + p.retT / 0.18); vx = dx / l * s; vz = dz / l * s;
+    if (l < 1.3 || !f.alive) { p.life = 0; if (f.alive) orbPool(f, home); }
   }
   if (p.life <= 0) { const k = orbKey(f, p); if (k) delete f.st['fu_' + k]; }
-  // one height all the way out, straight through slopes and walls; on the way back it comes down or up to its caster
-  if (p.level == null) p.level = f.pos.y + ORB.high; if (p.ret) p.level = f.pos.y + ORB.high;
+  // one height all the way out, straight through slopes and walls; on the way back it comes down or up to the place it started from
+  if (p.level == null || p.ret) p.level = home.y + ORB.high;
   p.vel.set(vx, clamp((p.level - p.pos.y) / Math.max(dt, 1e-3), -9, 9), vz);
 }
 

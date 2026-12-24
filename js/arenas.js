@@ -3,14 +3,17 @@
 //   { R, ground(x, z), obstacles, spawns(team, i), menu, ring, sun, update(dt, t) }.
 //   temple  "Temple of the Ember": a round cobblestone temple hall (1v1, 2v2, 3v3, free for all, practice)
 //   crags   "Greyhorn Pass": hills, ledges and a gully in the mountains (crags.js)
-//   war     "The Ashen Front": a big outdoor battlefield (team war)
+//   war     "Greyhorn Valley": the mountain pass once more, but bigger: the place of the wars (user, 2026-12-24)
+//   front   "The Ashen Front": the battlefield the wars had before that (not used any more)
 const MAPS = {};
 function useMap(scene, id) {
   let M = MAPS[id];
   if (!M) {
     const root = new THREE.Group(); scene.add(root);
-    M = MAPS[id] = (id === 'war' ? buildWar : id === 'crags' ? buildCrags : buildTemple)(root); M.id = id; M.root = root;
+    M = MAPS[id] = (id === 'war' ? (r) => buildCrags(r, true) : id === 'front' ? buildWar : id === 'crags' ? buildCrags : buildTemple)(root); M.id = id; M.root = root;
     root.traverse(o => { if (o.isMesh && o.material && o.material.isMeshStandardMaterial && o.material.envMapIntensity === 1) o.material.envMapIntensity = o.material.metalness > 0.4 ? 0.9 : 0.25; });
+    // the realistic look: the light between things comes from the place itself (it is what the armor mirrors, too), the lamps that stood in for it go down
+    if (Gfx.real && M.film) { const L = M.film; M.update(0.016, 1); M.env = Gfx.mirrorOf(root, L.at, L.blur) || M.env; const seen = new Set(); root.traverse(o => { if (o.isHemisphereLight) o.intensity *= L.hemi; else if (o.isDirectionalLight) o.intensity *= o.castShadow ? L.sun : L.fill; const m = o.material; if (m && m.isMeshStandardMaterial && !seen.has(m)) { seen.add(m); m.envMapIntensity = L.env * (m.userData.env || 1); } }); if (L.sunC) M.sun.color.setHex(L.sunC); }
   }
   for (const k in MAPS) MAPS[k].root.visible = k === id;
   Phys.obstacles = M.obstacles; Phys.map = M; ARENA_R = M.R; WALL_R = M.R + 0.9; groundH = M.ground; scene.fog = M.fog; scene.environment = M.env || null; if (typeof Sfx !== 'undefined' && Sfx.setRoom && Sfx.roomId !== id) Sfx.setRoom(id);
@@ -33,18 +36,20 @@ function envOf(sky, ground) {
   const gd = new THREE.Mesh(new THREE.CircleGeometry(500, 24), new THREE.MeshBasicMaterial({ color: ground })); gd.rotation.x = -Math.PI / 2; gd.position.y = -6; es.add(gd);
   const pm = new THREE.PMREMGenerator(renderer), t = pm.fromScene(es, 0.03, 0.1, 1000).texture; pm.dispose(); return t;
 }
-function skyMat(top, mid, bot, sunDir, glow, clouds) {
+function skyMat(top, mid, bot, sunDir, glow, clouds, day) { // (day: white clouds in the sun instead of heavy ones)
   return new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { top: { value: new THREE.Color(top) }, mid: { value: new THREE.Color(mid) }, bot: { value: new THREE.Color(bot) }, sun: { value: sunDir.clone().normalize() }, glow: { value: glow }, cl: { value: clouds || 0 }, t: { value: 0 } },
+    uniforms: { top: { value: new THREE.Color(top) }, mid: { value: new THREE.Color(mid) }, bot: { value: new THREE.Color(bot) }, sun: { value: sunDir.clone().normalize() }, glow: { value: glow }, cl: { value: clouds || 0 }, t: { value: 0 }, day: { value: day ? 1 : 0 } },
     vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-    fragmentShader: `uniform vec3 top, mid, bot, sun; uniform float glow, cl, t; varying vec3 vP;
+    fragmentShader: `uniform vec3 top, mid, bot, sun; uniform float glow, cl, t, day; varying vec3 vP;
       float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
       float ns(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(h2(i),h2(i+vec2(1,0)),f.x), mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x), f.y); }
       float fb(vec2 p){ float a = 0.5, s = 0.0; for(int i=0;i<5;i++){ s += a*ns(p); p = p*2.03+7.1; a *= 0.5; } return s; }
       void main(){ vec3 d = normalize(vP); float h = d.y; vec3 c = h > 0.0 ? mix(mid, top, pow(clamp(h*2.0,0.0,1.0),0.6)) : mix(mid, bot, clamp(-h*5.0,0.0,1.0));
         float s = max(dot(d, sun), 0.0); c += vec3(1.0,0.7,0.4) * (pow(s, 600.0)*2.0*(1.0-cl) + pow(s, 9.0)*glow);
-        if (cl > 0.0 && h > 0.01) { vec2 q = d.xz/(h+0.16)*1.1 + t*0.006; float k = fb(q + fb(q*1.7)); float m = smoothstep(0.36,0.72,k) * smoothstep(0.01,0.16,h) * cl;
+        if (day > 0.5 && h > 0.0) { vec2 q = d.xz / (h + 0.22) * 1.25 + t * 0.004, w = vec2(fb(q * 0.8 + 3.1), fb(q * 0.8 + 9.7)); float k = fb(q * 1.1 + w * 1.6), k2 = fb((q + sun.xz * 0.10) * 1.1 + w * 1.6), m = smoothstep(0.50, 0.74, k) * smoothstep(0.02, 0.14, h) * cl, sh = clamp(0.5 + (k - k2) * 5.0, 0.0, 1.0);
+          float hi = smoothstep(0.45, 0.8, fb(q * vec2(0.5, 2.2) + w)) * 0.35 * smoothstep(0.05, 0.4, h); c = mix(c, vec3(0.93, 0.95, 0.98), hi * (1.0 - m)); c = mix(c, mix(vec3(0.62, 0.68, 0.77), vec3(1.0, 0.985, 0.95), sh) * (1.0 + 0.25 * pow(s, 6.0)), m * 0.94); }
+        else if (cl > 0.0 && h > 0.01) { vec2 q = d.xz/(h+0.16)*1.1 + t*0.006; float k = fb(q + fb(q*1.7)); float m = smoothstep(0.36,0.72,k) * smoothstep(0.01,0.16,h) * cl;
           vec3 under = mix(vec3(0.16,0.17,0.2), vec3(0.95,0.5,0.26), pow(s,3.0)*0.75 + 0.1*(1.0-h)); c = mix(c, mix(under*1.25, under*0.6, smoothstep(0.5,0.85,k)), m); }
         gl_FragColor = vec4(c,1.0); }`
   });
@@ -62,7 +67,7 @@ function fireAt(M, root, x, y, z, s, power, reach) { M.flames.push(makeFlame(roo
 // ---------- textures ----------
 // The floor of the temple. Every slab is one even color with a thin worn edge; three layers, each drawn over the one before: slabs, inlay, gold lines.
 function templeFloor(root, M) {
-  const K = (h) => new THREE.Color(h).convertSRGBToLinear(), SAND = K(0x80644d), SAND2 = K(0x745944), PALE = K(0x91765a), CLAY = K(0x743826), DUSK = K(0x453a50), GOLD = K(0xa06a1c), layers = [0, 1, 2].map(() => ({ p: [], c: [], i: [] })), c = new THREE.Color();
+  const real = Gfx.real && Surf.on, K = (h) => new THREE.Color(h).convertSRGBToLinear(), [SAND, SAND2, PALE, CLAY, DUSK, GOLD] = (real ? [0x7c7266, 0x71685e, 0x8e8476, 0x5a2a22, 0x35343a, 0x8a6a34] : [0x80644d, 0x745944, 0x91765a, 0x743826, 0x453a50, 0xa06a1c]).map(K), layers = [0, 1, 2].map(() => ({ p: [], c: [], i: [] })), c = new THREE.Color();
   // a face between two edges, each a list of [x, z]; the height follows the ground
   const strip = (L, A, B, col, k) => { const l = layers[L], b = l.p.length / 3; c.copy(col).multiplyScalar(k || 1); for (const q of [A, B]) for (const [x, z] of q) { l.p.push(x, M.ground(x, z) + 0.014 + L * 0.004, z); l.c.push(c.r, c.g, c.b); } for (let i = 0; i < A.length - 1; i++) l.i.push(b + i, b + A.length + i, b + i + 1, b + i + 1, b + A.length + i, b + A.length + i + 1); };
   const arc = (r, a0, a1, n) => Array.from({ length: n + 1 }, (_, i) => { const a = lerp(a0, a1, i / n); return [Math.sin(a) * r, Math.cos(a) * r]; });
@@ -83,11 +88,12 @@ function templeFloor(root, M) {
   // one mesh, painted in order like a picture: it is tested against the things standing on it, never against itself, so nothing flickers
   const p = [], c3 = [], I = []; for (const l of layers) { const b = p.length / 3; for (const v of l.p) p.push(v); for (const v of l.c) c3.push(v); for (let k = 0; k < l.i.length; k += 3) { const [q, r, s] = [0, 1, 2].map(j => l.i[k + j] * 3), up = (l.p[r + 2] - l.p[q + 2]) * (l.p[s] - l.p[q]) - (l.p[r] - l.p[q]) * (l.p[s + 2] - l.p[q + 2]) >= 0; I.push(l.i[k] + b, l.i[k + (up ? 1 : 2)] + b, l.i[k + (up ? 2 : 1)] + b); } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c3, 3)); g.setIndex(I); g.computeVertexNormals();
-  const q = new THREE.Mesh(g, Paint.world(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, envMapIntensity: 0.2, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }), { stroke: 0.12, size: 0.12 })); q.receiveShadow = true; q.renderOrder = 1; q.userData.air = true; root.add(q);
+  const q = new THREE.Mesh(g, Paint.world(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: Gfx.real ? 0.5 : 0.85, envMapIntensity: 0.2, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }), { stroke: 0.12, size: 0.12, gr: [0.17, 0.2, 0.32, 0.7], tex: ['marble', 5.2, 0.3, 0.3], tint: [1.38, 1.52, 1.74], rough: 0.4 })); q.receiveShadow = true; q.renderOrder = 1; q.userData.air = true; root.add(q);
 }
 // big dressed blocks for the temple walls
 function ashlarTex(rx, ry, base) { return blocksTex(1024, 6, 4, base, rx, ry, { odd: 0.7, round: 12, edge: 5, joint: 4, strokes: 8 }); }
 function glassTex(cols) { // a tall window: leaded diamonds around a flame
+  if (Gfx.real && Surf.on) return Surf.pic(cols[0] === '#c8642a' ? 'glassA' : 'glassB', cols[0]);
   return makeTex(256, (g, s) => {
     g.fillStyle = '#0d0b0a'; g.fillRect(0, 0, s, s);
     for (let y = -1; y < 13; y++) for (let x = -1; x < 7; x++) { const w = s / 6, h = s / 12, cx = (x + (y % 2 ? 0.5 : 0) + 0.5) * w, cy = (y + 0.5) * h; g.fillStyle = pick(cols); g.globalAlpha = rand(0.6, 1); g.beginPath(); g.moveTo(cx, cy - h * 0.92); g.lineTo(cx + w * 0.46, cy); g.lineTo(cx, cy + h * 0.92); g.lineTo(cx - w * 0.46, cy); g.fill(); }
@@ -96,6 +102,7 @@ function glassTex(cols) { // a tall window: leaded diamonds around a flame
   }, 1);
 }
 function clothTex(col) { // a hanging banner: gold border, a flame in a ring
+  if (Gfx.real && Surf.on) return Surf.pic(col === '#2456b0' ? 'flagB' : 'flagR', col);
   return makeTex(256, (g, s) => {
     g.fillStyle = col; g.fillRect(0, 0, s, s); for (let i = 0; i < 60; i++) { g.fillStyle = `rgba(0,0,0,${rand(0, 0.12)})`; g.fillRect(rand(0, s), 0, rand(1, 6), s); }
     g.strokeStyle = '#d9b25c'; g.lineWidth = 9; g.strokeRect(12, 6, s - 24, s - 12); g.lineWidth = 7; g.beginPath(); g.ellipse(128, 110, 58, 26, 0, 0, TAU); g.stroke();
@@ -119,6 +126,7 @@ const lathe = (pts, n) => { // (stone courses follow the real height, not the nu
 // ================= Temple of the Ember =================
 function buildTemple(root) {
   const R = 37, H = 13, obstacles = [], M = { R, obstacles, torches: [], flames: [], ring: 8.5, menu: [25, 8.5, 2.5] };
+  M.film = { at: [9, 3.2, 9], env: 1, hemi: 0.35, sun: 2.1, fill: 0.3, ex: 1.0, sat: 0.92, con: 0.22, haze: 0.0035, fall: 0.05, hc: 0x8a7058, sc: 0x000000, vig: 0.45, glow: 0.55, from: 1.2, ao: 1, mirror: 1, floor: 0.02, sky: 0.62 }; // (gfx.js)
   M.ground = (x, z) => { const r = Math.sqrt(x * x + z * z); return r < 5 ? 1 : r < 8.5 ? (8.5 - r) / 3.5 : 0; };
   const sunDir = new V3(16, 58, -22), sky = skyMat(0x3a6fb5, 0xcfe0ee, 0x5a5148, sunDir, 0.3, 0);
   M.env = envOf(skyMat(0xffe3b8, 0x9a7a58, 0x4a3c30, sunDir, 0.5, 0), 0x51463a); M.fog = new THREE.Fog(0x4c3644, 50, 190);
@@ -126,11 +134,11 @@ function buildTemple(root) {
   root.add(new THREE.HemisphereLight(0xffdcb0, 0x5a4262, 0.5)); M.sun = sunLight(root, 0xffdca6, 1.0, sunDir, 42);
   const fill = new THREE.DirectionalLight(0x8f96ff, 0.3); fill.position.set(-30, 24, 40); root.add(fill);
 
-  const blockWall = stone({ map: ashlarTex(34, 4, [166, 112, 66]) }), P = Paint.place({}, { moss: 0.8 }), bronze = new THREE.MeshStandardMaterial({ color: 0x8a6230, roughness: 0.42, metalness: 0.8 }); Paint.world(blockWall, { moss: 0.8 });
+  const real = Gfx.real && Surf.on, blockWall = real ? stone({}) : stone({ map: ashlarTex(34, 4, [166, 112, 66]) }), P = Paint.place(real ? { stone: 0xa3978a, trimst: 0xb3a797, rock: 0x7d7a74, clay: 0x8a4a30, bronze: 0x9a6a34, bronze2: 0x5e4028, leaf: 0x3a5a28, wood: 0x4e3826, gold: 0xc89038 } : {}, { moss: real ? 0.7 : 0.8, hol: 0.55, depth: 0.75, tex: { stone: 'stone', trimst: ['stone', 2.7], rock: 'rock', wood: 'wood', clay: ['stone', 1.1] } }), bronze = new THREE.MeshStandardMaterial({ color: 0x8a6230, roughness: 0.42, metalness: 0.8 }); Paint.world(blockWall, { moss: 0.8, tex: ['wall', 4.2, 1.2, 0.6], round: TAU * 38.7 });
 
   // ---- floor: big smooth slabs in rings around the fire, a star inlaid in the middle field, a way to each gate ----
   const flat = (geo, mat, y) => { const m = new THREE.Mesh(geo, mat); m.rotation.x = -Math.PI / 2; m.position.y = y; m.receiveShadow = true; root.add(m); return m; };
-  const slab = Paint.world(stone({ color: 0x3c2e2e }), { stroke: 0.2 }); flat(new THREE.CircleGeometry(39.5, 72), slab, 0); templeFloor(root, M);
+  const slab = Paint.world(stone({ color: 0x3c2e2e }), { stroke: 0.2, tex: ['stone', 2.4, 0.8], tint: [0.32, 0.3, 0.3], rough: 0.7 }); flat(new THREE.CircleGeometry(39.5, 72), slab, 0); templeFloor(root, M);
 
   // ---- the dais with its great fire ----
   const dg = new THREE.CylinderGeometry(5, 8.5, 1, 56, 1); { const p = dg.attributes.position, u = dg.attributes.uv; for (let i = 0; i < p.count; i++) u.setXY(i, p.getX(i) / 5, p.getZ(i) / 5); }
@@ -140,7 +148,7 @@ function buildTemple(root) {
 
   // ---- round wall, pilasters, windows, cornices ----
   const wall = new THREE.Mesh(new THREE.CylinderGeometry(38.7, 38.7, H, 80, 1, true), blockWall); blockWall.side = THREE.DoubleSide; wall.position.y = H / 2; wall.receiveShadow = true; root.add(wall);
-  const trimT = blocksTex(512, 1, 4, [160, 114, 70], 1, 1, { odd: 0.5, round: 9, edge: 4, joint: 1.5, strokes: 5, gap: '#5a3c3a' }), ringOf = (r0, r1, y0, y1, blocks) => { const map = trimT.clone(), h = y1 - y0; map.needsUpdate = true; map.repeat.set(blocks || 38, 13 / h * 0.93); map.offset.set(0, 0.035 - y0 / h * 0.93); const mat = Paint.world(stone({ map })), m = new THREE.Mesh(lathe([[r0, y0], [r1, y0], [r1, y1], [r0, y1], [r0, y0]], 80), mat); mat.side = THREE.DoubleSide; m.receiveShadow = true; root.add(m); return m; };
+  const trimT = blocksTex(512, 1, 4, [160, 114, 70], 1, 1, { odd: 0.5, round: 9, edge: 4, joint: 1.5, strokes: 5, gap: '#5a3c3a' }), ringOf = (r0, r1, y0, y1, blocks) => { const map = trimT.clone(), h = y1 - y0; map.needsUpdate = true; map.repeat.set(blocks || 38, 13 / h * 0.93); map.offset.set(0, 0.035 - y0 / h * 0.93); const mat = real ? Paint.world(stone({}), { tex: ['stone', 2.7, 0.7, 0.5], round: TAU * r0, tint: [0.62, 0.55, 0.46] }) : Paint.world(stone({ map })), m = new THREE.Mesh(lathe([[r0, y0], [r1, y0], [r1, y1], [r0, y1], [r0, y0]], 80), mat); mat.side = THREE.DoubleSide; m.receiveShadow = true; root.add(m); return m; };
   ringOf(37.9, 38.8, 0, 0.9); ringOf(37.8, 38.8, 9.6, 10.1); ringOf(37.55, 38.9, H - 0.7, H - 0.3); ringOf(37.2, 38.9, H - 0.3, H + 0.4);
   const N = 24, at = (i, r) => { const a = (i / N) * TAU; return [Math.sin(a) * r, Math.cos(a) * r, a]; }, pil = [], glassA = [], glassB = [], frames = [];
   for (let i = 0; i < N; i++) { const [x, z, a] = at(i + 0.5, 38.35); pil.push([x, 0, z, a + Math.PI]); if (i % 12) { const [wx, wz, wa] = at(i, 38.45); (i % 2 ? glassA : glassB).push([wx, 5.7, wz, wa + Math.PI]); frames.push([wx, 5.7, wz, wa + Math.PI]); } }
@@ -156,11 +164,11 @@ function buildTemple(root) {
   for (let i = 0; i < 12; i++) { const a = (i + 0.5) / 12 * TAU, x = Math.sin(a) * 31, z = Math.cos(a) * 31; cols.push([x, 0, z, a]); obstacles.push({ t: 'c', x, z, r: 0.98, h: H }); }
   Paint.prop(root, 'column', P, cols).geometry.userData.hit = lathe([[1.1, 0], [1.1, 0.35], [1, 0.6], [0.92, 0.86], [0.79, 10.75], [0.9, 10.9], [1.1, 12], [1.3, 12.25], [1.3, 13]], 16);
   ringOf(29.8, 32.2, H - 0.05, H + 0.55, 30); ringOf(30, 32, H + 0.55, H + 1.3, 30);
-  const coffer = makeTex(256, (g, s) => { // deep panels with golden roses
+  const coffer = Gfx.real && Surf.on ? Surf.pic('coffer', '#4a4038', 32, 8) : makeTex(256, (g, s) => { // deep panels with golden roses
     paintBlock(g, 0, 0, s, s, 2, [188, 148, 102], { edge: 5 }); const well = (d, c, k) => { g.fillStyle = c; g.fillRect(d, d, s - 2 * d, s - 2 * d); g.lineWidth = k; g.strokeStyle = 'rgba(48,28,66,.8)'; g.beginPath(); g.moveTo(d, s - d); g.lineTo(d, d); g.lineTo(s - d, d); g.stroke(); g.strokeStyle = 'rgba(255,224,164,.8)'; g.beginPath(); g.moveTo(s - d, d); g.lineTo(s - d, s - d); g.lineTo(d, s - d); g.stroke(); };
     well(28, '#8a6452', 9); well(56, '#5e4058', 8); for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; g.fillStyle = i % 2 ? '#d88a20' : '#f2ae38'; g.beginPath(); g.ellipse(128 + Math.cos(a) * 25, 128 + Math.sin(a) * 25, 19, 11, a, 0, 7); g.fill(); } g.fillStyle = '#ffd872'; g.beginPath(); g.arc(128, 128, 13, 0, 7); g.fill();
   }, 36, 9);
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(39, 72, 18, 0, TAU, 0.18, Math.PI / 2 - 0.18), new THREE.MeshStandardMaterial({ map: coffer, side: THREE.BackSide, roughness: 1, emissive: 0x4a3430, emissiveIntensity: 0.5, emissiveMap: coffer })); dome.scale.y = 0.5; dome.position.y = H; root.add(dome);
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(39, 72, 18, 0, TAU, 0.18, Math.PI / 2 - 0.18), new THREE.MeshStandardMaterial({ map: coffer, side: THREE.BackSide, roughness: 1, emissive: Gfx.real && Surf.on ? 0xb0a496 : 0x4a3430, emissiveIntensity: 0.5, emissiveMap: coffer })); dome.scale.y = 0.5; dome.position.y = H; root.add(dome);
   const eyeR = Math.sin(0.18) * 39, eyeY = H + Math.cos(0.18) * 19.5; const lip = new THREE.Mesh(new THREE.TorusGeometry(eyeR, 0.5, 8, 48), bronze); lip.rotation.x = Math.PI / 2; lip.position.y = eyeY; root.add(lip);
   // the shaft of daylight, with dust in it
   const lean = sunDir.clone().multiplyScalar(-eyeY / sunDir.y), shaftMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, vertexShader: 'varying vec3 n; varying vec3 v; varying float y; void main(){ y = uv.y; n = normalize(normalMatrix*normal); vec4 p = modelViewMatrix*vec4(position,1.0); v = normalize(p.xyz); gl_Position = projectionMatrix*p; }', fragmentShader: 'varying vec3 n; varying vec3 v; varying float y; void main(){ float k = abs(dot(normalize(n), normalize(v))); gl_FragColor = vec4(1.0,0.86,0.62, k*k*0.13*(0.25+0.75*y)); }' });
@@ -218,6 +226,20 @@ function buildTemple(root) {
   return M;
 }
 
+// Cinderhorn's hollow (beastwar.js): burnt ground with fire in the cracks, old ribs, and a ring of rocks that is open to both sides
+function beastLair(M, root, at, R) {
+  const N = 1024, U = N / 512, draw = (fire) => makeTex(N, (g, s) => {
+    let q = 11; const rnd = () => ((q = (q * 16807) % 2147483647) / 2147483647); g.clearRect(0, 0, s, s); const c = s / 2;
+    if (!fire) { for (let i = 0; i < 170; i++) { const a = rnd() * TAU, d = Math.sqrt(rnd()) * c * 0.8, x = c + Math.cos(a) * d, y = c + Math.sin(a) * d, r = Math.min((40 + rnd() * 50) * U, c - d), k = g.createRadialGradient(x, y, 0, x, y, r); k.addColorStop(0, 'rgba(38,20,16,.2)'); k.addColorStop(1, 'rgba(38,20,16,0)'); g.fillStyle = k; g.fillRect(0, 0, s, s); } }
+    q = 23; for (let i = 0; i < 9; i++) { let a = i / 9 * TAU + rnd() * 0.5, x = c + Math.cos(a) * 26 * U, y = c + Math.sin(a) * 26 * U; const branch = (x, y, a, w, n) => { while (n-- > 0 && w > 0.5) { a += (rnd() - 0.5) * 1.2; const l = (9 + rnd() * 14) * U, X = x + Math.cos(a) * l, Y = y + Math.sin(a) * l; if (Math.hypot(X - c, Y - c) > c * 0.7) return; g.lineCap = 'round'; for (const [k, col] of fire ? [[3.4, 'rgba(255,70,10,.10)'], [1.9, 'rgba(255,90,20,.35)'], [0.8, 'rgba(255,190,90,.95)']] : [[2.6, 'rgba(10,5,5,.75)']]) { g.strokeStyle = col; g.lineWidth = w * k; g.beginPath(); g.moveTo(x, y); g.lineTo(X, Y); g.stroke(); } if (rnd() < 0.3) branch(X, Y, a + (rnd() < 0.5 ? 0.9 : -0.9), w * 0.65, n * 0.6 | 0); x = X; y = Y; w *= 0.93; } }; branch(x, y, a, 3.4 * U, 16); }
+  }, 1);
+  const geo = new THREE.PlaneGeometry(R * 2.1, R * 2.1, 40, 40); geo.rotateX(-Math.PI / 2); { const p = geo.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, M.ground(at.x + p.getX(i), at.z + p.getZ(i))); } // (laid over the ground)
+  const flat = (map, o, y) => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, ...o })); m.position.set(at.x, y, at.z); m.renderOrder = 1; root.add(m); return m; };
+  flat(draw(false), {}, 0.035); M.lava = flat(draw(true), { blending: THREE.AdditiveBlending, fog: false }, 0.045).material;
+  const bone = Paint.world(stone({ color: 0xcbb894 })), ribs = [], rib = new THREE.TorusGeometry(1, 0.075, 5, 12, 2.1);
+  for (const s of [1, -1]) { for (let i = 0; i < 5; i++) ribs.push([at.x - 5.4 + i * 0.75, M.ground(at.x - 5.4 + i * 0.75, at.z + s * 6.6) + 0.1, at.z + s * 6.6, Math.PI / 2 + 0.08 * i, 0.75 + 0.35 * Math.sin((i + 0.6) * 0.6), 0.8 + 0.4 * Math.sin((i + 0.6) * 0.6), 1, 0, s * 0.12]); for (const [x, z, k] of [[6.4, 8.6, 0.55], [-9.4, 4.2, 0.6]]) M.flames.push(makeFlame(root, at.x + x, M.ground(at.x + x, at.z + z * s), at.z + z * s, k)); }
+  many(root, rib, bone, ribs);
+}
 // ================= The Ashen Front =================
 function buildWar(root) {
   const R = 80, obstacles = [], M = { R, obstacles, torches: [], flames: [], ring: 15, menu: [50, 16, 3] }, top = 1.8;
@@ -250,10 +272,11 @@ function buildWar(root) {
 
   // ---- west: a burnt wood with boulders ---- (every place is mirrored, so both teams get the same)
   const trunks = [], crowns = [], bare = [], bould = [];
-  const spots = [[-40, 6], [-47, 13], [-55, 5], [-62, 15], [-51, 22], [-41, 23], [-60, 27], [-68, 6], [-46, 32], [-56, 37], [-66, 33], [-37, 14], [-70, 20], [-50, 45]];
+  const spots = [[-40, 6], [-47, 13], [-45, 19.5], [-62, 17], [-51, 22], [-41, 23], [-60, 27], [-75, 13], [-46, 32], [-56, 37], [-66, 33], [-37, 14], [-70, 20], [-50, 45]];
   spots.forEach(([x, z], i) => { for (const s of [1, -1]) { const k = 1 + (i * 37 % 10) / 16; trunks.push([x, 2.6 * k, z * s, i, k]); if (i % 3 === 1) bare.push([x, 4.2 * k, z * s, i, k]); else crowns.push([x, 7.5 * k, z * s, i, 2.7 * k, 6.6 * k, 2.7 * k]); obstacles.push({ t: 'c', x, z: z * s, r: 0.5 * k, h: 8 }); } });
-  for (const [x, z, r] of [[-34, 0, 1.6], [-45, 0, 1.2], [-59, 0, 1.9], [-53, 14, 1.1], [-66, 41, 1.6], [-32, 18, 1.1], [38, 9, 1.1], [68, 28, 1.7], [-8, 57, 1.2], [9, 56, 1]]) for (const s of z ? [1, -1] : [1]) { bould.push([x, M.ground(x, z) + r * 0.55, z * s, x, r * 1.1, r * 0.95]); obstacles.push({ t: 'c', x, z: z * s, r: r * 1.06, h: r * 1.45 }); }
+  for (const [x, z, r] of [[-34, 0, 1.6], [-45, 0, 1.2], [-50, 7.5, 1.5], [-55.5, 11.8, 1.2], [-63.5, 11.8, 1.9], [-70.5, 7.8, 1.7], [-73.5, 0, 2.2], [-66, 41, 1.6], [-32, 18, 1.1], [38, 9, 1.1], [68, 28, 1.7], [-8, 57, 1.2], [9, 56, 1]]) for (const s of z ? [1, -1] : [1]) { bould.push([x, M.ground(x, z) + r * 0.55, z * s, x, r * 1.1, r * 0.95]); obstacles.push({ t: 'c', x, z: z * s, r: r * 1.06, h: r * 1.45 }); }
   const bark = Paint.world(stone({ color: 0x5a3a2a })), leaf = Paint.place({ pine: 0x4e6428, snowy: 0x6a8030 });
+  M.lair = new V3(-60, 0, 0); beastLair(M, root, M.lair, 11);
   // ---- east: a ruined village with a chapel ----
   for (const s of [1, -1]) {
     wallAt(46, s * 15, 4.5, 0.45, 3.4); wallAt(41.9, s * 19.2, 0.45, 3.8, 2.6); wallAt(50.1, s * 17.4, 0.45, 2, 3); wallAt(47.8, s * 23, 2.7, 0.45, 1.5); debris(46, s * 19, 16, 4);
@@ -291,7 +314,7 @@ function buildWar(root) {
   polesLater(); cloth.forEach(m => Paint.world(m, { size: 0.8 })); Paint.prop(root, 'slab', P, slabs);
   // ---- grass, the hills around, the ridges far away ----
   const blade = bladeGeo(0.28, 0.08);
-  const tufts = []; for (let i = 0; i < 5200; i++) { const a = rand(0, TAU), d = Math.sqrt(Math.random()) * 92, x = Math.cos(a) * d, z = Math.sin(a) * d; if (d < 13 || Math.abs(x) < 9 && Math.random() < 0.85) continue; tufts.push([x, far(x, z), z, a, rand(0.7, 1.6)]); }
+  const tufts = []; for (let i = 0; i < 5200; i++) { const a = rand(0, TAU), d = Math.sqrt(Math.random()) * 92, x = Math.cos(a) * d, z = Math.sin(a) * d; if (d < 13 || Math.abs(x) < 9 && Math.random() < 0.85 || Math.hypot(x + 60, z) < 9.5) continue; tufts.push([x, far(x, z), z, a, rand(0.7, 1.6)]); }
   many(root, blade, stone({ color: 0x8c8a34, side: THREE.DoubleSide }), tufts, false);
   const ot = [], oc = []; for (let i = 0; i < 150; i++) { const a = rand(0, TAU), r = rand(90, 190), x = Math.sin(a) * r, z = Math.cos(a) * r, k = rand(0.8, 1.7), y = far(x, z); ot.push([x, y + 2 * k, z, 0, k]); oc.push([x, y + 6.2 * k, z, a, 2.6 * k, 6.4 * k, 2.6 * k]); } many(root, new THREE.CylinderGeometry(0.24, 0.42, 5.4, 6), bark, ot, false); Paint.prop(root, 'pine', leaf, oc, false);
   const ridge = Paint.world(stone({ color: 0x6a5668, flatShading: true }), { size: 0.02, stroke: 0.7 }), hills = []; for (let i = 0; i < 26; i++) { const a = i / 26 * TAU + rand(-0.1, 0.1), r = rand(300, 400), h = rand(40, 100); hills.push([Math.sin(a) * r, h / 2 - 8, Math.cos(a) * r, rand(0, 6), rand(60, 110), h, rand(60, 110)]); } const mg = new THREE.ConeGeometry(1, 1, 13, 5), mp = mg.attributes.position; for (let i = 0; i < mp.count; i++) { const x = mp.getX(i), y = mp.getY(i), z = mp.getZ(i), a = Math.round(Math.atan2(x, z) * 13 / TAU + 13) % 13, h = Math.round((y + 0.5) * 5), k = 0.78 + 0.42 * Math.abs(Math.sin(a * 2.7 + h * 1.9)); mp.setXYZ(i, x * k + (h > 3 ? 0.06 : 0), h > 0 && h < 5 ? y + 0.07 * Math.sin(a * 4.1 + h * 3.3) : y, z * k); } mg.computeVertexNormals(); many(root, mg, ridge, hills, false);
@@ -304,7 +327,7 @@ function buildWar(root) {
 
   M.spawns = (team, i) => { const s = team ? -1 : 1; return { p: new V3(((i % 5) - 2 + (i % 10 > 4 ? 0.5 : 0)) * 3.6 * s, 0, s * (65 + Math.floor((i % 10) / 5) * 3)), yaw: team ? 0 : Math.PI }; };
   M.update = (dt, t) => {
-    flicker(M, dt, t); sky.uniforms.t.value = t;
+    flicker(M, dt, t); sky.uniforms.t.value = t; M.lava.opacity = 0.62 + 0.22 * Math.sin(t * 1.3) + 0.08 * Math.sin(t * 3.7);
     for (const m of puffs) { const u = m.userData; u.k = (u.k + dt * 0.055) % 1; const k = u.k; m.position.set(u.x + k * k * 16 * u.s, 1 + k * 24 * u.s, u.z + k * 5); m.scale.setScalar((3 + k * 13) * u.s); m.material.opacity = Math.min(1, k * 6) * (1 - k) * 0.6; }
     const a = sg.attributes.position; for (let i = 0; i < 260; i++) { let y = a.getY(i) + dt * (0.5 + (i % 7) * 0.12); if (y > 12) y = 0; a.setY(i, y); a.setX(i, a.getX(i) + Math.sin(t + i) * dt * 0.5); } a.needsUpdate = true;
     shots.forEach((f, i) => { const u = f.userData; u.t += dt / 5; if (u.t > 1) { u.t = -rand(0.8, 2.4); u.x = rand(-60, 60); u.d = Math.random() < 0.5 ? 1 : -1; } f.visible = u.t > 0 && u.x != null; if (f.visible) f.position.set(u.x + u.t * 14, Math.sin(u.t * Math.PI) * 46 + 4, u.d * (130 - 260 * u.t)); });

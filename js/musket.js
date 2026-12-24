@@ -114,7 +114,7 @@ G.trapLand = (owner, at, sk) => {
 G.trapSnap = (owner, e) => {
   const p = new V3(e.pos.x, groundH(e.pos.x, e.pos.z), e.pos.z), g = G.hazardMesh('trapshut', p, 0.5, owner.team); scene.add(g);
   G.hazards.push({ id: G.netId = (G.netId || 0) + 1, type: 'trapshut', owner, on: e, pos: p, r: 0.5, t: e.has('root') ? e.st.root.t : 0.6, mesh: g });
-  G.fx.burst(p.clone().setY(p.y + 0.35), 0xffe0a0, 12, 4); Sfx3(e, 'trapSnap'); G.float(e, 'TRAPPED', 'crit');
+  G.fx.burst(p.clone().setY(p.y + 0.35), 0xffe0a0, 12, 4); Sfx3(e, 'trapSnap'); G.float(e, 'TRAPPED', 'crit', owner);
 };
 // the trap in the air met somebody. true = it is used up
 G.trapHit = (p, e) => {

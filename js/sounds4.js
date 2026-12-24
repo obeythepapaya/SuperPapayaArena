@@ -7,8 +7,8 @@ const GEAR = { knight: 'plate', raider: 'leather', ranger: 'leather', rogue: 'le
 const gearOf = (f) => GEAR[f.outfit] || 'plate';
 // what is under your feet
 const groundOf = (f) => {
-  const id = G.map && G.map.id; if (id === 'temple' || f.onWall) return 'stone'; if (id !== 'crags') return 'grass';
-  const { x, z } = f.pos, h = groundH(x, z); if (Math.abs(z - 0.25 * x - 3 * Math.sin(x * 0.12)) < 0.95 && f.yOff < 0.1) return 'water'; if (h > 4.4) return 'snow';
+  const id = G.map && G.map.id; if (id === 'temple' || f.onWall) return 'stone'; if (id !== 'crags' && id !== 'war') return 'grass';
+  const { x, z } = f.pos, h = groundH(x, z); if (Math.abs(z - G.map.stream(x)) < 0.95 && f.yOff < 0.1) return 'water'; if (h > 4.4) return 'snow';
   return Math.hypot(groundH(x + 0.5, z) - groundH(x - 0.5, z), groundH(x, z + 0.5) - groundH(x, z - 0.5)) > 0.62 ? 'stone' : 'grass';
 };
 {

@@ -81,10 +81,22 @@
   #cross.ads::before { top:6px; height:10px; } #cross.ads::after { left:6px; width:10px; }
   #cross.blocked { transform:translate(-50%,-50%) rotate(45deg); } #cross.blocked::before { left:9px; top:0; width:4px; height:22px; } #cross.blocked::after { top:9px; left:0; height:4px; width:22px; } #cross.blocked::before, #cross.blocked::after { background:#ff7b74; box-shadow:0 0 3px #400; }
   #cross.steady:not(.blocked)::before, #cross.steady:not(.blocked)::after { background:#ffcf5a; }
-  #hitmark { position:absolute; left:50%; top:50%; width:30px; height:30px; transform:translate(-50%,-50%) rotate(45deg); opacity:0; }
-  #hitmark::before, #hitmark::after { content:''; position:absolute; background:#fff; }
-  #hitmark::before { left:14px; top:0; width:2px; height:30px; } #hitmark::after { top:14px; left:0; height:2px; width:30px; }
-  #hitmark.on { animation:hm .25s ease-out; }
+  #hitmark { position:absolute; left:50%; top:50%; width:18px; height:18px; transform:translate(-50%,-50%) rotate(45deg) scale(var(--hk, .8)); opacity:0; --h:#fff; --hk:.8; filter:drop-shadow(0 0 1px #000) drop-shadow(0 0 1px #000); } #hitmark.far { --hk:1.4; } #hitmark { --hk:1.15; } #hitmark.shield { --hk:.8; --h:#cfe3f2; } #hitmark.crit { --h:#ffc93c; } #hitmark.kill { --h:#ff4a3a; --hk:1.7; }
+  #hitmark::before, #hitmark::after { content:''; position:absolute; inset:0; background:linear-gradient(var(--h) 0 0) 50% 0/2px 6px no-repeat, linear-gradient(var(--h) 0 0) 50% 100%/2px 6px no-repeat; } #hitmark::after { transform:rotate(90deg); }
+  #hitmark.big::before, #hitmark.big::after { inset:-7px; background:linear-gradient(var(--h) 0 0) 50% 7px/2px 6px no-repeat, linear-gradient(var(--h) 0 0) 50% calc(100% - 7px)/2px 6px no-repeat, linear-gradient(#ff5a45 0 0) 50% 0/2px 5px no-repeat, linear-gradient(#ff5a45 0 0) 50% 100%/2px 5px no-repeat; }
+  #hitmark.on { animation:hmFar .24s ease-out; } #hitmark.on.shield { animation:hm .16s ease-out; } #hitmark.on.far, #hitmark.on.big { animation:hmFar .32s ease-out; }
+  #cross.hit { animation:crossHit .14s ease-out; } @keyframes crossHit { 0% { scale:calc(var(--cs, 1)*1.4); } }
+  .plate.struck .plBar { animation:barHit .18s ease-out; } @keyframes barHit { 0% { filter:brightness(2.2); transform:translateX(-3px) scaleY(1.5); } 40% { transform:translateX(2px) scaleY(1.2); } }
+  .faces { display:grid; grid-template-columns:repeat(var(--n, 3), auto); gap:calc(5px*var(--u)); width:calc(var(--n, 3)*37px*var(--u)); } .faces.many { gap:calc(3px*var(--u)); width:calc(5*25px*var(--u)); } #faceL { justify-content:end; direction:rtl; } #faceR { justify-content:start; }
+  .fc { --s:calc(32px*var(--u)); position:relative; width:var(--s); height:var(--s); border-radius:50%; background:conic-gradient(var(--t) var(--hp, 100%), rgba(0,0,0,.6) 0); box-shadow:0 1px 4px rgba(0,0,0,.6); direction:ltr; } .many .fc { --s:calc(22px*var(--u)); }
+  .fc span { position:absolute; inset:calc(3px*var(--u)); border-radius:50%; background:#1d1a18; display:flex; align-items:center; justify-content:center; overflow:hidden; } .many .fc span { inset:calc(2px*var(--u)); } .fc .wic { width:78%; height:78%; line-height:1; margin:0; background:none; border:0; box-shadow:none; }
+  .fc.me { box-shadow:0 0 0 1.5px #ffd36b, 0 1px 4px rgba(0,0,0,.6); }
+  .fc.dead { background:#2b2624; box-shadow:0 0 0 1px rgba(255,255,255,.12); animation:fcDie .45s ease-out; } .fc.dead span { opacity:.35; filter:grayscale(1); } .fc.dead::after { content:''; position:absolute; inset:8%; background:linear-gradient(45deg, transparent 44%, #ff4a3a 44% 56%, transparent 56%), linear-gradient(-45deg, transparent 44%, #ff4a3a 44% 56%, transparent 56%); filter:drop-shadow(0 1px 1px #000); }
+  @keyframes fcDie { 0% { transform:scale(1.7); filter:brightness(2.4); } 60% { transform:scale(.92); } }
+  .war .teamlist, .war .faces { display:none !important; }
+  .tm.dead .tmName { text-decoration:line-through #ff4a3a 2px; }
+  #mateMsg { position:absolute; right:calc(100% + 12px*var(--u)); top:50%; transform:translateY(-50%); white-space:nowrap; font:700 calc(15px*var(--u)) system-ui,sans-serif; color:#ff9a88; text-shadow:0 1px 3px #000, 0 0 6px #000; opacity:0; } #mateMsg.on { animation:mateDown 2.4s ease-out; } @keyframes mateDown { 0% { opacity:0; } 8%, 75% { opacity:1; } 100% { opacity:0; } }
+  @keyframes hmFar { 0% { opacity:1; transform:translate(-50%,-50%) rotate(45deg) scale(calc(var(--hk) * 1.5)); } 25% { opacity:1; transform:translate(-50%,-50%) rotate(45deg) scale(var(--hk)); } 65% { opacity:1; } 100% { opacity:0; transform:translate(-50%,-50%) rotate(45deg) scale(var(--hk)); } }
   @keyframes hm { 0% { opacity:1; transform:translate(-50%,-50%) rotate(45deg) scale(1.2);} 100% { opacity:0; transform:translate(-50%,-50%) rotate(45deg) scale(.8);} }
   #blood { position:absolute; inset:0; width:100%; height:100%; opacity:0; transition:opacity .5s; } #blood.on { opacity:.62; animation:bloodBeat 1.3s ease-in-out .5s infinite; }
   @keyframes bloodBeat { 0%, 100% { opacity:.62; } 50% { opacity:.46; } }
@@ -163,12 +175,13 @@
   #potRow .pb::before { content:""; position:absolute; left:4px; top:-6px; width:4px; height:6px; background:#8a6a42; border-radius:1px; }
   #potRow .pb.used { background:rgba(255,255,255,.08); box-shadow:none; } #potRow .pb.drinking { background:linear-gradient(180deg,#7dff95,#1f9a3f); box-shadow:0 0 10px rgba(80,255,120,.7); }
   #potRow.cd .pb:not(.used) { filter:brightness(.55); } #potRow .ptxt { font-size:11px; font-weight:700; color:var(--gold); margin-left:2px; }
-  .float { position:absolute; left:0; top:0; font-weight:800; font-size:18px; text-shadow:0 2px 2px #000, 0 0 3px #000; will-change:transform; white-space:nowrap; }
-  .float.mine { color:#fff2a8; font-size:21px; } .float.taken { color:#ff6a5a; } .float.other { color:#d8d0c0; font-size:14px; }
-  .float.crit { color:#ffb03a; font-size:23px; } .float.dodge { color:#9fd8ff; font-size:15px; } .float.blocked { color:#a0a0a0; font-size:15px; }
-  .float.heal { color:#6aff8a; font-size:15px; } .float.grit { color:#eef3f8; font-size:16px; letter-spacing:.12em; text-shadow:0 0 6px #b9c6d6, 0 1px 2px #000; } .float.stag { color:#ffd9a0; font-size:19px; letter-spacing:.06em; }
+  .nums { position:absolute; left:0; top:0; width:0; height:0; display:flex; flex-direction:column; justify-content:flex-end; align-items:flex-start; transform-origin:0 0; will-change:transform; } .nums.me { align-items:flex-end; }
+  .float { flex:none; height:1.12em; line-height:1.12; font-weight:800; font-size:20px; text-shadow:0 2px 2px #000, 0 0 3px #000, 0 0 2px #000; white-space:nowrap; animation:numIn .11s ease-out; } .nums > .float:last-child { margin-bottom:-.56em; }
+  @keyframes numIn { from { height:0; transform:scale(1.35); } to { height:1.12em; transform:none; } } .nums .float { transform-origin:0 50%; } .nums.me .float { transform-origin:100% 50%; }
+  .float.mine { color:#fff2a8; font-size:27px; } .float.crit { color:#ffb03a; font-size:30px; } .float.taken { color:#ff6a5a; font-size:21px; } .float.other { color:#d8d0c0; }
+  .float.dodge { color:#9fd8ff; } .float.blocked { color:#b4b4b4; } .float.heal { color:#6aff8a; } .float.burn { color:#ff9a3a; } .float.bleed { color:#ff5a5a; }
+  .float.grit { color:#eef3f8; letter-spacing:.1em; text-shadow:0 0 6px #b9c6d6, 0 1px 2px #000; } .float.stag { color:#ffd9a0; letter-spacing:.05em; } .nums.me .float { font-size:19px; }
   .plate.grit .plBar { box-shadow:0 0 0 1.5px #dfe6ee, 0 0 9px 2px rgba(214,224,236,.85); } .plate.reel .plBar { box-shadow:0 0 0 1.5px #ffb050; }
-  .float.burn { color:#ff9a3a; font-size:13px; } .float.bleed { color:#ff4a4a; font-size:13px; }
   #pause, #endScreen { position:fixed; inset:0; background:rgba(8,6,4,.75); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; padding:16px; }
   #pause h2 { color:var(--gold); font-size:44px; margin:0; }
   #endTitle { font-family:Cinzel,serif; font-weight:900; font-size:clamp(44px,9vw,90px); margin:0; text-shadow:0 0 30px rgba(255,140,40,.5); }
@@ -375,7 +388,7 @@
   .mode:hover { border-color:var(--gold); transform:translateY(-3px); } .mode::before { content:''; position:absolute; inset:0; background:linear-gradient(180deg, rgba(12,8,5,.05) 25%, rgba(12,8,5,.93) 68%); } .mode > * { position:relative; }
   #crowd { min-height:30px; text-align:center; font-size:15px; color:var(--dim); } #crowdN.hot { color:#9be8a6; font-weight:600; } #crowdN.hot::before { content:''; display:inline-block; width:9px; height:9px; border-radius:50%; background:#58d86c; margin-right:8px; box-shadow:0 0 8px #58d86c; }
   .mode .cnt { position:absolute; left:14px; top:14px; padding:4px 11px; border-radius:20px; font-size:13px; font-weight:600; background:rgba(12,8,5,.8); color:var(--ink); border:1px solid rgba(255,255,255,.16); } .mode .cnt.hot { color:#9be8a6; border-color:#58d86c; } #qCrowd { margin-top:10px; color:var(--dim); font-size:14px; }
-  .m1 { background-image:url(img/teams.jpg); } .m2 { background-image:url(img/duel.jpg); } .m3 { background-image:url(img/arena.jpg); }
+  .m1 { background-image:url(img/teams.jpg?4); } .m2 { background-image:url(img/duel.jpg?4); } .m3 { background-image:url(img/arena.jpg?4); }
   .mode h3, .frB h3 { font:700 24px/1.15 Cinzel,serif; color:var(--gold); margin:0 0 6px; } .mode p, .frB p { margin:0 0 14px; font-size:14.5px; line-height:1.45; color:var(--ink); } .mode p { min-height:42px; }
   .btn.go { font-size:18px; padding:11px 22px; background:linear-gradient(180deg,#e9b44f,#a8701e); color:#1a0f05; border-color:#ffd98a; letter-spacing:.06em; } .btn.go:hover { filter:brightness(1.12); } .btn.glow { box-shadow:0 0 0 3px #fff6, 0 0 24px #ffc860; }
   .mode .btn { width:100%; } .two { display:flex; gap:8px; } .two .btn { padding-left:6px; padding-right:6px; } .two .btn:not(.go) { font-size:13px; background:rgba(40,30,20,.95); }
@@ -399,6 +412,10 @@
   .lwW em { display:block; font:600 11px/1.5 system-ui,sans-serif; letter-spacing:.06em; color:var(--dim); } .lwW u, #modeSum u { margin-left:auto; font:600 12px system-ui,sans-serif; text-decoration:none; color:var(--gold); }
   .lwS { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-top:8px; } .lwK { position:relative; padding:12px 4px 8px; border-radius:9px; border:2px solid rgba(255,255,255,.1); background:rgba(40,30,20,.6); } #load .lwK { font-size:12.5px; line-height:1.2; } .lwK > span { display:block; font-size:26px; margin-bottom:4px; }
   .lwK i, .tl i, .gpH i { font:800 12px/20px system-ui,sans-serif; min-width:20px; height:20px; border-radius:5px; background:var(--gold); color:#1a120a; text-align:center; } .lwK i, .tl i { position:absolute; left:6px; top:6px; }
+  .score { position:relative; } .score.frozen { color:#9fe0ff; text-shadow:0 0 10px #38a8ff,0 2px 0 #000; } .score.frozen::after { content:attr(data-fz); position:absolute; left:50%; top:100%; transform:translateX(-50%); font:700 13px system-ui,sans-serif; color:#dff4ff; background:rgba(20,70,120,.75); border:1px solid rgba(150,220,255,.6); border-radius:9px; padding:1px 8px; white-space:nowrap; text-shadow:none; } .float.frozen { color:#9fe0ff; }
+  .iceBar { position:absolute; left:0; top:0; width:132px; height:15px; transform-origin:0 0; border:1.5px solid #e6f7ff; border-radius:4px; background:rgba(8,28,48,.8); box-shadow:0 0 8px rgba(110,200,255,.55); overflow:hidden; } .iceBar i { display:block; height:100%; background:linear-gradient(#c8efff,#58b4ea); transition:width .12s; } .iceBar b { position:absolute; inset:0; font:700 11px/15px system-ui,sans-serif; color:#fff; text-align:center; text-shadow:0 1px 2px #03203a,0 0 2px #03203a; } .iceBar.hit { animation:iceHit .16s; } @keyframes iceHit { 40% { filter:brightness(1.8); } }
+  .plate.beast .plIcon, .plate.beast .plMini, .plate.beast .plPots { display:none; }
+  .wpic { display:block; object-fit:contain; pointer-events:none; filter:drop-shadow(0 2px 3px rgba(0,0,0,.55)); } .lwW > span .wpic { width:92px; height:50px; } .tl > span .wpic { width:100%; height:62px; } .pickB span .wpic { display:inline-block; width:74px; height:38px; vertical-align:middle; } .wc span .wpic { width:100%; height:48px; } .clN .wpic { display:inline-block; width:44%; height:40px; margin:0 2% 4px; } .trT .wpic { display:inline-block; width:54px; height:28px; vertical-align:middle; margin-right:4px; }
   .lwW:hover, .lwK:hover, .tl:hover { border-color:rgba(232,198,106,.6) !important; } .lwW.cur, .lwK.cur, .tl.on { border-color:var(--gold) !important; background:rgba(120,90,30,.4) !important; }
   #gearPick { width:100%; max-width:860px; margin-top:16px; padding:14px 16px; border-radius:12px; border:1px solid rgba(232,198,106,.35); background:rgba(18,13,9,.94); }
   .gpH { font:700 17px Cinzel,serif; color:var(--gold); text-align:center; margin-bottom:12px; } .gpH i { display:inline-block; }
@@ -420,7 +437,7 @@
 
 <div id="menu">
   <h1>PAPAYA ARENA</h1>
-  <div class="tag">Free in your browser · nothing to download · <span id="ver">v86-all</span></div>
+  <div class="tag">Free in your browser · nothing to download · <span id="ver">v91-all</span></div>
   <div id="devMenu" style="display:none"></div>
   <button class="btn" id="newVer" type="button" style="display:none;margin:8px auto 0">New version is out: click to update</button>
   <!-- 1. start screen -->
@@ -440,7 +457,8 @@
     <label>Music <input id="mus" type="range" min="0" max="1" step="0.05" value="0.5"></label>
     <label>Effects <input id="vol" type="range" min="0" max="1.5" step="0.05" value="0.8"></label>
     <label>Speakers <select id="spk"><option value="auto">Automatic</option><option value="phones">Headphones</option><option value="stereo">Stereo speakers</option><option value="51">5.1 surround</option><option value="71">7.1 surround</option></select> <button class="btn" id="spkT" type="button">Test</button></label>
-    <label>Graphics <select id="gfx"><option value="auto">Automatic</option><option value="0">High</option><option value="1">Medium</option><option value="2">Low (fastest)</option></select></label>
+    <label>Graphics <select id="gfx"><option value="auto">Automatic</option><option value="3">Ultra (strong cards, 4K)</option><option value="0">High</option><option value="1">Medium</option><option value="2">Low (fastest)</option></select></label>
+    <label>Look <select id="lookSel"><option value="real">Realistic</option><option value="paint">Painted (lighter to run)</option></select></label>
     <label>Field of view <input id="fov" type="range" min="60" max="95" step="1" value="70"></label>
   </div>
   </details>
@@ -535,8 +553,8 @@
       <button class="modeBtn" data-n="8" title="8 fighters, everyone against everyone">Free for all (8)</button>
       <button class="modeBtn" data-n="10" title="Big battlefield, two teams of 10, you come back after you fall">Team war (10 v 10)</button>
       <s class="brk"></s><span class="lbl">Map</span>
-      <button class="mapBtn sel" data-m="temple" title="A round temple hall (team war always has its own battlefield)">Temple</button>
-      <button class="mapBtn" data-m="crags" title="Hills, ledges and a stream in the mountains (team war always has its own battlefield)">Mountain pass</button>
+      <button class="mapBtn sel" data-m="temple" title="A round temple hall (the big wars have a larger mountain valley of their own)">Temple</button>
+      <button class="mapBtn" data-m="crags" title="Hills, ledges and a stream in the mountains (the big wars have a larger mountain valley of their own)">Mountain pass</button>
       <s class="brk"></s><span class="lbl">Bots</span>
       <button class="diffBtn" data-d="easy">Easy</button>
       <button class="diffBtn sel" data-d="normal">Normal</button>
@@ -554,7 +572,7 @@
   <div id="vignette"></div>
   <canvas id="blood" width="960" height="540"></canvas>
   <div id="hurt"></div>
-  <div id="topbar"><div class="score blue" id="sBlue">0</div><div id="roundInfo"><div id="roundNum">ROUND 1</div><div id="timer">2:30</div></div><div class="score red" id="sRed">0</div></div>
+  <div id="topbar"><div id="faceL" class="faces"></div><div class="score blue" id="sBlue">0</div><div id="roundInfo"><div id="roundNum">ROUND 1</div><div id="timer">2:30</div></div><div class="score red" id="sRed">0</div><div id="faceR" class="faces"></div><div id="mateMsg"></div></div>
   <div id="tgt" class="hidden"><div id="tgName"></div><div class="tgBar"><div id="tgChip"></div><div id="tgFill"></div><span id="tgHp"></span></div><div id="tgFx" class="fxrow big wide"></div><div id="tgTips"></div></div>
   <div id="teamL" class="teamlist"></div>
   <div id="teamR" class="teamlist"></div>
@@ -589,7 +607,7 @@
   <h2>PAUSED</h2>
   <div class="sensRow">Mouse sensitivity <input id="sens" type="range" min="0.3" max="2.5" step="0.05" value="1"></div>
   <div class="sensRow">Effects volume <input id="vol2" type="range" min="0" max="1.5" step="0.05" value="0.8"></div>
-  <div class="sensRow">Graphics <select id="gfx2"><option value="auto">Automatic</option><option value="0">High</option><option value="1">Medium</option><option value="2">Low (fastest)</option></select></div>
+  <div class="sensRow">Graphics <select id="gfx2"><option value="auto">Automatic</option><option value="3">Ultra (strong cards, 4K)</option><option value="0">High</option><option value="1">Medium</option><option value="2">Low (fastest)</option></select></div>
   <div class="sensRow">Speakers <select id="spk2"><option value="auto">Automatic</option><option value="phones">Headphones</option><option value="stereo">Stereo speakers</option><option value="51">5.1 surround</option><option value="71">7.1 surround</option></select> <button class="btn" id="spk2T" type="button">Test</button></div>
   <div class="sensRow">Music volume <input id="mus2" type="range" min="0" max="1" step="0.05" value="0.5"></div>
   <button class="btn big" id="resumeBtn">RESUME</button>
@@ -619,45 +637,46 @@
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="js/util.js?v=406a"></script>
-<script src="js/sound.js?v=406a"></script>
-<script src="js/music.js?v=406a"></script>
-<script src="js/map.js?v=406a"></script>
-<script src="js/arenas.js?v=406a"></script>
-<script src="js/crags.js?v=406a"></script>
-<script src="js/swing.js?v=406a"></script><script src="js/gait.js?v=406a"></script>
-<script src="js/weapons.js?v=406a"></script>
-<script src="js/weapons2.js?v=406a"></script>
-<script src="js/weapons3.js?v=406a"></script>
-<script src="js/trees.js?v=406a"></script>
-<script src="js/fighter.js?v=406a"></script>
-<script src="js/models2.js?v=406a"></script>
-<script src="js/outfit.js?v=406a"></script>
-<script src="js/paintdata.js?v=406a"></script><script src="js/mapdata.js?v=406a"></script><script src="js/paint.js?v=406a"></script>
-<script src="js/humandata.js?v=406a"></script>
-<script src="js/human.js?v=406a"></script><script src="js/cloth.js?v=406a"></script>
-<script src="js/ai.js?v=406a"></script>
-<script src="js/skillfx.js?v=406a"></script>
-<script src="js/power.js?v=406a"></script>
-<script src="js/samples.js?v=406a"></script>
-<script src="js/poise.js?v=406a"></script>
-<script src="js/effects.js?v=406a"></script>
-<script src="js/throws.js?v=406a"></script>
-<script src="js/voidfx.js?v=406a"></script>
-<script src="js/greatarms.js?v=406a"></script>
-<script src="js/pylon.js?v=406a"></script>
-<script src="js/terrain.js?v=406a"></script>
-<script src="js/climb.js?v=406a"></script>
-<script src="js/noclip.js?v=406a"></script>
-<script src="js/icefx.js?v=406a"></script><script src="js/icons.js?v=406a"></script>
-<script src="js/net.js?v=406a"></script>
-<script src="js/perf.js?v=406a"></script>
-<script src="js/game.js?v=406a"></script>
-<script src="js/musket.js?v=406a"></script><script src="js/handcast.js?v=406a"></script><script src="js/reel.js?v=406a"></script><script src="js/sounds3.js?v=406a"></script><script src="js/sounds4.js?v=406a"></script><script src="js/sounds5.js?v=406a"></script>
-<script src="js/skins.js?v=406a"></script>
-<script src="js/options.js?v=406a"></script>
-<script src="js/treeui.js?v=406a"></script>
-<script src="js/hudedit.js?v=406a"></script>
-<script src="js/version.js?v=406a"></script>
+<script src="js/util.js?v=411a"></script>
+<script src="js/sound.js?v=411a"></script>
+<script src="js/music.js?v=411a"></script>
+<script src="js/map.js?v=411a"></script>
+<script src="js/arenas.js?v=411a"></script>
+<script src="js/crags.js?v=411a"></script>
+<script src="js/swing.js?v=411a"></script><script src="js/gait.js?v=411a"></script>
+<script src="js/weapons.js?v=411a"></script>
+<script src="js/weapons2.js?v=411a"></script>
+<script src="js/weapons3.js?v=411a"></script>
+<script src="js/trees.js?v=411a"></script>
+<script src="js/fighter.js?v=411a"></script>
+<script src="js/models2.js?v=411a"></script>
+<script src="js/outfit.js?v=411a"></script>
+<script src="js/paintdata.js?v=411a"></script><script src="js/mapdata.js?v=411a"></script><script src="js/gfx.js?v=411a"></script><script src="js/surf.js?v=411a"></script><script src="js/rocks.js?v=411a"></script><script src="js/firs.js?v=411a"></script><script src="js/paint.js?v=411a"></script>
+<script src="js/humandata.js?v=411a"></script>
+<script src="js/human.js?v=411a"></script><script src="js/real.js?v=411a"></script><script src="js/cloth.js?v=411a"></script>
+<script src="js/ai.js?v=411a"></script>
+<script src="js/skillfx.js?v=411a"></script>
+<script src="js/power.js?v=411a"></script>
+<script src="js/samples.js?v=411a"></script>
+<script src="js/poise.js?v=411a"></script>
+<script src="js/effects.js?v=411a"></script>
+<script src="js/throws.js?v=411a"></script>
+<script src="js/voidfx.js?v=411a"></script>
+<script src="js/greatarms.js?v=411a"></script>
+<script src="js/pylon.js?v=411a"></script>
+<script src="js/terrain.js?v=411a"></script>
+<script src="js/climb.js?v=411a"></script>
+<script src="js/noclip.js?v=411a"></script>
+<script src="js/icefx.js?v=411a"></script><script src="js/icons.js?v=411a"></script>
+<script src="js/net.js?v=411a"></script>
+<script src="js/perf.js?v=411a"></script>
+<script src="js/game.js?v=411a"></script>
+<script src="js/hitfeel.js?v=411a"></script>
+<script src="js/musket.js?v=411a"></script><script src="js/handcast.js?v=411a"></script><script src="js/reel.js?v=411a"></script><script src="js/sounds3.js?v=411a"></script><script src="js/sounds4.js?v=411a"></script><script src="js/sounds5.js?v=411a"></script><script src="js/beast.js?v=411a"></script><script src="js/beastwar.js?v=411a"></script>
+<script src="js/skins.js?v=411a"></script>
+<script src="js/options.js?v=411a"></script>
+<script src="js/treeui.js?v=411a"></script>
+<script src="js/hudedit.js?v=411a"></script>
+<script src="js/version.js?v=411a"></script>
 </body>
 </html>

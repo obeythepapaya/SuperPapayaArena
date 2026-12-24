@@ -137,8 +137,8 @@ const NEW = {
         }); } }] });
         return true;
       } },
-    { name: 'Rift Scream', cd: 18, mana: 25, icon: '😱', desc: 'A scream so loud you can see it: everyone up to 5.5 m in front of you is staggered and rooted for 1.5 s, the moment you press it.', ai: { min: 0, max: 4.4 },
-      use: (f) => { f.startAct({ kind: 'ability', grit: true, dur: 0.34, anim: 'stabX', moveMul: 0.3, lockFace: true, range: 4.6, events: [{ at: 0.03, fn: () => { G.fx.howl(f.pos.clone(), f.yaw, 4.6 * MELEE_REACH, 80); Sfx3(f, 'voidcast'); G.shakeAt(f, 0.2); howlHit(f, 4.6, 80, 90, { kind: 'magic', root: 1.5, stagger: true }); } }] }); return true; } },
+    { name: 'Rift Scream', cd: 18, mana: 25, icon: '😱', desc: 'A scream so loud you can see it: everyone up to 5.5 m in front of you is staggered and rooted for 1 s, the moment you press it. You stand still for 0.2 s while you scream.', ai: { min: 0, max: 4.4 },
+      use: (f) => { f.startAct({ kind: 'ability', grit: true, dur: 0.34, hold: 0.2, anim: 'stabX', moveMul: 0.3, lockFace: true, range: 4.6, events: [{ at: 0, fn: () => { G.fx.howl(f.pos.clone(), f.yaw, 4.6 * MELEE_REACH, 80); Sfx3(f, 'voidcast'); G.shakeAt(f, 0.2); howlHit(f, 4.6, 80, 90, { kind: 'magic', root: 1, stagger: true }); } }] }); return true; } },
     { name: 'Open Wound', cd: 16, mana: 18, icon: '💔', desc: 'A bolt that tears the target open for 8 s: anyone on your team who hits it heals for 20% of the damage. A block does not stop it.', ai: { min: 2, max: 22 },
       use: (f) => abShoot(f, { anim: 'stabX', at: 0.16, sound: 'voidcast', p: { speed: 85, dmg: 110, radius: 0.62, life: 0.3, color: 0xe060c0, model: 'boltWound', opts: { rupture: 8, kind: 'magic', unblockable: true } } }) }
   ],

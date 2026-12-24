@@ -28,7 +28,7 @@ function loadSettings() {
 }
 function saveSettings() {
   Net.gearChanged();
-  try { localStorage.setItem('emberfall.settings', JSON.stringify({ name: Net.name, hideIp: Net.hideIp, ...(FOCUS.on ? { ...G.fullBuild, focusBuild: { loadout: G.loadout, treeSeen: G.treeSeen } } : { loadout: G.loadout, treeSeen: G.treeSeen, focusBuild: G.focusBuild }), sens: G.sens, fov: G.fov, cam: Math.round(G.camDist * 100) / 100, vol: Sfx.volume, spk: Sfx.spk, music: Music.volume, gfx: Perf.mode, weapons: G.playerWeapons, diff: G.diff, teamSize: G.teamSize, map: G.mapPick })); } catch (e) { }
+  try { localStorage.setItem('emberfall.settings', JSON.stringify({ name: Net.name, hideIp: Net.hideIp, ...(FOCUS.on ? { ...G.fullBuild, focusBuild: { loadout: G.loadout, treeSeen: G.treeSeen } } : { loadout: G.loadout, treeSeen: G.treeSeen, focusBuild: G.focusBuild }), sens: G.sens, fov: G.fov, cam: Math.round(G.camDist * 100) / 100, vol: Sfx.volume, spk: Sfx.spk, music: Music.volume, gfx: Perf.mode, look: G.look || (Gfx.real ? 'real' : 'paint'), weapons: G.playerWeapons, diff: G.diff, teamSize: G.teamSize, map: G.mapPick })); } catch (e) { }
 }
 
 // ================= combat API (used by weapons.js) =================
@@ -39,8 +39,8 @@ G.pylons = (f) => G.hazards.filter(h => h.pylon && h.team !== f.team && h.alive)
 // Blows on Frozen Shell land on the ice. When it gives way you stand in the open, and it does not burst.
 function hurtShell(src, tgt, amt, o) {
   const s = tgt.st.tomb, d = Math.max(1, Math.round(amt * (src.dmgMul || 1))), at = tgt.chest(); s.hp = Math.max(0, s.hp - d); s.n = Math.ceil(s.hp / SHELL_HP * 100);
-  G.float(tgt, String(d), 'blocked', src); G.fx.burst(at, 0xbfe8ff, 8, 4); if (!o.quiet) Sfx3(tgt, s.hp > 0 ? 'pylonHit' : 'pylonBreak', 0.8); if (src === G.player) { G.hitmarker(); G.playerTarget = tgt; G.playerTargetT = G.time; }
-  if (s.hp <= 0) { delete tgt.st.tomb; if (tgt.act && tgt.act.kind === 'stance') tgt.act = null; G.float(tgt, 'ICE BROKEN', 'crit'); G.fx.burst(at, 0xffffff, 22, 6); }
+  G.float(tgt, String(d), 'blocked', src); G.fx.burst(at, 0xbfe8ff, 8, 4); if (!o.quiet) Sfx3(tgt, s.hp > 0 ? 'pylonHit' : 'pylonBreak', 0.8); if (src === G.player) { G.hitmarker((o.kind === 'ranged' || o.kind === 'magic' ? HIT.FAR : 0) | HIT.SHIELD, tgt); G.playerTarget = tgt; G.playerTargetT = G.time; }
+  if (s.hp <= 0) { delete tgt.st.tomb; for (const k of ['q', 'r', 'f']) delete tgt.st['fu_' + k]; if (tgt.act && tgt.act.kind === 'stance') tgt.act = null; G.float(tgt, 'ICE BROKEN', 'crit'); G.fx.burst(at, 0xffffff, 22, 6); }
   return false; // (none of the blow's other effects get through)
 }
 G.targets = (f) => G.enemiesOf(f).concat(G.pylons(f)); // everything an attack can hit
@@ -59,8 +59,8 @@ G.onAttackStart = (f, act) => {
 const HIT_SOUND = { gsword: 'hitGreat', gaxe: 'hitGaxe', sns: 'hitSword', hatchet: 'hitAxe', spear: 'hitSpear', rapier: 'hitSpear', daggers: 'hitSpear', hammer: 'hitHammer', flail: 'hitHammer' };
 // Calamity Guard: nothing from in front gets through while it is up (as wide as a block)
 const guarded = (tgt, src) => tgt.has('brace') && !!tgt.act && tgt.act.kind === 'stance' && Math.abs(wrapAngle(yawTo(tgt.pos, src.pos) - tgt.yaw)) < Math.PI * 0.42;
-G.damage = (src, tgt, amt, o) => {
-  o = o || {};
+G.damage = (src, tgt, amt, o) => { const was = G.hitSrc; G.hitSrc = src; try { return strike(src, tgt, amt, o || {}); } finally { G.hitSrc = was; } };
+function strike(src, tgt, amt, o) {
   if (tgt.pylon) return hurtPylon(src, tgt, amt);
   if (!tgt.alive || !src || tgt.team === src.team || G.state !== 'fight') return false;
   if (src.safeT > G.time) src.safeT = 0; // (attacking ends your own protection)
@@ -86,6 +86,7 @@ G.damage = (src, tgt, amt, o) => {
   const ang = Math.abs(wrapAngle(yawTo(tgt.pos, src.pos) - tgt.yaw));
   const frontal = ang < Math.PI * 0.42;
   const c = { sk: G.curSkill, dist: d2(src.pos, tgt.pos), ang, blocked: false, dmg: 0, debuffs: debuffs(tgt), burning: tgt.has('burn'), slowed: tgt.has('slow') };
+  const far = o.kind === 'ranged' || o.kind === 'magic' ? HIT.FAR : 0; let mark = far;
   let dmg = amt * (src.dmgMul || 1) * Tree.mul(src, tgt, o, c);
   const emp = src.st.empower;
   let crit = !!(o.critNow || o.head); o.critNow = false;
@@ -101,7 +102,7 @@ G.damage = (src, tgt, amt, o) => {
     Sfx3(tgt, 'block'); G.fx.burst(tgt.chest().addScaledVector(fwd(tgt.yaw), 0.5), 0xfff2c0, 6, 3);
     if (tgt.stamina <= 0) { tgt.stamina = 0; tgt.blocking = false; tgt.rmb = false; tgt.addStatus('stun', 1.1); G.float(tgt, 'GUARD BREAK', 'crit'); Sfx3(tgt, 'guardBreak'); }
     // no health lost, and nothing of the blow sticks
-    if (!o.quiet) G.float(tgt, 'BLOCKED', 'blocked', src); Net.rec('hit', src, tgt, 2, 0); if (o.kind === 'melee' && !o.quiet) jolt(src, tgt, true, 0); if (src === G.player) { G.hitmarker(); G.playerTarget = tgt; G.playerTargetT = G.time; }
+    if (!o.quiet) G.float(tgt, 'BLOCKED', 'blocked', src); Net.rec('hit', src, tgt, 2, 0, far | HIT.SHIELD); if (o.kind === 'melee' && !o.quiet) jolt(src, tgt, true, 0); if (src === G.player) { G.hitmarker(far | HIT.SHIELD, tgt); G.playerTarget = tgt; G.playerTargetT = G.time; }
     if (tgt === G.player) G.shake = Math.min(1, G.shake + 0.08); if (src.has('vanish')) delete src.st.vanish; return true;
   }
   if (tgt.has('defiant')) dmg *= 0.5;
@@ -109,15 +110,15 @@ G.damage = (src, tgt, amt, o) => {
   if (src.has('focusbuff') && o.kind === 'ranged') dmg *= 1.25;
   if (o.execute && tgt.hp < tgt.maxHp * o.execute.below) { dmg *= o.execute.mul; crit = true; }
   dmg = Math.max(1, Math.round(dmg));
-  tgt.hp -= dmg; src.stats.dmg += dmg; tgt.hurtBy[src.id] = G.time; tgt.flash = 1; tgt.lastHitBy = src; tgt.lastDmgT = G.time; if (dmg >= 20) unclimb(tgt);
+  tgt.hp -= dmg; if (!tgt.boss) src.stats.dmg += dmg; tgt.hurtBy[src.id] = G.time; tgt.flash = 1; tgt.lastHitBy = src; tgt.lastDmgT = G.time; if (dmg >= 20) unclimb(tgt);
   const grit = tgt.hasGrit();
   // impact: a melee hit nudges the target back a little (not through grit)
   if (o.kind === 'melee' && !grit && !o.knock) { const pd = new V3(tgt.pos.x - src.pos.x, 0, tgt.pos.z - src.pos.z); if (pd.lengthSq() > 1e-4) tgt.knock.addScaledVector(pd.normalize(), o.heavy ? 3.2 : 1.6); }
   G.float(tgt, (crit ? '✦' : '') + dmg, crit ? 'crit' : src === G.player ? 'mine' : tgt === G.player ? 'taken' : 'other', src);
-  { const big = (amt >= 140 || o.stun || o.heavy) ? 1 : 0; Net.rec('hit', src, tgt, 0, big); if (!o.quiet) jolt(src, tgt, false, big); }
+  { const big = (amt >= 140 || o.stun || o.heavy) ? 1 : 0; mark = far | (big && !o.quiet ? HIT.BIG : 0) | (o.quiet ? HIT.QUIET : 0) | (crit ? HIT.CRIT : 0) | (tgt.hp <= 0 ? HIT.KILL : 0); Net.rec('hit', src, tgt, 0, big, mark); if (!o.quiet) jolt(src, tgt, false, big); }
   if (!o.quiet) Sfx3(tgt, o.kind === 'melee' ? HIT_SOUND[src.wid] || 'hit' : o.kind === 'magic' ? 'hitMagic' : o.kind === 'ranged' ? (src.wid === 'musket' || src.wid === 'blunder' ? 'hitBullet' : src.wid === 'hatchet' || src.wid === 'spear' ? 'hitStick' : 'hitPierce') : 'hit', 0.85);
   if (!o.quiet && o.kind === 'melee' && (crit || o.heavy || amt >= 140)) Sfx3(tgt, 'hitCrunch', 0.75); // (you hear a big one)
-  if (src === G.player) { G.hitmarker(); G.playerTarget = tgt; G.playerTargetT = G.time; if (amt >= 140 || o.stun || o.heavy) G.hitStop = Math.max(G.hitStop, o.stun ? 0.09 : 0.06); else if (o.kind === 'melee') G.hitStop = Math.max(G.hitStop, 0.025); }
+  if (src === G.player) { G.hitmarker(mark, tgt); G.playerTarget = tgt; G.playerTargetT = G.time; if (amt >= 140 || o.stun || o.heavy) G.hitStop = Math.max(G.hitStop, o.stun ? 0.09 : 0.06); else if (o.kind === 'melee') G.hitStop = Math.max(G.hitStop, 0.025); }
   if (tgt === G.player) { G.shake = Math.min(1, G.shake + 0.3); G.hurtFlash(); }
   if (src.has('vanish')) delete src.st.vanish;
   if (tgt.has('defiant') && (o.kind === 'melee' || o.stagger) && !o.noStagger) tgt.gritHolds();
@@ -155,27 +156,28 @@ G.damage = (src, tgt, amt, o) => {
   }
   c.dmg = dmg; Tree.hit(src, tgt, o, c);
   G.practiceHit(src, tgt, dmg);
+  if (!o.quiet) Oomph.hit(src, tgt, amt >= 140 || o.stun || o.heavy);
   if (tgt.alive && tgt.hp <= 0 && !Tree.lethal(tgt)) G.kill(tgt, src);
   return true;
-};
+}
 
 G.dot = (src, tgt, amt, kind) => { if (tgt.pylon) return;
   if (!tgt.alive || G.state !== 'fight' || !src || tgt.has('tomb') || tgt.safeT > G.time || guarded(tgt, src)) return;
   const dmg = Math.max(1, Math.round(amt * (tgt.has('defiant') ? 0.5 : 1) * (src.dmgMul || 1)));
-  tgt.hp -= dmg; src.stats.dmg += dmg; tgt.hurtBy[src.id] = G.time;
+  tgt.hp -= dmg; if (!tgt.boss) src.stats.dmg += dmg; tgt.hurtBy[src.id] = G.time; tgt.lastDmgT ??= G.time;
   G.float(tgt, String(dmg), kind === 'burn' ? 'burn' : 'bleed', src);
   G.practiceHit(src, tgt, dmg);
   if (tgt.hp <= 0 && !Tree.lethal(tgt)) G.kill(tgt, src);
 };
 
-G.kill = (tgt, src) => {
+G.kill = (tgt, src, noPoint) => {
   tgt.alive = false; tgt.hp = 0; tgt.act = null; tgt.healing = null; tgt.st = {}; tgt.blocking = tgt.aiming = tgt.channeling = false;
-  tgt.stats.deaths++; if (src && src !== tgt) src.stats.kills++;
-  for (const f of G.fighters) if (f !== src && f.team !== tgt.team && G.time - (tgt.hurtBy[f.id] ?? -99) < 10) f.stats.assists++; // assist = you hurt it in its last 10 seconds
+  tgt.stats.deaths++; if (src && src !== tgt && !tgt.boss) src.stats.kills++;
+  if (!tgt.boss) for (const f of G.fighters) if (f !== src && f.team !== tgt.team && G.time - (tgt.hurtBy[f.id] ?? -99) < 10) f.stats.assists++; // assist = you hurt it in its last 10 seconds
   Sfx3(tgt, 'death');
-  G.fx.burst(tgt.chest(), TEAM_COLORS[tgt.team], 18, 5);
+  G.fx.burst(tgt.chest(), tgt.beast ? 0xff7a2a : TEAM_COLORS[tgt.team], 18, 5);
   G.feed(src, tgt);
-  if (G.war) { G.scores[src && src.team !== tgt.team ? src.team : 1 - tgt.team]++; if (tgt === G.player) { G.specIdx = 0; G.msg('YOU DIED', `Back at your camp in ${WAR.respawn} s`, 3); } return; }
+  if (G.war) { if (!noPoint) Cinder.point(src, tgt); if (tgt === G.player) { G.specIdx = 0; G.msg('YOU DIED', `Back at your camp in ${WAR.respawn} s`, 3); } return; }
   if (tgt === G.player) { G.specIdx = 0; G.msg('YOU DIED', G.ffa ? 'Spectating · click for the next fighter' : 'Spectating your team', 2.5); }
 };
 
@@ -183,7 +185,7 @@ G.kill = (tgt, src) => {
 G.giveUp = (f) => {
   if (!emptyWar() || !f || !f.alive || f.gone || G.state !== 'fight') return;
   const by = G.fighters.filter(e => e.team !== f.team && !e.gone && G.time - (f.hurtBy[e.id] ?? -99) < 10).sort((a, b) => f.hurtBy[b.id] - f.hurtBy[a.id])[0];
-  G.kill(f, by || null); if (!by) G.scores[1 - f.team]--; // (nobody did it: no point for the other team)
+  G.kill(f, by || null, !by); // (nobody did it: no point for the other team)
 };
 
 // What a blow does to the bodies (looks only, on every screen): the one who is hit is thrown away from the side it came from,
@@ -312,7 +314,7 @@ G.hitscan = (f, dmg, range, o) => {
   if (hit) {
     if (o.falloff && tEnd > 20) dmg *= lerp(1, 0.7, clamp((tEnd - 20) / 25, 0, 1)); // long shots lose punch
     const cap = G.capsule(hit);
-    if (o.shot && !hit.pylon && !hit.has('down') && end.y > cap.y1 - 0.34) { o.head = true; dmg *= 1.3; G.float(hit, 'HEADSHOT', 'crit'); }
+    if (o.shot && !hit.pylon && !hit.has('down') && end.y > cap.y1 - 0.34) { o.head = true; dmg *= 1.3; G.float(hit, 'HEADSHOT', 'crit', f); }
     G.damage(f, hit, Math.round(dmg), o);
   }
 };
@@ -375,18 +377,12 @@ G.firePatch = (owner, pos, r, dur, dps) => {
 };
 // ================= UI helpers =================
 G.float = (f, text, cls, src) => {
+  src = src || G.hitSrc || null; // (whose blow this word belongs to)
   Net.rec('fl', f, text, cls, src || null);
-  if (!G.player || !Opt.shows(f, text, cls)) return;
+  if (!G.player || !Nums.mine(f, src) || !Opt.shows(f, text, cls)) return; // (other people's fights show no numbers: hitfeel.js)
   if (text === 'EXHAUSTED' && f !== G.player) return; // a friend's own warning
-  const involves = cls === 'mine' || cls === 'taken' || cls === 'crit' || cls === 'dodge' || cls === 'blocked' || d2(f.pos, camera.position) < 16;
-  if (!involves && Math.random() < 0.5) return;
-  const el = document.createElement('div'); el.className = 'float ' + cls; el.textContent = text;
-  $('floats').appendChild(el);
-  G.floats.push({ el, pos: f.chest().add(new V3(rand(-0.4, 0.4), 0.7 + rand(0, 0.3), rand(-0.4, 0.4))), t: 0 });
-  if (G.floats.length > 50) { const x = G.floats.shift(); x.el.remove(); }
+  Nums.add(f, text, cls);
 };
-G.floats = [];
-G.hitmarker = () => { const h = $('hitmark'); h.classList.remove('on'); void h.offsetWidth; h.classList.add('on'); };
 // Blood at the left and right edge of the screen while you are below 15% health (drawn once, then only shown or hidden)
 const LOW_HP = 0.15;
 function paintBlood() {
@@ -407,8 +403,8 @@ G.hurtFlash = () => { const h = $('hurt'); h.classList.remove('on'); void h.offs
 G.feed = (src, tgt) => {
   Net.rec('feed', src || null, tgt);
   const el = document.createElement('div'); el.className = 'feedItem';
-  const sn = src ? `<span style="color:${TEAM_CSS[src.team]}">${src.name}</span> ${wIc(src.wid)}` : '';
-  el.innerHTML = `${sn} ☠ <span style="color:${TEAM_CSS[tgt.team]}">${tgt.name}</span>`;
+  const sn = src ? `<span style="color:${cssOf(src)}">${src.name}</span> ${src.beast ? '' : wIc(src.wid)}` : '';
+  el.innerHTML = `${sn} ☠ <span style="color:${cssOf(tgt)}">${tgt.name}</span>`;
   $('feed').prepend(el); setTimeout(() => el.remove(), 6000);
 };
 let msgTimer = 0;
@@ -422,7 +418,7 @@ function init() {
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.outputEncoding = THREE.sRGBEncoding;
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.1;
-  $('game').appendChild(renderer.domElement);
+  $('game').appendChild(renderer.domElement); Gfx.init(renderer);
   scene = new THREE.Scene();
   camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.1, 1500);
   G.map = useMap(scene, 'temple');
@@ -527,6 +523,7 @@ function setupMenu() {
   $('modeRow').addEventListener('click', modeSum); $('modeSum').onclick = () => { $('modeSlotGear').classList.toggle('shut'); modeSum(); }; modeSum();
   for (const id of ['sens', 'sens2']) { $(id).value = G.sens; $(id).oninput = (e) => { G.sens = parseFloat(e.target.value); $('sens').value = $('sens2').value = G.sens; saveSettings(); }; }
   for (const id of ['vol', 'vol2']) { $(id).value = Sfx.volume; $(id).oninput = (e) => { Sfx.setVolume(parseFloat(e.target.value)); $('vol').value = $('vol2').value = Sfx.volume; saveSettings(); }; }
+  $('lookSel').value = Gfx.real ? 'real' : 'paint'; $('lookSel').onchange = (e) => { G.look = e.target.value; saveSettings(); location.reload(); }; // (the whole look is built at the start: load afresh)
   for (const id of ['gfx', 'gfx2']) { $(id).value = Perf.mode; $(id).onchange = (e) => { Perf.set(e.target.value); $('gfx').value = $('gfx2').value = Perf.mode; saveSettings(); }; }
   for (const id of ['spk', 'spk2']) {
     $(id).value = Sfx.spk; $(id).onchange = (e) => { Sfx.setSpeakers(e.target.value); $('spk').value = $('spk2').value = Sfx.spk; saveSettings(); };
@@ -632,15 +629,16 @@ function startMatch() {
   } else if (emptyWar()) { // (no connection: alone on the field)
     for (let i = 1; i < n; i++) allies.push(vacant(0)); for (let i = 0; i < n; i++) enemies.push(vacant(1));
   } else if (G.practice) {
-    enemies.push(new Fighter(1, ['sns'], 'Training Dummy', false), new Fighter(1, ['ice'], COOL_NAME(false), false)); enemies[1].coolDummy = true; G.coolBeam(enemies[1]);
+    enemies.push(new Fighter(1, ['sns'], 'Training Dummy', false), new Fighter(1, ['ice'], COOL_NAME(false), false)); enemies[1].coolDummy = true; G.coolBeam(enemies[1]); enemies.push(new BeastFighter()); // (beast.js)
   } else {
     const used = new Set([G.playerWeapons[0]]);
     for (let i = 1; i < n; i++) allies.push(new Fighter(0, botLoadout(used), names.pop(), false));
     const used2 = new Set();
     for (let i = 0; i < n; i++) enemies.push(new Fighter(1, botLoadout(used2), names.pop(), false));
   }
+  if (G.war) enemies.push(Cinder.add()); // (always the last one)
   G.fighters = [p, ...allies, ...enemies];
-  for (const f of G.fighters) { scene.add(f.group); if (!f.isPlayer && !f.ctrl && !f.gone) { if (G.practice) new Dummy(f); else new Bot(f, G.world || quick ? 'normal' : G.diff); } }
+  for (const f of G.fighters) { scene.add(f.group); if (!f.isPlayer && !f.ctrl && !f.gone) { if (f.boss) new WarMind(f); else if (f.beast) new BeastMind(f, BEAST_AT()); else if (G.practice) new Dummy(f); else new Bot(f, G.world || quick ? 'normal' : G.diff); } }
   $('dps').classList.toggle('hidden', !G.practice);
   G.scores = G.ffa ? new Array(8).fill(0) : [0, 0]; G.round = 1; Music.stop();
   $('menu').classList.add('hidden'); $('endScreen').classList.add('hidden'); $('hud').classList.remove('hidden');
@@ -673,12 +671,12 @@ function botLoadout(used) {
 // Takes something out of the world and gives its shapes back to the graphics card (every match used to leave its fighters behind in memory).
 // A shape that others still use is simply sent to the card again when it is next drawn.
 function dropMesh(m) { if (!m) return; scene.remove(m); m.traverse(o => { if (o.geometry && !o.geometry.userData.keep) o.geometry.dispose(); if (o.skeleton) o.skeleton.dispose(); }); }
-function dropFighter(f) { dropMesh(f.group); if (f.trail) dropMesh(f.trail.mesh); dropMesh(f.hbox); }
+function dropFighter(f) { f.dropped = true; dropMesh(f.group); if (f.trail) dropMesh(f.trail.mesh); dropMesh(f.hbox); }
 function clearArena() {
   for (const p of G.projectiles) dropMesh(p.mesh);
   for (const h of G.hazards) dropMesh(h.mesh);
   G.projectiles = []; G.hazards = []; G.timers = []; G.fx.clear();
-  for (const x of G.floats) x.el.remove(); G.floats = [];
+  Nums.clear(); IceBars.clear();
 }
 function startRound() {
   if (Net.q) Net.seatWaiting();
@@ -686,16 +684,17 @@ function startRound() {
   clearArena(); G.roundId++;
   const idx = [0, 0]; // (1v1 uses the middle spawn)
   const ring = G.ffa ? ffaSpawns() : null;
-  G.fighters.forEach((f, i) => {
+  Cinder.froze = null; G.fighters.forEach((f, i) => {
+    if (f.boss) { Cinder.start(f); return; }
     if (ring) { const s = ring[i % ring.length]; f.reset(s.p, s.yaw); }
     else { const s = G.map.spawns(campOf(f.team), idx[f.team]++); f.reset(s.p, s.yaw); }
     f.safeT = 0;
     if (f.ctrl) f.ctrl.reset();
   });
-  if (G.practice) { const d = G.fighters[1]; d.reset(new V3(0, 0, -10), 0); const c = G.fighters[2]; if (c) c.reset(new V3(...COOL_AT), 0); G.player.reset(new V3(0, 0, -16.2), 0); }
+  if (G.practice) { const d = G.fighters[1]; d.reset(new V3(0, 0, -10), 0); const c = G.fighters[2]; if (c) c.reset(new V3(...COOL_AT), 0); const m = G.fighters[3]; if (m && m.beast) { m.reset(m.ctrl.home, -2.2); m.ctrl.reset(); } G.player.reset(new V3(0, 0, -16.2), 0); }
   G.camYaw = G.player.yaw; G.camPitch = 0.22; G.playerTarget = null;
   G.roundTime = G.war ? warTime() : G.ROUND_LEN; G.state = 'countdown'; G.stateT = 3.5; G.lastTick = 4;
-  if (G.practice) { G.camYaw = 0; G.msg('PRACTICE', 'The dummies never fight back · hit the Cooldown Dummy in the blue light on your right to turn cooldowns off · Esc to leave', 3.4); }
+  if (G.practice) { G.camYaw = 0; G.msg('PRACTICE', 'Nothing here hurts you, not even the beast · hit the Cooldown Dummy in the blue light on your right to turn cooldowns off · Esc to leave', 3.4); }
   else if (G.war) G.msg(warName(), warRules(), 3.4);
   else G.msg('ROUND ' + G.round, G.ffa ? `Free for all · last one standing · first to ${G.WIN_ROUNDS}` : `${G.scores[0]} - ${G.scores[1]}  ·  first to ${G.WIN_ROUNDS}`, 3.4);
   if (Net.isHost) Net.roundStart();
@@ -770,7 +769,7 @@ function scoreTable() {
   const max = Math.max(1, ...G.fighters.map(f => f.stats.dmg)), mine = G.player ? G.player.team : 0;
   const row = (f) => { const s = f.stats; return `<tr class="${f === G.player ? 'me' : ''}${f.alive ? '' : ' dead'}"><td class="sbW">${f.wids.map((w, i) => wIc(w, i === f.wi ? '' : 'off')).join('')}</td><td class="sbN">${f.name}</td><td class="sbK">${s.kills}</td><td>${s.deaths}</td><td>${s.assists}</td><td class="sbD"><i style="width:${s.dmg / max * 100}%"></i><b>${Math.round(s.dmg).toLocaleString('en-US')}</b></td><td>${Math.round(s.heal).toLocaleString('en-US')}</td></tr>`; };
   const head = (name, team, list) => `<tbody style="--t:${TEAM_CSS[team]}"><tr class="sbT"><th colspan="2">${name}</th><th>Kills</th><th>Deaths</th><th>Assists</th><th>Damage</th><th>Healing</th></tr>${list.map(row).join('')}</tbody>`;
-  const best = (a, b) => b.stats.kills - a.stats.kills || b.stats.dmg - a.stats.dmg, all = G.fighters.filter(f => !f.gone).sort(best);
+  const best = (a, b) => b.stats.kills - a.stats.kills || b.stats.dmg - a.stats.dmg, all = G.fighters.filter(f => !f.gone && !f.boss).sort(best);
   if (G.ffa) return head('Free for all', mine, all);
   return [0, 1].map(t => head(t === mine ? 'Your team' : 'Enemy team', t, all.filter(f => f.team === t))).join('');
 }
@@ -1103,12 +1102,12 @@ function updateTargetFrame(f) {
   box.classList.remove('hidden');
   if (box._who !== t) {
     box._who = t;
-    $('tgName').innerHTML = `<span style="color:${TEAM_CSS[t.team]}">${t.name}</span> <span class="tgw">${t.wids.map((w, i) => `<span class="${i === t.wi ? 'on' : ''}">${wIc(w)}</span>`).join('')}</span>`;
+    $('tgName').innerHTML = `<span style="color:${cssOf(t)}">${t.name}</span> <span class="tgw">${t.beast ? '' : t.wids.map((w, i) => `<span class="${i === t.wi ? 'on' : ''}">${wIc(w)}</span>`).join('')}</span>`;
   }
   $('tgName').querySelectorAll('.tgw > span').forEach((s, i) => s.classList.toggle('on', i === t.wi));
   $('tgFill').style.width = (t.hp / t.maxHp * 100) + '%';
   $('tgChip').style.width = ((t.chip ?? t.hp) / t.maxHp * 100) + '%';
-  $('tgHp').textContent = `${Math.ceil(t.hp)} / ${t.maxHp} · ${d2(f.pos, t.pos).toFixed(0)} m · 🧪${t.potions}`;
+  $('tgHp').textContent = `${Math.ceil(t.hp)} / ${t.maxHp} · ${d2(f.pos, t.pos).toFixed(0)} m${t.beast ? '' : ' · 🧪' + t.potions}`;
   fxRender($('tgFx'), t, 'big');
   const list = fxList(t);
   $('tgTips').textContent = list.map(x => `${x.name}${x.tip ? ': ' + x.tip : ''}`).join('  ·  ');
@@ -1190,18 +1189,19 @@ function buildHud() {
       el.appendChild(r);
     }
   };
-  mk(0, $('teamL')); mk(1, $('teamR')); $('hud').classList.toggle('war', !!G.war);
+  mk(0, $('teamL')); mk(1, $('teamR')); Faces.build(); $('hud').classList.toggle('war', !!G.war);
   const plates = $('plates'); plates.innerHTML = '';
   for (const f of G.fighters) {
     if (f === G.player || f.gone) continue;
-    const p = document.createElement('div'); p.className = 'plate'; p.id = 'pl_' + f.id;
+    const p = document.createElement('div'); p.className = 'plate' + (f.beast ? ' beast' : ''); p.id = 'pl_' + f.id;
     const mana = f.wids.some(w => WEAPONS[w].mana);
-    p.innerHTML = `<div class="plTop"><span class="plIcon"></span><div class="plCol"><div class="plName" style="color:${TEAM_CSS[f.team]}">${f.name}</div><div class="plBar"><div class="plHeal"></div><div class="plChip"></div><div class="plFill" style="background:${TEAM_CSS[f.team]}"></div></div><div class="plMini st"><i></i></div>${mana ? '<div class="plMini mp"><i></i></div>' : ''}</div></div><div class="plPots"><i></i><i></i><i></i></div><div class="plSt"></div>`;
+    p.innerHTML = `<div class="plTop"><span class="plIcon"></span><div class="plCol"><div class="plName" style="color:${cssOf(f)}">${f.name}</div><div class="plBar"><div class="plHeal"></div><div class="plChip"></div><div class="plFill" style="background:${cssOf(f)}"></div></div><div class="plMini st"><i></i></div>${mana ? '<div class="plMini mp"><i></i></div>' : ''}</div></div><div class="plPots"><i></i><i></i><i></i></div><div class="plSt"></div>`;
     plates.appendChild(p);
   }
 }
 const _proj = new V3();
 function screenOf(p) { _proj.copy(p).project(camera); if (_proj.z > 1) return null; return { x: (_proj.x * 0.5 + 0.5) * window.innerWidth, y: (-_proj.y * 0.5 + 0.5) * window.innerHeight }; }
+const plateScale = (e) => clamp(1.25 - (camera.position.distanceTo(e.pos) - G.camD + 4) / 50, 0.6, 1.1) * Math.max(1, HudEdit.unit() * 0.8); // (a name plate gets smaller with the distance)
 let hudSlow = 0;
 addEventListener('blur', () => HoldCast.stop());
 function updateHud(dt) {
@@ -1261,11 +1261,11 @@ function updateHud(dt) {
   for (const e of G.fighters) {
     if (e === G.player || e.gone) continue;
     const el = $('pl_' + e.id);
-    const hidden = !e.alive || (G.war && d2(e.pos, camera.position) > 48) || (e.has('vanish') && e.team !== G.player.team);
-    const s = hidden ? null : screenOf(new V3(e.pos.x, e.pos.y + 2.35 * MODEL_S, e.pos.z));
+    const hidden = !e.alive || (G.war && d2(e.pos, camera.position) > 48) || (e.boss && e.asleep) || (e.has('vanish') && e.team !== G.player.team);
+    const s = hidden ? null : screenOf(new V3(e.pos.x, e.pos.y + (e.plateY || 2.35 * MODEL_S), e.pos.z));
     const dist = camera.position.distanceTo(e.pos);
     if (!s || dist > 60) { el.style.display = 'none'; continue; }
-    el.style.display = 'block'; el.style.transform = `translate(${s.x}px, ${s.y}px) translate(-50%,-100%) scale(${clamp(1.25 - (dist - G.camD + 4) / 50, 0.6, 1.1) * Math.max(1, HudEdit.unit() * 0.8)})`;
+    el.style.display = 'block'; el.style.transform = `translate(${s.x}px, ${s.y}px) translate(-50%,-100%) scale(${plateScale(e)})`;
     el.querySelector('.plFill').style.width = (e.hp / e.maxHp * 100) + '%';
     el.querySelector('.plChip').style.width = ((e.chip ?? e.hp) / e.maxHp * 100) + '%';
     el.querySelector('.plHeal').style.width = (e.healing ? Math.min(e.maxHp, e.hp + e.healing.left) / e.maxHp * 100 : 0) + '%';
@@ -1276,20 +1276,14 @@ function updateHud(dt) {
     if (el._w !== e.wid) { el._w = e.wid; el.querySelector('.plIcon').innerHTML = wIc(e.wid) + e.wids.filter(w => w !== e.wid).map(w => wIc(w, 'sm')).join(''); } // the weapon in hand, and small: the other one it carries
   }
   if (G.swapPopT > 0) { G.swapPopT -= dt; placeSwapPop(); }
-  // floating numbers
-  for (let i = G.floats.length - 1; i >= 0; i--) {
-    const x = G.floats[i]; x.t += dt; x.pos.y += dt * 1.1;
-    const s = screenOf(x.pos);
-    if (x.t > 1.0 || !s) { x.el.remove(); G.floats.splice(i, 1); continue; }
-    x.el.style.transform = `translate(${s.x}px, ${s.y}px) translate(-50%,-50%) scale(${x.t < 0.1 ? 1.4 - x.t * 4 : 1})`;
-    x.el.style.opacity = x.t > 0.6 ? (1 - x.t) / 0.4 : 1;
-  }
+  Nums.update(dt); IceBars.update();
   hudSlow -= dt; if (hudSlow > 0) return; hudSlow = 0.1;
   for (const e of G.fighters) {
-    if (e.gone) continue; const r = $('tm_' + e.id);
+    if (G.war) break; if (e.gone || e.boss) continue; const r = $('tm_' + e.id);
     r.querySelector('.tmFill').style.width = (e.hp / e.maxHp * 100) + '%'; if (r._w !== e.wid) { r._w = e.wid; r.querySelector('.tmIcon').innerHTML = wIc(e.wid); }
     r.classList.toggle('dead', !e.alive);
   }
+  Faces.update();
   drawMinimap();
 }
 function drawMinimap() {
@@ -1306,11 +1300,12 @@ function drawMinimap() {
     if (o.t === 'c') { g.beginPath(); g.arc(X(o.x), Y(o.z), Math.max(1.5, o.r * k), 0, TAU); g.fill(); }
     else g.fillRect(X(o.x) - o.hx * k, Y(o.z) - o.hz * k, o.hx * 2 * k, o.hz * 2 * k);
   }
+  if (G.war && G.map.lair) { const b = G.fighters[G.fighters.length - 1], up = b && b.boss && b.alive, q = up ? b.pos : G.map.lair, x = X(q.x), y = Y(q.z), s = up ? 5.5 : 4; g.beginPath(); g.moveTo(x, y - s); g.lineTo(x + s, y); g.lineTo(x, y + s); g.lineTo(x - s, y); g.closePath(); g.fillStyle = up ? '#ff8a3a' : 'rgba(30,20,14,.7)'; g.fill(); g.strokeStyle = up ? '#ffe0b0' : 'rgba(255,150,80,.7)'; g.lineWidth = 1; g.stroke(); } // (Cinderhorn: bright while it is awake)
   g.strokeStyle = 'rgba(160,140,110,0.6)'; g.beginPath(); g.arc(0, 0, G.map.ring * k, 0, TAU); g.stroke();
   for (const f of G.fighters) {
     if (!f.alive) continue;
     if (f.has('vanish') && f.team !== G.player.team) continue;
-    g.fillStyle = TEAM_CSS[f.team];
+    if (f.boss) continue; g.fillStyle = TEAM_CSS[f.team];
     if (f === G.player) {
       g.save(); g.translate(X(f.pos.x), Y(f.pos.z)); g.rotate(-f.yaw + Math.PI); g.fillStyle = '#fff';
       g.beginPath(); g.moveTo(0, -6); g.lineTo(4.5, 5); g.lineTo(-4.5, 5); g.closePath(); g.fill(); g.restore();
@@ -1335,7 +1330,7 @@ function stepFrame(now) {
   if (G.state !== 'paused') G.time += dt;
   update(G.state === 'paused' ? 0 : dt);
   { const s = G.state !== 'menu' && G.camSubject; Sfx.listen(camera, s ? { x: s.pos.x, y: s.pos.y + 1.65, z: s.pos.z } : null); }
-  Perf.detail(); renderer.render(scene, camera);
+  Perf.detail(); Gfx.render();
 }
 function update(dt) {
   G.map.update(dt, G.time);
@@ -1361,7 +1356,7 @@ function update(dt) {
   G.fx.update(dt);
   if (G.state === 'fight') {
     if (G.war) {
-      for (const f of G.fighters) if (!f.alive && !f.gone && f.deathT >= WAR.respawn) respawn(f);
+      for (const f of G.fighters) if (!f.alive && !f.gone && !f.boss && f.deathT >= WAR.respawn) respawn(f); Cinder.tick(dt);
       if (G.world) Net.worldTick(); if (G.scores[0] >= warGoal() || G.scores[1] >= warGoal() || G.roundTime <= 0) endWar();
     } else if (G.ffa) {
       const left = G.fighters.filter(f => f.alive);
@@ -1481,6 +1476,6 @@ G.heal = (src, tgt, amt) => {
   if (tgt.has('wither')) amt *= 0.6; if (tgt.hk) amt *= tgt.hk[tgt.wid].heal;
   const before = tgt.hp; tgt.hp = Math.min(tgt.maxHp, tgt.hp + amt);
   const got = tgt.hp - before; if (src) src.stats.heal += got;
-  if (got >= 1) { tgt.healAcc = (tgt.healAcc || 0) + got; if (tgt.healAcc >= 20) { G.float(tgt, '+' + Math.round(tgt.healAcc), 'heal'); tgt.healAcc = 0; } }
+  if (got >= 1) { tgt.healAcc = (tgt.healAcc || 0) + got; if (tgt.healAcc >= 20) { G.float(tgt, '+' + Math.round(tgt.healAcc), 'heal', src); tgt.healAcc = 0; } }
   return got;
 };

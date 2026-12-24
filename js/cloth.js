@@ -69,25 +69,47 @@ const Cloth = (() => {
   const BACK = [[0.9, 0.2, -0.15], [1.0, 0.2, -0.145], [1.1, 0.2, -0.115], [1.23, 0.185, -0.1], [1.35, 0.19, -0.122], [1.47, 0.21, -0.142], [1.57, 0.2, -0.145], [1.66, 0.14, -0.122], [1.75, 0.1, -0.095]]; // height, half width, back
   const backAt = (x, y) => { let i = 0; while (i < BACK.length - 2 && BACK[i + 1][0] < y) i++; const a = BACK[i], b = BACK[i + 1], t = clamp((y - a[0]) / (b[0] - a[0]), 0, 1), u = clamp(Math.abs(x) / lerp(a[1], b[1], t), 0, 0.98); return lerp(a[2], b[2], t) * Math.sqrt(1 - Math.pow(u, 3.4)); }; // (shoulder blades are flatter than an ellipse)
   const Z1 = new THREE.Vector3(0, 0, -1);
+  // How it moves: three lengths of cloth hanging on each other, each heavier to turn and later than the one above, so a swing runs down it like a wave. Pushed by the wind of your own running, the hips,
+  // every landing foot, a turn, a jump, and a roll throws it round after you. A = away from the back, S = to the side
+  const KS = [85, 46, 27], TOPA = [0.8, 1.15, 1.5];
+  function sway(f, dt, c, m) {
+    const r = f._roll, ph = G.time * (3 + m.speed * 1.1) + f.id * 2, gust = 1 + 0.5 * Math.sin(G.time * 0.9 + f.id) + 0.3 * Math.sin(G.time * 2.3 + f.id * 3);
+    // the wind comes from where you run to, not from where the shoulders point: seen from the turned shoulders it blows partly from the side
+    const wa = clamp(m.along * 0.066, -0.05, 0.6) + clamp(m.acA * 0.012, -0.1, 0.25) + (m.dash ? 0.3 : 0), ws = -m.across * 0.04, tc = Math.cos(m.twist), ts = Math.sin(m.twist);
+    let want = 0.1 + Math.max(-0.05, wa * tc + ws * ts) + clamp(-m.fall * 0.07, -0.1, 0.6), side = (wa * ts * 1.5 + ws * tc) + clamp(m.turn * 0.07, -0.6, 0.6) + m.step * 0.08;
+    if (r) { const u = clamp(r.ang / TAU, 0, 1), k = clamp((u - 0.25) / 0.6, 0, 1), fw = r.ax > 0 ? r.ax : 0.25; want = (0.3 + 1.0 * k * k * (3 - 2 * k)) * fw + 0.1; side = r.az * 0.85; } // (it flies out behind you and comes down after you are up again)
+    const n = Math.max(1, Math.ceil(dt / 0.017)), h = Math.min(dt, 0.1) / n; if (m.kick) for (let i = 0; i < 3; i++) { c.Av[i] += m.kick * (0.45 + 0.35 * i) * rand(0.6, 1.4); }
+    for (let q = 0; q < n; q++) for (let i = 0; i < 3; i++) {
+      const K = KS[i], C = 0.62 * Math.sqrt(K), g = Math.sin(ph - i * 1.25) * (0.012 + 0.016 * m.speed) * (0.5 + 0.3 * i) * gust, g2 = Math.sin(ph * 0.63 - i * 1.1 + 2) * (0.01 + 0.01 * m.speed) * gust;
+      c.Av[i] += (K * ((i ? lerp(c.A[i - 1], want * (1 + 0.12 * i), 0.5) : want) + g - c.A[i]) - C * c.Av[i]) * h; c.A[i] += c.Av[i] * h; if (c.A[i] < -0.04) { c.A[i] = -0.04; c.Av[i] = Math.max(0, c.Av[i]); } else if (c.A[i] > TOPA[i]) { c.A[i] = TOPA[i]; c.Av[i] = Math.min(0, c.Av[i]); }
+      c.Sv[i] += (K * ((i ? lerp(c.S[i - 1], side, 0.5) : side) + g2 - c.S[i]) - C * c.Sv[i]) * h; c.S[i] = clamp(c.S[i] + c.Sv[i] * h, -0.9, 0.9);
+    }
+    c.a = (c.A[0] + c.A[1] + c.A[2]) / 3; c.s = (c.S[0] + c.S[1] + c.S[2]) / 3;
+  }
+  const N1 = 12, ZZ = new Float32Array(N1 + 2), YY = new Float32Array(N1 + 2), XX = new Float32Array(N1 + 2), bend = (u, a, b, c, d) => (u < 0.33 ? lerp(a, b, u / 0.33) : u < 0.66 ? lerp(b, c, (u - 0.33) / 0.33) : lerp(c, d, (u - 0.66) / 0.34)), IB = new THREE.Quaternion();
   function cape(f, speed) {
-    if (!f.cape) return; const c = f._cape, K = f.capeC, p = f.cape.geometry.attributes.position; if (!c || !K) return;
+    if (!f.cape) return; f._tw = f.upper.rotation.y + (f._roll ? 0 : f.body.rotation.y); const c = f._cape, K = f.capeC, p = f.cape.geometry.attributes.position; if (!c || !K) return;
     for (const [a, i] of [[f.armL, 0], [f.armR, 2]]) limb(a, a.userData.low, f.armLen[0], f.armLen[1], ARMS[i], ARMS[i + 1], [0.075, 0.06, 0.05], 0.05);
-    const ph = G.time * (3 + speed * 1.1) + f.id * 2, am = 0.012 + speed * 0.006, al = c.a * 0.55, sa = Math.sin(al), ca = Math.cos(al), U = f.upper.quaternion, up = f.upper.position; Q.copy(U).invert(); const qi = cape.q || (cape.q = new THREE.Quaternion()); qi.copy(Q);
+    const ph = G.time * (3 + speed * 1.1) + f.id * 2, am = 0.012 + speed * 0.006, U = f.upper.quaternion, up = f.upper.position; Q.copy(U).invert(); const qi = cape.q || (cape.q = new THREE.Quaternion()); qi.copy(Q);
+    // the line it hangs in, from the shoulders down
+    const len = K.len || (K.len = -Math.min(...f.capeY)), ds = len / N1, bq = f.body.quaternion, bp = f.body.position, low = !!f._roll; if (low) IB.copy(bq).invert();
+    for (let j = 1; j <= N1 + 1; j++) { const u = Math.min(1, (j - 0.5) / N1), t = bend(u, 0.3 * c.A[0], 0.75 * c.A[0], 1.05 * c.A[1], 1.35 * c.A[2]), s = bend(u, 0.1 * c.S[0], 0.4 * c.S[0], 0.75 * c.S[1], 1.15 * c.S[2]); ZZ[j] = ZZ[j - 1] + Math.sin(t) * ds; XX[j] = XX[j - 1] + Math.sin(s) * ds; YY[j] = YY[j - 1] + Math.cos(t) * Math.cos(s) * ds; }
     for (let i = 0; i < p.count; i++) {
-      const u = f.capeX[i] / K.w * 2, d = -f.capeY[i], g = Math.min(1, d / 0.22), s = g * g * (3 - 2 * g), t = u * K.wrap;
+      const u = f.capeX[i] / K.w * 2, d = Math.max(0, -f.capeY[i]), jf = Math.min(N1, d / ds), j0 = Math.floor(jf), jt = jf - j0, Zd = ZZ[j0] + (ZZ[j0 + 1] - ZZ[j0]) * jt, Yd = YY[j0] + (YY[j0 + 1] - YY[j0]) * jt, Xd = XX[j0] + (XX[j0 + 1] - XX[j0]) * jt, g = Math.min(1, d / 0.22), s = g * g * (3 - 2 * g), t = u * K.wrap;
       const x0 = K.x * Math.sin(t) / Math.sin(K.wrap), y0 = K.y - K.drop * u * u, z0 = lerp(-K.z, -K.side, Math.pow(Math.abs(u), 1.6)); // the fastened edge
-      const x = lerp(x0, f.capeX[i] * (1 + d * 0.35), s) + c.s * (0.12 * d + d * d * 0.3), y = y0 - ca * d + (1 - s) * d * 0.06;
-      P.set(x, y, lerp(z0, -K.z - 0.02 + f.capeX[i] * f.capeX[i] * 0.5, s) - sa * d - c.a * 0.4 * d * d - Math.sin(ph - d * 5 + x * 4) * am * d * 2);
+      const x = lerp(x0, f.capeX[i] * (1 + d * 0.35), s) + Xd, y = y0 - Yd + (1 - s) * d * 0.06;
+      P.set(x, y, lerp(z0, -K.z - 0.02 + f.capeX[i] * f.capeX[i] * 0.5, s) - Zd - Math.sin(ph - d * 5 + x * 4) * am * d * 2);
       if (d > 0.02) {
         if (y > 0.9) P.z = Math.min(P.z, backAt(x, y) - K.off); out(P, Z1, ARMS, 0.012, 0.14);
         if (y < 1.16) { // over the skirt and the legs: those live below the turned upper body
           P.y -= WAIST; P.applyQuaternion(U).add(up); const R = reach(f, P.x, P.y, P.z); if (R && P.z < 0) { const need = Math.sqrt(Math.max(0, (R + 0.022) * (R + 0.022) - P.x * P.x)); if (-P.z < need) P.z = -need; } out(P, Z1, LEGS, 0.03, 0.3); P.sub(up).applyQuaternion(qi); P.y += WAIST;
         }
+        if (low) { P.y -= WAIST; P.applyQuaternion(U).add(up).applyQuaternion(bq).add(bp); if (P.y < 0.03) P.y = 0.03; P.sub(bp).applyQuaternion(IB).sub(up).applyQuaternion(qi); P.y += WAIST; } // (rolling over it: it lies on the ground, not in it)
       }
       p.setXYZ(i, P.x, P.y, P.z);
     }
     p.needsUpdate = true; if (f.id % 2 === Math.floor(G.time * 60) % 2) f.cape.geometry.computeVertexNormals();
   }
-  return { Y0, span, ring, add, skirts, cape, reach };
+  return { Y0, span, ring, add, skirts, cape, sway, reach };
 })();
 { const old = Fighter.prototype.moveSkirt; Fighter.prototype.moveSkirt = function (dt, speed) { if (!this.capeC) return old.call(this, dt, speed); if (this._near === false && (this._ct = (this._ct || 0) + dt, (this._cn = (this._cn || this.id) + 1) % 3)) return; if (this._near === false) { dt = this._ct; this._ct = 0; } /* (far away: every third picture) */ Cloth.skirts(this, dt, speed); Cloth.cape(this, speed); }; }

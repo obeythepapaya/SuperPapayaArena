@@ -26,7 +26,7 @@ const Net = (() => {
   const relaySoon = () => Promise.race([getRelay(), new Promise(r => setTimeout(r, 2500))]); // before joining: wait for it a moment, not longer
   const peerOpts = () => { getRelay(); return { debug: 0, config: RELAY_OK && N.hideIp ? { ...ICE, iceTransportPolicy: 'relay' } : ICE }; };
   let hostPass = '';
-  const PREFIX = 'superpapaya-arena-v1-';
+  const PREFIX = 'superpapaya-arena-v2-';
   const CODE_CH = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   const MAX_FRIENDS = 7, WAR_FRIENDS = 9; // (one browser sends the whole war to everyone else: ten players, bots fill the other places)
   let peer = null, code = '';
@@ -279,7 +279,7 @@ const Net = (() => {
   // each friend sees their own team as team 0 (blue): their team and team 0 trade places on their screen
   const flipT = (fr, t) => { const m = fr.f ? fr.f.team : fr.team; return t < 0 ? t : t === m ? 0 : t === 0 ? m : t; };
   const flipSc = (fr) => G.scores.map((s, t) => G.scores[flipT(fr, t)]);
-  const rosterOf = (fr, f) => ({ name: f.name, team: flipT(fr, f.team), wids: f.wids, human: !!f.human, gone: f.gone ? 1 : 0, look: Look.text(f.look), picks: Object.fromEntries(f.wids.map(w => [w, f.nodes[w] || ['q', 'r', 'f'].map(k => f.kit[w][k].id)])) });
+  const rosterOf = (fr, f) => ({ name: f.name, team: flipT(fr, f.team), wids: f.wids, human: !!f.human, gone: f.gone ? 1 : 0, beast: f.boss ? 1 : 0, look: Look.text(f.look), picks: Object.fromEntries(f.wids.map(w => [w, f.nodes[w] || ['q', 'r', 'f'].map(k => f.kit[w][k].id)])) });
   N.sendStart = () => {
     evs = [];
     friends.forEach(fr => {
@@ -311,7 +311,7 @@ const Net = (() => {
       Math.round(f.stamina), Math.round(f.mana), f.potions, act, st, r2(f.velEst.x), r2(f.velEst.z), r2(f.sp || 0),
       f.wids.flatMap(w => { const c = f.cdsBy[w]; return [r2(c.q), r2(c.r), r2(c.f)]; }), r2(f.swapCd), r2(f.potionCd),
       [f.stats.kills, f.stats.deaths, Math.round(f.stats.dmg), Math.round(f.stats.heal), f.stats.assists], r2(f.aimDir.y),
-      f.healing ? [Math.round(f.healing.left), Math.round(f.healing.rate)] : 0, r2(f.reload), r2(f.yOff), r2(f.axeCd), f.lineKeys()];
+      f.healing ? [Math.round(f.healing.left), Math.round(f.healing.rate)] : 0, r2(f.reload), r2(f.yOff), r2(f.axeCd), f.lineKeys(), ...(f.boss ? [f.pack()] : [])];
   }
   function flush() {
     if (!friends.some(fr => fr.f)) { evs = []; return; }
@@ -321,7 +321,7 @@ const Net = (() => {
     for (const fr of friends) {
       if (!fr.f || !fr.conn.open) continue;
       const hz = G.hazards.map(h => [h.id, h.type, r2(h.pos.x), r2(h.pos.y), r2(h.pos.z), h.r, flipT(fr, h.owner.team), r2(h.t), h.pylon ? r2(h.hp) : 0, ...(h.skin ? [h.skin] : [])]);
-      try { fr.conn.send({ t: 's', st: G.state, sT: r2(G.stateT), rt: r2(G.roundTime), sc: flipSc(fr), rd: G.round, f: fs, pj, hz, e, a: fr.ack }); } catch (er) { }
+      try { fr.conn.send({ t: 's', st: G.state, sT: r2(G.stateT), rt: r2(G.roundTime), sc: flipSc(fr), rd: G.round, fz: G.war ? Cinder.state(t => flipT(fr, t)) : 0, f: fs, pj, hz, e, a: fr.ack }); } catch (er) { }
     }
   }
   N.hostTick = (dt) => {
@@ -503,7 +503,7 @@ const Net = (() => {
     for (const p of cProj.values()) dropMesh(p.mesh);
     for (const h of cHaz.values()) dropMesh(h.mesh);
     cProj.clear(); cHaz.clear(); G.fx.clear();
-    for (const x of G.floats) x.el.remove(); G.floats = [];
+    Nums.clear(); IceBars.clear();
     pending = [];
   }
   function fromHost(m) {
@@ -534,11 +534,12 @@ const Net = (() => {
       case 'bye': hostGone(); break;
     }
   }
+  const laid = (f) => { Cinder.froze = null; Cinder.f = f; Cinder.lay(f); return f; };
   function startClient(m) {
     for (const f of G.fighters) dropFighter(f);
     if (G.world) clearArena(); clearClient();
     G.world = !!m.world; G.flip = !!m.flip; G.war = !!m.war; G.map = useMap(scene, G.war ? 'war' : m.map === 'crags' ? 'crags' : 'temple');
-    G.fighters = m.roster.map((r, i) => { const f = new Fighter(r.team, r.wids, esc(r.name), i === m.you, r.picks, r.look); f.human = r.human; f.gone = !!r.gone; return f; });
+    G.fighters = m.roster.map((r, i) => { if (r.beast && m.war) return laid(Cinder.add()); const f = new Fighter(r.team, r.wids, esc(r.name), i === m.you, r.picks, r.look); f.human = r.human; f.gone = !!r.gone; return f; });
     me = G.player = G.fighters[m.you];
     takeMe();
     for (const f of G.fighters) scene.add(f.group);
@@ -548,7 +549,7 @@ const Net = (() => {
     buildHud();
     G.state = 'countdown'; G.stateT = 3.5; G.lastTick = 4;
     if (L) { // the war is already on: straight into it
-      G.fighters.forEach((f, i) => { const p = L.p[i]; f.reset(new V3(p[0], p[1], p[2]), p[3]); f.net = null; });
+      G.fighters.forEach((f, i) => { const p = L.p[i]; if (f.boss) return; f.reset(new V3(p[0], p[1], p[2]), p[3]); f.net = null; });
       G.state = L.st; G.stateT = L.sT; G.roundTime = L.rt; G.scores = m.sc; G.camYaw = me.yaw; G.camPitch = 0.22; G.playerTarget = null; showBoard(false);
       if (L.st === 'fight') G.msg(warName(), warRules(), 3.4); else if (L.st === 'roundEnd') { G.lastWin = 'Last war:'; showBoard(true); }
     }
@@ -571,7 +572,7 @@ const Net = (() => {
   }
   function roundClient(m) {
     clearClient();
-    m.f.forEach((p, i) => { const f = G.fighters[i]; if (!f) return; f.reset(new V3(p[0], p[1], p[2]), p[3]); f.net = null; f.deathT = 0; f.group.rotation.x = 0; });
+    m.f.forEach((p, i) => { const f = G.fighters[i]; if (!f) return; if (f.boss) { laid(f); return; } f.reset(new V3(p[0], p[1], p[2]), p[3]); f.net = null; f.deathT = 0; f.group.rotation.x = 0; });
     G.round = m.rd; G.scores = m.sc; G.state = 'countdown'; G.stateT = 3.5; G.lastTick = 4; G.roundTime = G.war ? warTime() : G.ROUND_LEN; showBoard(false);
     if (me) { G.camYaw = me.yaw; } G.camPitch = 0.22; G.playerTarget = null;
     $$('bigMsg').className = '';
@@ -593,11 +594,12 @@ const Net = (() => {
   function snap(m) {
     if (!G.fighters.length || G.state === 'matchEnd' || G.state === 'menu') return;
     if (G.state === 'countdown' && m.st === 'fight') { $$('bigMsg').className = ''; G.msg('FIGHT!', '', 1); Sfx.play('round', 1); }
-    G.state = m.st; G.stateT = m.sT; G.roundTime = m.rt; G.scores = m.sc; G.round = m.rd; ack = m.a || 0;
+    G.state = m.st; G.stateT = m.sT; G.roundTime = m.rt; G.scores = m.sc; G.round = m.rd; ack = m.a || 0; if (G.war) Cinder.read(m.fz);
     const now = performance.now();
     m.f.forEach((s, i) => {
       const f = G.fighters[i]; if (!f || !s || f.gone) return;
       if (s[5] && !f.alive) { f.reset(new V3(s[0], s[1], s[2]), s[3]); f.deathT = 0; f.group.rotation.x = 0; if (f === me && G.war) { G.camYaw = s[3]; G.camPitch = 0.22; pending = []; } }
+      if (f.boss) f.unpack(s[26]);
       if (!s[5] && f.alive) { f.alive = false; f.deathT = 0; f.act = null; f.healing = null; }
       f.net = { x: s[0], y: s[1], z: s[2], yaw: s[3], vx: s[13], vz: s[14], at: now };
       f.hp = s[4];
@@ -657,18 +659,19 @@ const Net = (() => {
         if (name === 'explosion' && args[0] && camera.position.distanceTo(args[0]) < 14) G.shake = Math.min(1, G.shake + 0.3);
         break;
       }
-      case 'snd': if (a[2]) sfxPlay.call(Sfx, a[0], a[1], a[2]); break;
+      case 'snd': if (a[2] && (a[0] === 'gruntM' || a[0] === 'gruntF')) for (const f of G.fighters) if (d2(f.pos, a[2]) < 0.8) f._gruntT = G.time; if (a[2]) sfxPlay.call(Sfx, a[0], a[1], a[2]); break;
       case 'fl': {
         const [f, text, cls0, src] = a; if (!f) return;
         let cls = cls0;
         if (cls === 'mine' || cls === 'taken' || cls === 'other') cls = src === me ? 'mine' : f === me ? 'taken' : 'other';
-        G.float(f, text, cls);
+        G.float(f, text, cls, src);
         break;
       }
       case 'hit': {
-        const [src, tgt, blocked, big] = a; if (!tgt) return; jolt(src, tgt, blocked, big);
+        const [src, tgt, blocked, big, mark = 0] = a; if (!tgt) return; jolt(src, tgt, blocked, big);
         tgt.flash = 1; if (blocked) tgt.blockHit = 1; tgt.lastDmgT = G.time; if (src && src.act && src.act.kind !== 'ability' && MELEE[src.wid]) src.catchT = 0.05; // the blade bites on a friend's screen too
-        if (src === me) { G.hitmarker(); G.playerTarget = tgt; G.playerTargetT = G.time; }
+        if (src && !blocked && !(mark & HIT.QUIET)) Oomph.hit(src, tgt, big);
+        if (src === me) { G.hitmarker(mark, tgt); G.playerTarget = tgt; G.playerTargetT = G.time; }
         if (tgt === me) { G.shake = Math.min(1, G.shake + (blocked ? 0.1 : 0.3)); if (blocked !== 2) G.hurtFlash(); }
         break;
       }
@@ -683,6 +686,7 @@ const Net = (() => {
 
   // one frame on a friend's screen: everything is drawn from what the host sent, your own movement is predicted
   function puppet(f, dt, now) {
+    if (!f.alive && f.boss) return f.fall(dt);
     if (!f.alive) {
       f.deathT += dt; f.showFlash(dt);
       const k = Math.min(1, f.deathT * 2.5);
@@ -733,7 +737,7 @@ const Net = (() => {
       const n = Math.ceil(G.stateT);
       if (n < G.lastTick && n > 0 && n <= 3) { G.lastTick = n; Sfx.play('tick', 1); $$('bigMsg').className = ''; G.msg(String(n), 'Get ready', 1); }
     }
-    if (G.state === 'fight') { playerControl(dt); G.roundTime -= dt; }
+    if (G.war) Cinder.cool(dt); if (G.state === 'fight') { playerControl(dt); G.roundTime -= dt; }
     else if (me) { me.moveDir.set(0, 0, 0); if (me.alive) N.sendInput(me, false); }
     for (const f of G.fighters) if (!f.gone) puppet(f, dt, now);
     for (const c of cProj.values()) {
@@ -955,6 +959,7 @@ const Net = (() => {
     clearClient(); G.projectiles = []; G.hazards = []; G.timers = []; friends = []; evs = []; N.isClient = false; G.gearNew = false;
     for (const f of G.fighters) {
       f.net = null; f.act = null; f.buffer = null; f.st = {}; f.healing = null; f.hurtBy = {}; f.netLock = f.netGrit = false; f.moveDir.set(0, 0, 0); f.dmgMul = 1; f.ctrl = null;
+      if (f.boss) { f.foe = null; new WarMind(f); Cinder.f = f; if (f.asleep) Cinder.wake = BOSS.first; continue; }
       if (f === me) { for (const k of OWN) delete f[k]; f.isPlayer = f.human = true; }
       else { if (f.human) f.back = G.time + 15; f.human = f.isPlayer = false; if (!f.gone && !(f.back && emptyWar())) new Bot(f, 'normal'); }
     }

@@ -14,15 +14,16 @@ class Bot {
   reset() {
     this.target = null; this.retT = 0; this.strafeDir = Math.random() < 0.5 ? 1 : -1; this.strafeT = rand(0.5, 1.5);
     this.blockT = 0; this.chanT = 0; this.atkCd = rand(0.2, 0.8); this.pending = []; this.errYaw = 0; this.errPitch = 0;
-    this.lane = rand(-1, 1) * 52; this.avoidSide = Math.random() < 0.5 ? 1 : -1; this.stuckT = 0; this.lastPos = this.f.pos.clone(); this.heavyT = 0;
+    this.lane = rand(-1, 1) * (G.map && G.map.lane || 52); this.avoidSide = Math.random() < 0.5 ? 1 : -1; this.stuckT = 0; this.lastPos = this.f.pos.clone(); this.heavyT = 0;
   }
   enemies() { return G.fighters.filter(e => e.alive && e.team !== this.f.team); }
   chooseTarget() {
     const f = this.f; let best = null, bs = 1e9;
     for (const e of this.enemies()) {
       if (e.has('vanish')) continue;
+      let more = 0; if (e.boss && (more = botWants(this, e)) == null) continue; // (beastwar.js)
       const d = d2(f.pos, e.pos);
-      let s = d + (e.hp / e.maxHp) * 9 + (Phys.los(f.pos, e.pos) ? 0 : 7);
+      let s = more + d + (e.hp / e.maxHp) * 9 + (Phys.los(f.pos, e.pos) ? 0 : 7);
       for (const a of G.fighters) if (a !== f && a.team === f.team && a.alive && a.ctrl && a.ctrl.target === e) s -= G.war ? 0.7 : 2.5; // focus fire
       if (G.player && G.player.team === f.team && G.player.alive && G.playerTarget === e) s -= 3; // help the player
       if (e === this.target) s -= 2;
