@@ -1,5 +1,5 @@
 'use strict';
-// Title music: an original techno battle theme (sfx/menu.mp3, written note by note in SoundMaker/make_techno.py: E minor, 133 bpm, a 57.6 s loop).
+// Title music since v93 (sfx/menu.mp3, SoundMaker/make_menu_music.py + finish_menu_music.py): a cold repeating piano, dark strings, a pulse that builds. D minor, 100 bpm: 4 bars, then a loop of 32. (v84-v92: a techno theme, SoundMaker/menu_theme1.mp3.)
 // Until v84 this one was played, and it still is when the file can't be loaded: a battle theme played live by WebAudio.
 // D minor, 132 bpm, a 16-bar loop: drums and strings build up, then horns take the melody, then choir and the climax.
 const Music = (() => {
@@ -16,11 +16,11 @@ const Music = (() => {
   const MEL_B = [[[81, 0, 2], [79, 2, 1], [77, 3, 1]], [[79, 0, 2], [77, 2, 1], [74, 3, 1]], [[77, 0, 1.5], [76, 1.5, 0.5], [74, 2, 1], [77, 3, 1]], [[76, 0, 2], [73, 2, 1], [69, 3, 1]]];
 
   // ---- the track
-  const LOOP = 57.6, AT = 0.165, LEVEL = 0.45; // (AT: just inside the piece of the end that stands in front, see make_techno.py)
+  const AT = 0.05, FROM = 9.65, LOOP = 76.8, LEVEL = 0.54; // (it begins at AT, and goes round from FROM for LOOP seconds)
   let track = null, loading = null, src = null, tg = null, failed = false;
-  const load = () => loading || (loading = fetch('sfx/menu.mp3?v=1').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(b => ctx.decodeAudioData(b)).then(b => { track = b; }).catch(() => { failed = true; }));
+  const load = () => loading || (loading = fetch('sfx/menu.mp3?v=2').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(b => ctx.decodeAudioData(b)).then(b => { track = b; }).catch(() => { failed = true; }));
   function playTrack() {
-    if (src) return; tg = ctx.createGain(); tg.gain.value = LEVEL; tg.connect(vol2); src = ctx.createBufferSource(); src.buffer = track; src.loop = true; src.loopStart = AT; src.loopEnd = AT + LOOP; src.connect(tg); src.start(ctx.currentTime + 0.05, AT);
+    if (src) return; tg = ctx.createGain(); tg.gain.value = LEVEL; tg.connect(vol2); src = ctx.createBufferSource(); src.buffer = track; src.loop = true; src.loopStart = FROM; src.loopEnd = FROM + LOOP; src.connect(tg); src.start(ctx.currentTime + 0.05, AT);
   }
   function endTrack() { const s = src, g = tg; if (!s) return; src = tg = null; const n = ctx.currentTime; g.gain.setTargetAtTime(0.0001, n, 0.3); s.stop(n + 1.8); s.onended = () => g.disconnect(); }
 

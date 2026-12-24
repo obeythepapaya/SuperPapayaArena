@@ -473,7 +473,7 @@ WEAPONS.ice = {
         f.addStatus('tomb', 3, { hp: SHELL_HP, n: 100 }); for (const k of ['burn', 'bleed', 'poison']) delete f.st[k];
         Sfx3(f, 'ice');
         f.startAct({ kind: 'stance', dur: 3, anim: 'parry', moveMul: 0, update(dt) { f.mana = Math.min(100, f.mana + 14 * dt); },
-          onEnd() { delete f.st.tomb; for (const k of ['q', 'r', 'f']) delete f.st['fu_' + k]; G.fx.explosion(f.chest(), 3, 0x8fd8ff); Sfx3(f, 'boom', 0.6); G.aoe(f, f.pos, 3, 120, { kind: 'magic', root: 1 }); } });
+          onEnd() { delete f.st.tomb; for (const k of ['q', 'r', 'f']) delete f.st['fu_' + k]; G.fx.explosion(f.chest(), 3, 0x8fd8ff); Sfx3(f, 'pylonBreak', 0.9); G.aoe(f, f.pos, 3, 120, { kind: 'magic', root: 1 }); } });
         return true;
       }, follow: { early: true, wait: 0.2, name: 'Break out', icon: '⛏', win: 3, max: 3, hold: () => false, use: (f) => { delete f.st.tomb; G.fx.burst(f.chest(), 0xdff4ff, 18, 5); Sfx3(f, 'pylonBreak', 0.6); return true; } } }
   }
@@ -489,7 +489,7 @@ WEAPONS.void = {
     if (f.has('voidblade')) {
       const i = f.nextCombo(2);
       f.startAct({ kind: 'light', dur: 0.42, anim: i ? 'slash2' : 'slash', moveMul: 0.4, lockFace: true, range: 3.1, dash: { dist: 1.1, from: 0, to: 0.18 }, events: [{ at: 0.14, fn: () => {
-        G.fx.slash(f, 3.1, 100, 0xb080ff); Sfx3(f, 'rapier');
+        G.fx.slash(f, 3.1, 100, 0xb080ff); Sfx3(f, 'riftCut');
         G.melee(f, 3.1, 100, 105, { kind: 'melee' }, () => G.heal(f, f, 21));
       } }] });
       return;
@@ -502,7 +502,7 @@ WEAPONS.void = {
   heavy(f, c) {
     if (f.has('voidblade')) {
       f.startAct({ kind: 'heavy', dur: 0.65, anim: 'thrust', moveMul: 0.3, lockFace: true, range: 3.3, dash: { dist: 2.4, from: 0, to: 0.28 }, events: [{ at: 0.24, fn: () => {
-        G.fx.slash(f, 3.3, 70, 0xb080ff); Sfx3(f, 'heavySwing');
+        G.fx.slash(f, 3.3, 70, 0xb080ff); Sfx3(f, 'riftThrust');
         G.melee(f, 3.3, 70, 170 + 60 * c, { kind: 'melee', heavy: true }, () => G.heal(f, f, 40));
       } }] });
       return;

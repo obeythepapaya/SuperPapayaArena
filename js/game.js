@@ -56,6 +56,8 @@ G.onAttackStart = (f, act) => {
   }
 };
 
+// a spell burns, freezes or drains: by the weapon in hand, or the other one if they have swapped while it flew
+const SPELL_HIT = { fire: 'hitFire', ice: 'hitIce', void: 'hitVoid' }, spellHit = (f) => SPELL_HIT[f.wid] || SPELL_HIT[Object.keys(f.kit || {}).find(w => SPELL_HIT[w])] || 'hitMagic';
 const HIT_SOUND = { gsword: 'hitGreat', gaxe: 'hitGaxe', sns: 'hitSword', hatchet: 'hitAxe', spear: 'hitSpear', rapier: 'hitSpear', daggers: 'hitSpear', hammer: 'hitHammer', flail: 'hitHammer' };
 // Calamity Guard: nothing from in front gets through while it is up (as wide as a block)
 const guarded = (tgt, src) => tgt.has('brace') && !!tgt.act && tgt.act.kind === 'stance' && Math.abs(wrapAngle(yawTo(tgt.pos, src.pos) - tgt.yaw)) < Math.PI * 0.42;
@@ -116,7 +118,7 @@ function strike(src, tgt, amt, o) {
   if (o.kind === 'melee' && !grit && !o.knock) { const pd = new V3(tgt.pos.x - src.pos.x, 0, tgt.pos.z - src.pos.z); if (pd.lengthSq() > 1e-4) tgt.knock.addScaledVector(pd.normalize(), o.heavy ? 3.2 : 1.6); }
   G.float(tgt, (crit ? '✦' : '') + dmg, crit ? 'crit' : src === G.player ? 'mine' : tgt === G.player ? 'taken' : 'other', src);
   { const big = (amt >= 140 || o.stun || o.heavy) ? 1 : 0; mark = far | (big && !o.quiet ? HIT.BIG : 0) | (o.quiet ? HIT.QUIET : 0) | (crit ? HIT.CRIT : 0) | (tgt.hp <= 0 ? HIT.KILL : 0); Net.rec('hit', src, tgt, 0, big, mark); if (!o.quiet) jolt(src, tgt, false, big); }
-  if (!o.quiet) Sfx3(tgt, o.kind === 'melee' ? HIT_SOUND[src.wid] || 'hit' : o.kind === 'magic' ? 'hitMagic' : o.kind === 'ranged' ? (src.wid === 'musket' || src.wid === 'blunder' ? 'hitBullet' : src.wid === 'hatchet' || src.wid === 'spear' ? 'hitStick' : 'hitPierce') : 'hit', 0.85);
+  if (!o.quiet) Sfx3(tgt, o.kind === 'melee' ? HIT_SOUND[src.wid] || 'hit' : o.kind === 'magic' ? spellHit(src) : o.kind === 'ranged' ? (src.wid === 'musket' || src.wid === 'blunder' ? 'hitBullet' : src.wid === 'hatchet' || src.wid === 'spear' ? 'hitStick' : 'hitPierce') : 'hit', 0.85);
   if (!o.quiet && o.kind === 'melee' && (crit || o.heavy || amt >= 140)) Sfx3(tgt, 'hitCrunch', 0.75); // (you hear a big one)
   if (src === G.player) { G.hitmarker(mark, tgt); G.playerTarget = tgt; G.playerTargetT = G.time; if (amt >= 140 || o.stun || o.heavy) G.hitStop = Math.max(G.hitStop, o.stun ? 0.09 : 0.06); else if (o.kind === 'melee') G.hitStop = Math.max(G.hitStop, 0.025); }
   if (tgt === G.player) { G.shake = Math.min(1, G.shake + 0.3); G.hurtFlash(); }
