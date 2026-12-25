@@ -7,8 +7,9 @@ const Gait = (() => {
   const D = Math.PI / 180;
   // ten moments of a stride, in degrees: hip (+ = leg in front), knee (+ = bent), and how far the toes point down
   const CURVE = {
-    run: { hip: [36, 24, 9, -8, -18, -12, 12, 38, 50, 46], knee: [20, 38, 36, 24, 20, 62, 102, 100, 62, 26], toe: [-8, 0, 0, 12, 38, 34, 18, 4, -4, -10] },
-    walk: { hip: [27, 20, 10, 0, -10, -14, -4, 16, 30, 31], knee: [5, 17, 15, 8, 6, 15, 44, 62, 42, 11], toe: [-12, 0, 0, 2, 12, 26, 18, 4, -6, -12] }
+    run: { hip: [42, 29, 9, -14, -24, -15, 12, 40, 53, 51], knee: [17, 31, 34, 25, 20, 60, 102, 102, 64, 24], // (the standing foot goes back as fast as the ground does, or it skates)
+      toe: [-8, 0, 0, 12, 38, 34, 18, 4, -4, -10] },
+    walk: { hip: [31, 23, 12, 0, -12, -18, -8, 15, 32, 34], knee: [5, 17, 15, 8, 6, 15, 44, 62, 42, 11], toe: [-12, 0, 0, 2, 12, 26, 18, 4, -6, -12] }
   };
   const at = (c, u) => { const x = (u - Math.floor(u)) * 10, i = Math.floor(x), t = x - i, a = c[(i + 9) % 10], b = c[i % 10], d = c[(i + 1) % 10], e = c[(i + 2) % 10]; return (b + 0.5 * t * (d - a + t * (2 * a - 5 * b + 4 * d - e + t * (3 * (b - d) + e - a)))) * D; }; // (a smooth line through the ten)
   // The ways to move:
@@ -45,8 +46,8 @@ const Gait = (() => {
   const stand = (LL, LR, KL, KR) => Math.max(THIGH * Math.cos(LL.x) + SHIN * Math.cos(LL.x + KL.x), THIGH * Math.cos(LR.x) + SHIN * Math.cos(LR.x + KR.x)) - THIGH - SHIN;
   // walk = the stride as an angle (a foot lands at 90 and at 270 degrees); go, run = 0 to 1; amp = how much of a full stride
   function legs(f, walk, go, run, amp, back, LL, LR, KL, KR) {
-    const S = of(f), u = walk / TAU - 0.75, toe = f._toe || (f._toe = [0, 0]), c = S.crouch * go * (0.6 + 0.4 * run), k = amp * S.len * (back ? 0.8 : 1);
-    for (const [i, s] of [[0, 0], [1, 0.5]]) { const o = O[i], m = (n) => lerp(at(CURVE.walk[n], u + s), at(CURVE.run[n], u + s), run); o.h = m('hip') * k; o.k = m('knee') * lerp(1, k, 0.6) * Math.min(1, amp * 1.6); toe[i] = m('toe') * go * (back ? -0.3 : 1); }
+    const S = of(f), u = walk / TAU - 0.75, toe = f._toe || (f._toe = [0, 0]), c = S.crouch * go * (0.6 + 0.4 * run), k = amp * S.len * (1 - 0.2 * back);
+    for (const [i, s] of [[0, 0], [1, 0.5]]) { const o = O[i], m = (n) => lerp(at(CURVE.walk[n], u + s), at(CURVE.run[n], u + s), run); o.h = m('hip') * k; o.k = m('knee') * lerp(1, k, 0.6) * Math.min(1, amp * 1.6); toe[i] = m('toe') * go * (1 - 1.3 * back); }
     LL.x = -O[0].h - c; LR.x = -O[1].h - c; KL.x = O[0].k + c * 1.9; KR.x = O[1].k + c * 1.9;
     // the hips come down on a landing foot, rise over it and, running, leave the ground for a moment. Spread over a good part of the step: the bare curve drops an inch within one frame as the weight changes feet, and a big weapon jerks with it
     let y = 0; for (let n = -3; n <= 3; n++) { const v = u + n * 0.043, w = W7[n + 3], h = (((v * 2) % 1) + 1) % 1, s = [0, 0, 0, 0];
@@ -63,15 +64,79 @@ const Gait = (() => {
     B.q = lerp(B.q, m.busy ? 0.3 : 1, 1 - Math.exp(-dt * 9)); const q = B.q; if (m.landed) { B.vt = rand(0.82, 1.18); B.kv += A * (0.5 + 0.95 * m.run) * w * rand(0.75, 1.25) * S.bob; B.sv += (m.sn > 0 ? 1 : -1) * A * (0.35 + 0.5 * m.run) * rand(0.6, 1.4); } B.v = lerp(B.v, B.vt, 1 - Math.exp(-dt * 8));
     B.kv += (-404 * B.k - 12.5 * B.kv) * h; B.k += B.kv * h; B.sv += (-250 * B.s - 9.5 * B.sv) * h; B.s += B.sv * h; B.n = lerp(B.n, B.k, 1 - Math.exp(-dt * 32)); // (springs: the shock goes through the body and dies away)
     // standing: the weight rests on one leg, then on the other
-    const stand = Math.tanh(2.4 * Math.sin(t * 0.43 + id) + 0.8 * Math.sin(t * 0.19 + id * 2)) * m.idle * (m.busy ? 0.35 : 1) ; B.l = lerp(B.l, stand, 1 - Math.exp(-dt * 3));
+    const stand = Math.tanh(2.4 * Math.sin(t * 0.43 + id) + 0.8 * Math.sin(t * 0.19 + id * 2)) * m.idle * (m.busy ? 0.35 : 0.6); B.l = lerp(B.l, stand, 1 - Math.exp(-dt * 3));
     const c = m.cs * A * B.v * w * q, list = c * 0.066 + B.l * 0.05, shift = c * lerp(0.032, 0.02, m.run) + B.l * 0.034, pel = m.sn * A * (0.085 + 0.05 * m.run) * (0.5 + 0.5 * q);
     const zq = (B.zv + 26 * (B.z - list)) * h, ze = Math.exp(-26 * h); B.z = list + (B.z - list + zq) * ze; B.zv = (B.zv - 26 * zq) * ze; // (the tilt as it will really be: the body's joints follow a little late)
     b.position.x += shift + 0.95 * B.z; b.rotation.z += list; b.rotation.y += pel; b.position.y -= B.k * 0.34; b.rotation.x += near0(t, id) * 0.012 * m.go * q;
     const keep = -(B.z + shift / 0.9) * Math.cos(m.hip); LL.z += keep; LR.z += keep; // (the hips move over the feet, the feet stay on their line)
     if (B.l > 0) { KR.x += 0.2 * B.l; LR.x -= 0.1 * B.l; } else { KL.x -= 0.2 * B.l; LL.x += 0.1 * B.l; }
-    U.y += -pel - Math.sin(m.walk - 0.25 * (m.back ? -1 : 1)) * A * S.twist * (0.85 + 0.35 * m.run) * (m.back ? 0.3 : 1) * (0.35 + 0.65 * q) + near0(t * 0.8, id + 3) * (0.018 + 0.016 * m.go) * q;
+    U.y += -pel - Math.sin(m.walk - 0.25 * (1 - 2 * m.back)) * A * S.twist * (0.85 + 0.35 * m.run) * (1 - 0.7 * m.back) * (0.35 + 0.65 * q) + near0(t * 0.8, id + 3) * (0.018 + 0.016 * m.go) * q;
     U.z += -(MELEE[f.wid] ? list : B.z) * 1.1 + B.s * (MELEE[f.wid] ? 0.55 : 0.3) * q + near0(t * 0.9, id + 6) * 0.016 * q; U.x += B.k * 0.95 * (0.4 + 0.6 * q);
     return B;
   }
-  return { of, legs, loose, stand, STYLE };
+  // ---- standing ready to fight (user, 2026-12-24: "a bad ass look, like they are prepared to fight, not overly exaggerated") and braced behind a block
+  //   feet: how far the left one stands in front and the right one behind, low = how far the hips sink, wide, turn = the left shoulder comes forward, lean, chest
+  //   hold = where the weapon is, a pose as in swing.js; left = the free hand or the shield; staff, gun = x, y, z, pitch, yaw, roll; arms = turns of the arms [right x, z, elbow, left x, z, elbow]
+  const STAND = { feet: [0.17, -0.25], low: 0.05, wide: 0.1, turn: -0.26, lean: 0.05, chest: 0.05 };
+  const READY = {
+    gsword: { hold: [-0.06, 1.2, 0.42, 0.15, 0.72, 0, -0.12, 0.05] },
+    gaxe: { feet: [0.2, -0.27], low: 0.07, wide: 0.13, hold: [0.0, 1.14, 0.36, -0.5, 0.42, 0, -0.1, 0.08] },
+    hammer: { feet: [0.19, -0.27], low: 0.065, wide: 0.14, hold: [-0.14, 1.3, 0.38, 0.3, 2.2, 0, -0.18, 0.06] },
+    spear: { feet: [0.22, -0.3], low: 0.075, turn: -0.34, hold: [-0.24, 1.1, 0.16, 0.5, 0.1, 0, -0.24, 0.07] },
+    sns: { feet: [0.2, -0.27], low: 0.06, turn: -0.34, hold: [-0.42, 1.16, 0.1, 0.4, 0.5, 0, -0.14, 0.05], left: [0.36, 0.98, 0.24, 0.95, 0.08] },
+    hatchet: { feet: [0.2, -0.28], low: 0.07, wide: 0.12, turn: -0.36, hold: [-0.38, 1.28, 0.18, 0.42, 0.98, 0, -0.14, 0.1], left: [0.2, 1.24, 0.36] },
+    musket: { feet: [0.18, -0.25], low: 0.045, turn: -0.34, gun: [-0.16, 1.17, 0.24, -0.12, 0.62] },
+    fire: { turn: -0.24, staff: [-0.16, 1.17, 0.34, -0.42, 0.3, 0.12] },
+    ice: { turn: -0.3, arms: [-0.75, -0.2, -0.95, -0.35, 0.3, -0.85] },
+    void: { feet: [0.2, -0.27], low: 0.075, wide: 0.12, turn: -0.3, chest: 0.1, arms: [-0.8, -0.35, -1.0, -0.2, 0.42, -0.9] }
+  };
+  for (const k in READY) READY[k] = { ...STAND, ...READY[k] };
+  const GUARD = { ...STAND, feet: [0.24, -0.33], low: 0.1, wide: 0.12, turn: -0.12, lean: 0.1, chest: 0.05 }, GUARDS = { sns: { ...GUARD, feet: [0.27, -0.36], low: 0.13, turn: -0.42, lean: 0.13, chest: 0.12 } };
+  // ---- weight: a stop takes a braking step (front foot out, hips down, body back), a start pushes off low, turning right round sinks onto the foot (as studied, 2026-12-24; looks only)
+  const env = (t, a, b, c) => smooth(t / a) * (1 - smooth((t - b) / (c - b))), smooth = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
+  function weight(f, V, dt) {
+    const w = f._wgt || (f._wgt = { stop: 0, off: 0, round: 0, cut: 0, ts: 9, to: 9, tr: 9, tc: 9, ck: 0, ran: 0, stood: 1 }), v = f.velEst, s = Math.hypot(v.x, v.z), on = f._easy && !f.low && f.yOff < 0.05 && s < 12;
+    w.ts += dt; w.to += dt; w.tr += dt; w.tc += dt;
+    if (!on) { w.ts = w.to = w.tr = w.tc = 9; w.ran = 0; w.stood = 0; }
+    else {
+      if (s < 1) { if (w.ran > 0.16) w.ts = 0; w.ran = 0; w.stood = Math.min(1, w.stood + dt * 6); }
+      else if (s > 3.5) { if (w.stood > 0.5) w.to = 0; w.stood = 0; w.ran = Math.min(1, w.ran + dt); if (V.x * v.x + V.z * v.z < -4 && w.tr > 0.35) { w.tr = 0; w.to = 9; }
+        // a sharp corner at a run: down into a long low lunge the new way and up again (studied 2026-12-25: 0.1 s down, about 0.3 s in all)
+        const vs = Math.hypot(V.x, V.z), co = vs > 3 ? (V.x * v.x + V.z * v.z) / (vs * s) : 1; if (co < 0.72 && w.tc > 0.38 && w.to > 0.3) { w.tc = 0; w.ck = co < 0.3 ? 1 : 0.65; } }
+      if (s > 1) w.ts = 9;
+    }
+    const go = (n, to, k) => { w[n] += (to - w[n]) * (1 - Math.exp(-dt * k)); }; go('stop', env(w.ts, 0.06, 0.13, 0.52), 24); go('off', env(w.to, 0.05, 0.1, 0.45), 20); go('round', env(w.tr, 0.05, 0.1, 0.36), 24); go('cut', w.ck * env(w.tc, 0.08, 0.17, 0.46), 26); return w;
+  }
+  const BR = { feet: [0, 0] };
+  function brace(f, R, w, ld) { const k = w.stop, l = ld * ld * (3 - 2 * ld); if (k < 0.004 && l < 0.004) return R; for (const n in R) if (n !== 'feet') BR[n] = R[n]; BR.hold = R.hold; BR.left = R.left; BR.staff = R.staff; BR.gun = R.gun; BR.arms = R.arms; BR.feet[0] = R.feet[0] + 0.15 * k; BR.feet[1] = R.feet[1] - 0.04 * k; BR.low = R.low + 0.1 * k + 0.24 * l; BR.lean = R.lean - 0.2 * k + 0.1 * l; BR.chest = R.chest + 0.07 * k; return BR; }
+  const ready = (f) => READY[f.wid] || STAND, guard = (f) => GUARDS[f.wid] || GUARD;
+  // both feet flat on their places, the hips [low] deeper: thigh and knee follow from it. Mixes into the legs by k, gives the height of the hips
+  function plant(R, k, y, LL, LR, KL, KR, g) {
+    if (k < 0.002) return y; const h0 = (THIGH + SHIN) * 0.995 - R.low, dn = g ? Math.min(0, g[0], g[1]) : 0;
+    for (const [L, K, z, s] of [[LL, KL, R.feet[0], 1], [LR, KR, R.feet[1], -1]]) { const h = h0 + dn - (g ? g[s > 0 ? 0 : 1] : 0), d = Math.min(THIGH + SHIN - 0.002, Math.hypot(z, h)), a = Math.atan2(z, h) + Math.acos(clamp((THIGH * THIGH + d * d - SHIN * SHIN) / (2 * THIGH * d), -1, 1)), n = Math.PI - Math.acos(clamp((THIGH * THIGH + SHIN * SHIN - d * d) / (2 * THIGH * SHIN), -1, 1));
+      L.x = lerp(L.x, -a, k); K.x = lerp(K.x, n, k); L.y = lerp(L.y, -R.turn * (s > 0 ? 0.9 : 0.1) - (s > 0 ? 0 : 0.3), k); L.z = lerp(L.z, s * R.wide, k); }
+    return lerp(y, h0 + dn - THIGH - SHIN, k);
+  }
+  // how much higher or lower than under the hips the ground is where each foot stands (on a hillside no foot hangs in the air)
+  function footing(f, R, yaw, dt) {
+    const g = f._ftg || (f._ftg = [0, 0]), p = f.pos, y0 = groundH(p.x, p.z), e = 1 - Math.exp(-dt * 14);
+    for (let i = 0; i < 2; i++) { const s = i ? -1 : 1, a = yaw + R.turn + (i ? -0.1 * R.turn - 0.3 : -0.9 * R.turn), z = R.feet[i], x = s * (0.12 + R.wide * 0.9), b = yaw + R.turn; let d = groundH(p.x + Math.sin(a) * z + Math.cos(b) * x, p.z + Math.cos(a) * z - Math.sin(b) * x) - y0; if (!(Math.abs(d) < 0.4)) d = 0; g[i] += (clamp(d, -0.26, 0.26) - g[i]) * e; }
+    return g;
+  }
+  // ---- the step into a swing (2026-12-24): the foot in front stays where it is on the ground, the one behind swings through and lands in front together with the blow, so a combo walks forward left, right, left.
+  //   Called after the smoothing. P = the joints as shown last frame (left thigh 0, right thigh 3, left knee 24, right knee 25); f._lg.F = which leg lands in front (1 = left)
+  const zOf = (t, k) => -(THIGH * Math.sin(t) + SHIN * Math.sin(t + k));
+  function stepSide(f, a, P) { const w = f._lg || (f._lg = { a: null, k: 0, F: 1, adv: 0, z: [0, 0], at: 0, land: 0 });
+    if (w.a !== a) { const l = f.body.rotation.x, zl = zOf(P[0] + l, P[24]), zr = zOf(P[3] + l, P[25]); w.a = a; w.F = zl > zr ? -1 : 1; w.z[0] = zl; w.z[1] = zr; w.x = f.pos.x; w.y = f.pos.z; w.land = null; w.k = 0; } return w.F; }
+  function step(f, a, dt, LL, LR, KL, KR, b) { const w = f._lg; if (!w || w.a !== a) return; const T = a.dash.to, t = a.t, air = 0.86 * T, on = smooth(t / Math.min(0.09, T * 0.5)) * (1 - smooth((t - T - 0.04) / 0.32)); if (on < 0.004) return;
+    const D = a.dash.dir, adv = clamp(((f.pos.x - w.x) * D.x + (f.pos.z - w.y) * D.z) / MODEL_S, 0, 3), u = smooth(t / air), reach = Math.min(0.5, 0.2 + a.dash.dist * 0.25);
+    if (t >= air && w.land == null) w.land = adv;
+    const zf = w.land == null ? lerp(w.z[w.F > 0 ? 0 : 1], reach, u) : Math.max(0.3, reach - (adv - w.land)), yf = w.land == null ? 0.13 * Math.sin(Math.PI * clamp(t / air, 0, 1)) : 0; // the foot that steps
+    const z0 = w.z[w.F > 0 ? 1 : 0] - adv, zb = z0 > -0.4 ? z0 : -0.4 - 0.18 * (1 - Math.exp((z0 + 0.4) / 0.18)), yb = 0.075 * smooth((-0.25 - zb) / 0.33); // the foot that stays: it goes back under the body, up onto the toes, and is pulled along at the very end
+    const h0 = THIGH + SHIN + b.position.y, h = lerp(h0, Math.min(h0, 0.77), smooth(t / T)), lean = b.rotation.x; // (the hips sink evenly, never with a drop)
+    for (const [L, K, z, y] of w.F > 0 ? [[LL, KL, zf, yf], [LR, KR, zb, yb]] : [[LR, KR, zf, yf], [LL, KL, zb, yb]]) { const v = h - y, d = Math.min(THIGH + SHIN - 0.002, Math.hypot(z, v)), th = Math.atan2(z, v) + Math.acos(clamp((THIGH * THIGH + d * d - SHIN * SHIN) / (2 * THIGH * d), -1, 1)), n = Math.PI - Math.acos(clamp((THIGH * THIGH + SHIN * SHIN - d * d) / (2 * THIGH * SHIN), -1, 1));
+      L.x = lerp(L.x, -th - lean, on); K.x = lerp(K.x, n, on); L.y = lerp(L.y, 0, on); }
+    b.position.y = lerp(b.position.y, h - THIGH - SHIN, on); f._prev[0] = LL.x; f._prev[3] = LR.x; f._prev[1] = LL.y; f._prev[4] = LR.y; f._prev[24] = KL.x; f._prev[25] = KR.x; f._prev[19] = b.position.y;
+  }
+  return { step, stepSide, CURVE, of, legs, loose, stand, STYLE, weight, brace, ready, guard, plant, footing };
 })();

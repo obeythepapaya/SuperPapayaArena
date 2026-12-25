@@ -81,18 +81,19 @@ function strikePose(name, u, out) {
   return out;
 }
 // The whole move at time t: from wherever the weapon was, wind up, strike, follow through, back toward the rest pose
-function swingPose(name, t, at, dur, from, rest, out) {
+// hard = a heavy or a skill (timing studied on filmed fights, 2026-12-24): the weapon is up early and hangs there a moment, cuts very fast, and stays low where it ended before it comes back
+function swingPose(name, t, at, dur, from, rest, out, hard) {
   const [s0, s1] = swingWindow(at);
   if (name === 'mill') { // (always round the same way: from wherever the axe points, down and behind; afterwards back to the plain angle)
     const w = SWINGS.mill.w;
     if (t < s0) { const u = clamp(t / Math.max(0.01, s0), 0, 1), k = u * u * (3 - 2 * u), p = w[4] + (((from[4] - w[4]) % TAU) + TAU) % TAU, b = Math.sin(Math.PI * u); poseMix(from, w, k, out); out[4] = p + (w[4] - p) * k; out[1] -= b * 0.42; out[2] -= b * 0.2; return out; }
     if (t > s1) { let k = clamp((t - s1) / Math.max(0.05, dur - s1), 0, 1); k = clamp((k - 0.25) / 0.75, 0, 1); const e = SWINGS.mill.s[3].slice(); e[4] += TAU; return poseMix(e, rest, k * k * (3 - 2 * k), out); }
   }
-  if (t < s0) { const k = clamp(t / Math.max(0.01, s0), 0, 1); poseMix(from, SWINGS[name].w, 1 - Math.pow(1 - k, 2.4), out);
+  if (t < s0) { const k = clamp(t / Math.max(0.01, s0), 0, 1); poseMix(from, SWINGS[name].w, hard && s0 > 0.12 ? (k < 0.62 ? 0.94 * (1 - Math.pow(1 - k / 0.62, 2.6)) : 0.94 + 0.06 * (k - 0.62) / 0.38) : 1 - Math.pow(1 - k, 2.4), out);
     if (Math.abs(SWINGS[name].w[3] - from[3]) > 1.2) out[4] += Math.sin(Math.PI * Math.min(1, k * 1.4)) * 0.6; // a big turn goes up over the shoulder, not across the front
     return out; }
   if (t <= s1) return strikePose(name, (t - s0) / (s1 - s0), out);
-  let k = clamp((t - s1) / Math.max(0.05, dur - s1), 0, 1); k = clamp((k - 0.25) / 0.75, 0, 1); // hangs in the follow-through a moment
+  let k = clamp((t - s1) / Math.max(0.05, dur - s1), 0, 1); const hang = hard ? 0.42 : 0.25; k = clamp((k - hang) / (1 - hang), 0, 1); // hangs in the follow-through a moment
   return poseMix(SWINGS[name].s[3], rest, k * k * (3 - 2 * k), out);
 }
 // The Guard Spin: the body turns once all the way round while the blade itself sweeps from right to left, so its point travels more than a full circle.
@@ -174,7 +175,7 @@ function sweepOne(f, a, sw, t0, t1) {
     bladeLine(_sp, lerp(f.prevPos.x, f.pos.x, k), f.pos.y, lerp(f.prevPos.z, f.pos.z, k), f.yaw, reach, _ba, _bb);
     for (let j = near.length - 1; j >= 0; j--) {
       const e = near[j], c = G.capsule(e);
-      let gap = segToAxis(_ba, _bb, c.x, c.z, c.y0, c.y1, _bc) - c.r - pad;
+      let gap = segToAxis(_ba, _bb, c.x, c.z, c.y0, c.my1 ?? c.y1, _bc) - c.r - pad;
       if (gap > 0 && a.wide) { // (a narrow blow that forgives a little on either side: how far off to the right of the blow is the body?)
         const off = (c.z - f.pos.z) * Math.sin(f.yaw) - (c.x - f.pos.x) * Math.cos(f.yaw); gap -= a.wide[off > 0 ? 1 : 0]; }
       if (gap > 0) continue;

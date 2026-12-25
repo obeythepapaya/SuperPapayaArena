@@ -37,7 +37,7 @@
     let o = f._ng; if (!o || o.w !== f.wid || G.time - o.at > 0.25 || G.time < o.at) o = f._ng = { w: f.wid, at: G.time, p1: new THREE.Vector3(), p2: new THREE.Vector3(), q1: new THREE.Quaternion(), q2: new THREE.Quaternion(), e: new THREE.Vector3(), r: new THREE.Quaternion(), fresh: 1 };
     V0.copy(H).sub(HP); QB.copy(QP).invert().premultiply(Q); if (QB.w < 0) QB.set(-QB.x, -QB.y, -QB.z, -QB.w);
     // carried along, it keeps the room that the furthest knee of the stride needs, instead of being pushed out and coming back with every step
-    const w = !f.act ? 34 : f._roll ? 26 : f._blow ? 90 : 65; if (f.act || o.fresh) { o.e.copy(V0); o.r.copy(QB); } else { const dt = clamp(G.time - o.at, 0, 0.1), up = 1 - Math.exp(-dt * 40), slow = 1 - Math.exp(-dt * 0.9), le = o.e.length(), lr = Math.hypot(o.r.x, o.r.y, o.r.z); o.e.lerp(V0, le > 1e-4 && V0.dot(o.e) / le < le ? slow : up); o.r.slerp(QB, lr > 1e-4 && (QB.x * o.r.x + QB.y * o.r.y + QB.z * o.r.z) / lr < lr ? slow : up); V0.copy(o.e); QB.copy(o.r); }
+    const w = !f.act ? (f._prone > 0 ? 20 : 34) : f._roll ? 26 : f._blow ? 90 : 65; if (f.act || f._prone > 0 || o.fresh) { o.e.copy(V0); o.r.copy(QB); } else { const dt = clamp(G.time - o.at, 0, 0.1), up = 1 - Math.exp(-dt * 40), slow = 1 - Math.exp(-dt * 0.9), le = o.e.length(), lr = Math.hypot(o.r.x, o.r.y, o.r.z); o.e.lerp(V0, le > 1e-4 && V0.dot(o.e) / le < le ? slow : up); o.r.slerp(QB, lr > 1e-4 && (QB.x * o.r.x + QB.y * o.r.y + QB.z * o.r.z) / lr < lr ? slow : up); V0.copy(o.e); QB.copy(o.r); }
     const k = o.fresh ? 1 : 1 - Math.exp(-(G.time - o.at) * w); o.at = G.time; o.fresh = 0;
     o.p1.lerp(V0, k); o.p2.lerp(o.p1, k); o.q1.slerp(QB, k); o.q2.slerp(o.q1, k); H.copy(HP).add(o.p2); Q.copy(QP).premultiply(o.q2);
   }, HP = new THREE.Vector3(), QP = new THREE.Quaternion();
@@ -47,8 +47,8 @@
     if (this.alive && this.skel && (this.twohand || (M && this.blade)) && !(a && a.kind === 'climb')) {
       const [z0, z1, g0, g1, gw] = spanOf(this); if (z1 > z0) {
         const H = this.hold.position, Q = this.hold.quaternion, u = T.u.set(0, 0, 1).applyQuaternion(this.hold.quaternion), U = this.upper, at = (o, y, z) => o.set(0, y - WAIST, z || 0).applyQuaternion(U.quaternion).add(U.position), f = T.f.set(0, 0, 1).applyQuaternion(U.quaternion);
-        HP.copy(H); QP.copy(Q); skirtOff(this, H, Q, u, z0, z1);
-        for (let i = 0; i < (this.free && this.free.R ? 0 : 2); i++) { // (not while the gun hangs in the left hand)
+        HP.copy(H); QP.copy(Q); if (!(this._prone > 0.02)) skirtOff(this, H, Q, u, z0, z1); // (lying down it is on the back: what kept it off the body fades out)
+        for (let i = 0; i < (this._prone > 0.02 || (this.free && this.free.R) ? 0 : 2); i++) { // (not while the gun hangs in the left hand)
           push(H, u, z0, z1, at(T.a, 1.02), at(T.b, 1.5), 0.185, f, 0, Q);
           push(H, u, z0, z1, at(T.a, 1.76, 0.01), at(T.b, 1.93, 0.01), 0.15, T.q.set(-0.8, 0.5, 0.35).applyQuaternion(U.quaternion).normalize(), 0, Q);
           if (gw && g1 > g0) push(H, u, g0, g1, at(T.a, 1.76, 0.01), at(T.b, 1.93, 0.01), 0.15 + gw, T.q.set(-0.8, 0.5, 0.35).applyQuaternion(U.quaternion).normalize(), 0, Q);

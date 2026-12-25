@@ -210,7 +210,7 @@ const Human = (() => {
   const old = Fighter.prototype.armTo, oldAim = Fighter.prototype.aimHeld3, T = { q: new THREE.Quaternion(), n: new THREE.Quaternion(), a: new THREE.Vector3(), b: new THREE.Vector3(), g: new THREE.Vector3(), s: new THREE.Vector3(), r: new THREE.Quaternion(), b4: new THREE.Quaternion() }, UPY = new THREE.Vector3(0, 1, 0), AXX = new THREE.Vector3(1, 0, 0);
   Fighter.prototype.armTo = function (arm, x, y, z) {
     const D = arm.userData, h = D.hand; if (!h) return old.call(this, arm, x, y, z);
-    const lay = () => T.n.copy(this.upper.quaternion).multiply(arm.quaternion).multiply(D.low.quaternion), ax = this._shaft && (arm === this.armR || (this.twohand && !(this._one > 0.4))) ? this._shaft : null; // (_one: this hand has let go)
+    const lay = () => T.n.copy(this.upper.quaternion).multiply(arm.quaternion).multiply(D.low.quaternion), ax = this._shaft && !(this.twohand && this._prone > 0.05) && (arm === this.armR || (this.twohand && !(this._one > 0.4))) ? this._shaft : null; // (_one: this hand has let go)
     // the shoulder reaches forward a little when the grip is far; still too far: the hand sits further along the shaft
     arm.position.copy(D.rest); const most = (this.armLen[0] + this.armLen[1]) * 0.985, far = (px, py, pz) => { T.a.set(px, py - WAIST, pz).applyQuaternion(T.q.copy(this.upper.quaternion).invert()); T.a.y += WAIST; T.a.sub(D.rest); return T.a.length(); };
     const old0 = T.o0 = D.turn[0], old1 = D.turn[1], step = clamp(G.time - (D.at || 0), 0, 0.1) * 22 + (this.act ? 0.05 : 0.02); if (D.at !== G.time) { D.at = G.time; }
@@ -224,7 +224,7 @@ const Human = (() => {
       arm.position.copy(D.rest); if (d > most) arm.position.addScaledVector(T.a, Math.min(0.085, d - most) / d);
       old.call(this, arm, wx, wy, wz); if (!ax) { phi = clamp(0, old0 - step, old0 + step); beta = clamp(0, old1 - step, old1 + step); continue; }
       lay(); T.s.copy(ax).applyQuaternion(T.n.invert()); const flat = Math.hypot(T.s.x, T.s.z); let p = flat < 0.2 ? old0 : Math.atan2(T.s.x, T.s.z), q = -Math.asin(clamp(T.s.y, -1, 1));
-      if (Math.abs(p) > (D.rev ? 65 : 120) / 57.3 && flat >= 0.2) { p += p > 0 ? -Math.PI : Math.PI; q = -q; T.f = true; } else T.f = false; // (held the other way round when the arm cannot turn that far)
+      if (Math.abs(p) > (D.rev ? 65 : this.act ? 120 : 145) / 57.3 && flat >= 0.2) { p += p > 0 ? -Math.PI : Math.PI; q = -q; T.f = true; } else T.f = false; // (held the other way round when the arm cannot turn that far)
       p = clamp(p, -1.9, 1.9); q = clamp(q, -0.95, 0.95); phi = clamp(p, old0 - step, old0 + step); beta = clamp(q, old1 - step, old1 + step);
     }
     { const m = D.miss || (D.miss = new THREE.Vector3()); lay(); m.set(0, -this.armLen[1], 0).applyQuaternion(T.n); T.s.set(0, -this.armLen[0], 0).applyQuaternion(T.q.copy(this.upper.quaternion).multiply(arm.quaternion)); m.add(T.s); T.s.copy(arm.position); T.s.y -= WAIST; T.s.applyQuaternion(this.upper.quaternion); T.s.y += WAIST; m.add(T.s); // where the wrist is
@@ -246,6 +246,7 @@ const Human = (() => {
   }
   const H3 = Human;
   Fighter.prototype.turnIn = function () {
+    if (this._prone > 0.02) { this._ti = this._to = 0; return; }
     const U = this.upper.rotation, h = this.hold, dt = clamp(G.time - (this._tiT || 0), 0, 0.05), fem = this.look && this.look.body === 1, both = this.twohand && !this.handPot.visible && !(this._one > 0.4) && !(this.free && (this.free.L || this.free.R)); this._tiT = G.time;
     const bad = Math.max(this.armR.userData.bad || 0, both ? this.armL.userData.bad || 0 : 0), N = this._tn || (this._tn = { c: [], w: '', a: false, v: 0, u: 0 }); let best = 0, out = 0;
     if ((bad > 0.03 || Math.abs(this._ti || 0) > 0.02 || this._to > 0.01) && !this.has('down') && !(this._near === false && !this.isPlayer)) {

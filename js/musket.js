@@ -3,7 +3,7 @@
 // The whole reload hangs on ONE clock: seconds since the shot (RELOAD - f.reload). The hands, the gun and the sounds all read
 // it, and it ends with the click in the moment the gun can fire again.
 const LOAD = { down: 0.22, pouch: 0.34, pour: 0.5, rod: 0.62, ram: [0.8, 1.0], up: 1.08, cock: 1.24, ready: RELOAD - 0.03 };
-const loadClock = (f) => (f.wid === 'musket' && f.reload > 0 && !f.has('stance') ? RELOAD - f.reload : -1);
+const loadClock = (f) => (f.wid === 'musket' && f.reload > 0 && (!f.has('stance') || f.st.stance.n >= FOCUS_SHOTS) ? RELOAD - f.reload : -1);
 // from when to when the gun is down to be loaded (a skill shot, or the round being fired, keeps it at the shoulder)
 const loading = (f) => { const t = loadClock(f), a = f.act; return t >= LOAD.down && t < LOAD.up + 0.08 && !(a && ['ability', 'dodge', 'drink'].includes(a.kind)); };
 const LOAD_CUES = [[LOAD.down, 'rl_open', 0.8], [LOAD.pouch + 0.02, 'rl_paper', 0.6], [LOAD.pour - 0.02, 'rl_pour', 0.7], [LOAD.rod + 0.04, 'rl_rod', 0.6], [LOAD.ram[0], 'rl_ram', 0.8], [LOAD.ram[1], 'rl_ram', 0.95], [LOAD.cock, 'rl_cock', 0.7], [LOAD.ready, 'rl_ready', 0.9]];
@@ -100,10 +100,10 @@ function bombMesh(s) {
 const isBall = (m) => m === 'fireball' || m === 'bomb' || m === 'orb' || m === 'orbHeal'; // (flies with a trail, and does not turn its nose into the wind)
 
 // ================= the steel trap =================
-const TRAP = { fly: 90, root: 2, air: 1.5, wait: 25, arm: 0.3 };
+const TRAP = { fly: 80, root: 3, air: 1.5, wait: 25, arm: 0.3 };
 const trapMax = (f) => (f.hk && f.hk.musket && f.hk.musket.n.has('mu_scent') ? 2 : 1);
 G.throwTrap = (f) => {
-  G.projectile(f, { speed: 21, dmg: TRAP.fly, radius: 0.55, life: 4, gravity: 12, lob: 17, color: 0xc0c8d0, model: 'trap', trap: true, opts: { root: TRAP.air, kind: 'ranged' } }); Sfx3(f, 'swing', 0.8);
+  G.projectile(f, { speed: 14, dmg: TRAP.fly, radius: 0.55, life: 4, gravity: 12, lob: 7, color: 0xc0c8d0, model: 'trap', trap: true, opts: { root: TRAP.air, kind: 'ranged' } }); Sfx3(f, 'swing', 0.8);
 };
 // it lands where it hit something: open, and ready a moment later
 G.trapLand = (owner, at, sk) => {

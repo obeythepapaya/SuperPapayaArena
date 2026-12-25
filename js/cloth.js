@@ -92,7 +92,7 @@ const Cloth = (() => {
     for (const [a, i] of [[f.armL, 0], [f.armR, 2]]) limb(a, a.userData.low, f.armLen[0], f.armLen[1], ARMS[i], ARMS[i + 1], [0.075, 0.06, 0.05], 0.05);
     const ph = G.time * (3 + speed * 1.1) + f.id * 2, am = 0.012 + speed * 0.006, U = f.upper.quaternion, up = f.upper.position; Q.copy(U).invert(); const qi = cape.q || (cape.q = new THREE.Quaternion()); qi.copy(Q);
     // the line it hangs in, from the shoulders down
-    const len = K.len || (K.len = -Math.min(...f.capeY)), ds = len / N1, bq = f.body.quaternion, bp = f.body.position, low = !!f._roll; if (low) IB.copy(bq).invert();
+    const len = K.len || (K.len = -Math.min(...f.capeY)), ds = len / N1, bq = f.body.quaternion, bp = f.body.position, low = !!f._roll || !!f._fall || f._flat > 0; if (low) IB.copy(bq).invert();
     for (let j = 1; j <= N1 + 1; j++) { const u = Math.min(1, (j - 0.5) / N1), t = bend(u, 0.3 * c.A[0], 0.75 * c.A[0], 1.05 * c.A[1], 1.35 * c.A[2]), s = bend(u, 0.1 * c.S[0], 0.4 * c.S[0], 0.75 * c.S[1], 1.15 * c.S[2]); ZZ[j] = ZZ[j - 1] + Math.sin(t) * ds; XX[j] = XX[j - 1] + Math.sin(s) * ds; YY[j] = YY[j - 1] + Math.cos(t) * Math.cos(s) * ds; }
     for (let i = 0; i < p.count; i++) {
       const u = f.capeX[i] / K.w * 2, d = Math.max(0, -f.capeY[i]), jf = Math.min(N1, d / ds), j0 = Math.floor(jf), jt = jf - j0, Zd = ZZ[j0] + (ZZ[j0 + 1] - ZZ[j0]) * jt, Yd = YY[j0] + (YY[j0 + 1] - YY[j0]) * jt, Xd = XX[j0] + (XX[j0 + 1] - XX[j0]) * jt, g = Math.min(1, d / 0.22), s = g * g * (3 - 2 * g), t = u * K.wrap;
@@ -100,6 +100,7 @@ const Cloth = (() => {
       const x = lerp(x0, f.capeX[i] * (1 + d * 0.35), s) + Xd, y = y0 - Yd + (1 - s) * d * 0.06;
       P.set(x, y, lerp(z0, -K.z - 0.02 + f.capeX[i] * f.capeX[i] * 0.5, s) - Zd - Math.sin(ph - d * 5 + x * 4) * am * d * 2);
       if (d > 0.02) {
+        const W = f._press; if (W) { const ex = P.x - W.x, ey = P.y - W.y, al = Math.abs(ex * W.dx + ey * W.dy), ac = Math.abs(ex * W.dy - ey * W.dx), lim = W.z - Math.max(0, ac - W.w) * 1.1 - Math.max(0, al - W.half) * 1.6; if (P.z < lim) P.z = lim; } // (the weapon on the back holds the cloth down; stow.js)
         if (y > 0.9) P.z = Math.min(P.z, backAt(x, y) - K.off); out(P, Z1, ARMS, 0.012, 0.14);
         if (y < 1.16) { // over the skirt and the legs: those live below the turned upper body
           P.y -= WAIST; P.applyQuaternion(U).add(up); const R = reach(f, P.x, P.y, P.z); if (R && P.z < 0) { const need = Math.sqrt(Math.max(0, (R + 0.022) * (R + 0.022) - P.x * P.x)); if (-P.z < need) P.z = -need; } out(P, Z1, LEGS, 0.03, 0.3); P.sub(up).applyQuaternion(qi); P.y += WAIST;

@@ -1,5 +1,5 @@
 'use strict';
-// The skill tree page: pick any two weapons (or one of the four ready pairs), then spend 12 points in each weapon's tree.
+// The skill tree page: pick any two weapons (or one of the four ready pairs), then spend 19 points in each weapon's tree.
 // G.loadout[weapon] = the nodes learned, in order; the first three active skills are Q, R and F.
 const TreeUI = {
   tab: 0, slot: 0, hover: null, more: false, // tab = the weapon slot you are choosing for (1 or 2), slot = the skill key you are choosing for (Q, R, F)
@@ -39,17 +39,17 @@ const TreeUI = {
     el.innerHTML = `<div class="trI">${n.ic}</div><div><b>${n.n}</b><span class="trK">${kind}</span>${st}<div class="trD">${n.d}</div></div>`;
   },
   tree(w, t, ids) {
-    const T = TREES[w], X = [17, 50, 83], Y = FOCUS.on ? [24, 74, 74, 74] : [13, 38, 63, 88], spent = spentIn(w, ids, t); let lines = '', nodes = '';
-    const line = (a, b, on) => { lines += `<line x1="${X[a.c]}%" y1="${Y[a.r]}%" x2="${X[b.c]}%" y2="${Y[b.r]}%" class="${on ? 'on' : ''}"/>`; };
+    const T = TREES[w], X = (n) => (FOCUS.on ? [17, 50, 83][n.c] : 10 + 20 * n.x), Y = FOCUS.on ? [24, 74, 74, 74] : [9, 29, 49, 69, 89], row = (n) => (FOCUS.on ? n.r : n.y), spent = spentIn(w, ids, t); let lines = '', nodes = '';
+    const line = (a, b, on) => { lines += `<line x1="${X(a)}%" y1="${Y[row(a)]}%" x2="${X(b)}%" y2="${Y[row(b)]}%" class="${on ? 'on' : ''}"/>`; };
     const own = T.nodes.filter(n => n.t === t && nodeShown(n));
     for (const n of own) {
-      if (n.of) { const p = nodeOf(w, n.of); line(p, n, ids.includes(n.id)); }
-      if (n.cap) for (const p of own.filter(x => x.r === 2)) line(p, n, ids.includes(n.id) && ids.includes(p.id));
+      if (n.of) { const p = nodeOf(w, n.after || n.of); line(p, n, ids.includes(n.id)); }
+      if (n.cap) for (const p of own.filter(x => x.y === 3)) line(p, n, ids.includes(n.id) && ids.includes(p.id));
     }
     const sk = FOCUS.on ? this.three(w) : ids.filter(i => nodeOf(w, i).sk);
     for (const n of own) {
       const on = n.sk ? sk.includes(n.id) : ids.includes(n.id), can = !whyNot(w, ids, n), key = n.sk && on ? `<i>${'QRF'[sk.indexOf(n.id)]}</i>` : '';
-      nodes += `<div class="nd ${n.sk ? 'skill' : n.cap ? 'cap' : n.of ? 'upg' : 'pas'} ${on ? 'on' : can || (FOCUS.on && n.sk) ? 'can' : 'off'}${FOCUS.on && n.sk && sk[this.slot] === n.id ? ' cur' : ''}" data-id="${n.id}" style="left:${X[n.c]}%;top:${Y[n.r]}%"><div class="ndI">${n.ic}</div>${key}<span>${n.n}</span></div>`;
+      nodes += `<div class="nd ${n.sk ? 'skill' : n.cap ? 'cap' : n.of ? 'upg' : 'pas'} ${on ? 'on' : can || (FOCUS.on && n.sk) ? 'can' : 'off'}${FOCUS.on && n.sk && sk[this.slot] === n.id ? ' cur' : ''}" data-id="${n.id}" style="left:${X(n)}%;top:${Y[row(n)]}%"><div class="ndI">${n.ic}</div>${key}<span>${n.n}</span></div>`;
     }
     return `<div class="branch"><div class="brN">${T.names[t]}${FOCUS.on ? '' : `<em>${spent}</em>`}</div><div class="brA"><svg>${lines}</svg>${nodes}</div></div>`;
   },

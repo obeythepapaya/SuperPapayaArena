@@ -55,7 +55,7 @@ const SKILLFX = {
   ice_3: { col: 0xa8f0ff, pose: 'iFan', map: { ice: 'sk_shards' } },
   ice_6: { col: 0x60a8ff, pose: 'iTotem', map: { ice: 'sk_totem' } },
   ice_2: { col: 0xbfe8ff, pose: 'iShell', map: { ice: 'sk_shell' } },
-  ice_4: { col: 0x70c8ff, pose: 'iSlam', map: { ice: 'sk_hoar' } },
+  ice_4: { col: 0xbfe6ff, pose: 'iWind' },
   gaxe_0: { col: 0xff9a50, map: { charge: 'sk_axRun', heavySwing: 'sk_axCleave' } },
   gaxe_3: { col: 0xff7a50, map: { heavySwing: 'sk_axTurn' } },
   gaxe_5: { col: 0xff3a30, cue: 'sk_axUp', map: { heavySwing: 'sk_axFall' } },

@@ -45,15 +45,15 @@ function guardSpin(f) {
     events: [{ at: WHIRL.to, fn: () => { G.fx.ring(f.pos, WHIRL.r, 0x5ab4ff); G.fx.dust(f.pos); } }] });
   f.act.sk = sk;
 }
-function leapAct(f, o) {
-  return { kind: 'ability', grit: true, dur: 0.78, anim: 'leap', moveMul: 0, lockFace: true, range: o.dist + 1, dash: { dist: o.dist, from: 0.05, to: 0.56 }, events: [
-    { at: 0.06, fn: () => { f.vy = 7.5; } },
-    { at: 0.58, fn: () => { G.fx.ring(f.pos, o.r, o.color || 0xe0c080); G.fx.dust(f.pos); G.aoe(f, f.pos, o.r, o.dmg, Object.assign({ kind: 'melee' }, o.opts)); Sfx3(f, 'slam'); G.shakeAt(f, 0.3); } }] };
+function leapAct(f, o) { // (k = how long it takes: 1 = as usual, 0.85 = a tad faster)
+  const k = o.k || 1; return { kind: 'ability', grit: true, dur: 0.78 * k, anim: 'leap', moveMul: 0, lockFace: true, range: o.dist + 1, dash: { dist: o.dist, from: 0.05, to: 0.56 * k }, events: [
+    { at: 0.06, fn: () => { f.vy = 7.5 * k; } },
+    { at: 0.58 * k, fn: () => { G.fx.ring(f.pos, o.r, o.color || 0xe0c080); G.fx.dust(f.pos); G.aoe(f, f.pos, o.r, o.dmg, Object.assign({ kind: 'melee' }, o.opts)); Sfx3(f, 'slam'); G.shakeAt(f, 0.3); } }] };
 }
 // Straight up, a moment in the air, then down hard: `hit` runs as the blow lands. up = [start (s), speed], fall = when it comes down, at = the blow
 function jumpSlam(f, o) {
   let rose = false, fell = false;
-  f.startAct({ kind: 'ability', grit: true, dur: o.dur, anim: 'leap', moveMul: o.moveMul || 0, lockFace: true, range: o.range, dash: o.dist ? { dist: o.dist, from: o.up[0], to: o.at } : undefined, guide: { to: o.at }, snds: [swingSnd(o.at, 'heavySwing')],
+  f.startAct({ kind: 'ability', jump: true, grit: o.grit !== false, dur: o.dur, anim: 'leap', moveMul: o.moveMul || 0, lockFace: true, range: o.range, dash: o.dist ? { dist: o.dist, from: o.up[0], to: o.at } : undefined, guide: { to: o.at }, snds: [swingSnd(o.at, 'heavySwing')],
     update() {
       const s = f.act.t; if (!rose && s >= o.up[0]) { rose = true; f.vy = o.up[1]; f.yOff = Math.max(f.yOff, 0.01); G.fx.dust(f.pos); }
       if (!fell && s >= o.fall) { fell = true; f.vy = -16; }
@@ -70,7 +70,7 @@ const ahead = (f, d) => { const dir = fwd(f.yaw), c = f.chest(), p = f.pos.clone
   p.y = groundH(p.x, p.z); return p; };
 // Drags an enemy to arm's length of point p (harder the farther away it is)
 function dragTo(p, e, stop) {
-  if (e.has('defiant') || e.has('tomb')) return; const d = d2(p, e.pos); e.knock.set(0, 0, 0);
+  if (e.stands()) return; const d = d2(p, e.pos); e.knock.set(0, 0, 0);
   if (d > stop) e.knock.addScaledVector(new V3(p.x - e.pos.x, 0, p.z - e.pos.z).normalize(), (d - stop) * 5);
 }
 // Everybody within r who can be seen comes in to arm's length
@@ -80,10 +80,10 @@ WEAPONS.hammer = {
   desc: 'Slow, crushing blows. Earthshaker jumps and stuns everyone around you, Fault Line blows up the ground further and further out, Rampage flattens whoever is in front.',
   rmbText: 'Block',
   light(f) {
-    const s = [{ dmg: 160, wind: 0.26, dur: 0.66, anim: 'sweep' }, { dmg: 178, wind: 0.28, dur: 0.7, anim: 'chop' }][f.nextCombo(2)];
+    const s = [{ dmg: 165, wind: 0.26, dur: 0.66, anim: 'sweep' }, { dmg: 184, wind: 0.28, dur: 0.7, anim: 'chop' }][f.nextCombo(2)];
     f.startAct(meleeAct(f, Object.assign({ range: 3.0, arc: 100, lunge: 1 }, s)));
   },
-  heavy(f, c) { f.startAct(meleeAct(f, { kind: 'heavy', dmg: 230 + 85 * c, wind: 0.4, dur: 0.95, anim: 'chop', range: 3.1, arc: 80, lunge: 1.5, opts: { stun: 0.6 } })); },
+  heavy(f, c) { f.startAct(meleeAct(f, { kind: 'heavy', dmg: 200 + 66 * c, wind: 0.4, dur: 1.02, anim: 'chop', range: 3.1, arc: 80, lunge: 1.5, opts: { stun: 0.6 } })); },
   abilities: {
     q: { name: 'Earthshaker', cd: 16, icon: '🌋', desc: 'Jump up and come down on the ground with your whole weight: everyone within 4 m is stunned for 1.2 s.', ai: { min: 0, max: 3.8 },
       use(f) {
@@ -109,7 +109,7 @@ WEAPONS.hammer = {
 // The end of Lunging Cleave: a diagonal chop, down from the right shoulder, as soon as somebody is in reach (or at the end of the run)
 function cleave(f) {
   const sk = f.act && f.act.sk;
-  abSwing(f, { anim: 'cleave', wind: 0.19, dur: 0.58, range: 3.2, arc: 130, wide: [0.7, 0.7], lunge: 0.5, dmg: 165, grit: true, sound: 'heavySwing', opts: { slow: { mul: 0.6, t: 2.5 }, stagger: true } });
+  abSwing(f, { anim: 'cleave', wind: 0.19, dur: 0.72, range: 3.2, arc: 130, wide: [0.7, 0.7], lunge: 0.5, dmg: pc('gaxe', 120), grit: true, sound: 'heavySwing', opts: { stagger: true } });
   if (f.act) f.act.sk = sk;
 }
 // The gravity ball: flies to where you aimed and hangs there. p = its middle
@@ -126,7 +126,7 @@ function gravityBall(f) {
   const inside = () => G.enemiesOf(f).filter(e => e.alive && e.chest().distanceTo(p) < GRAV.r + e.radius && Phys.clear(p, e.chest()));
   const pop = () => {
     over = true; const was = G.curSkill; G.curSkill = sk; G.fx.gravPop(p, GRAV.r); Sfx3At(p, 'holePop');
-    for (const e of inside()) { if (!G.damage(f, e, 150, { kind: 'magic', stagger: true, knock: 0.01, unblockable: true }) || !e.alive || e.has('defiant') || e.has('tomb')) continue; dragTo(p, e, 0.5); const up = p.y - e.chest().y; if (up > 0.4) { e.vy = clamp(up * 3, 2.5, 7); e.yOff = Math.max(e.yOff, 0.05); } }
+    for (const e of inside()) { if (!G.damage(f, e, 150, { kind: 'magic', stagger: true, knock: 0.01, unblockable: true }) || !e.alive || e.stands()) continue; dragTo(p, e, 0.5); const up = p.y - e.chest().y; if (up > 0.4) { e.vy = clamp(up * 3, 2.5, 7); e.yOff = Math.max(e.yOff, 0.05); } }
     G.curSkill = was;
   };
   for (let t = 0.1; t < GRAV.life + 0.05; t += 0.1) G.later(fly + t, () => {
@@ -137,21 +137,22 @@ function gravityBall(f) {
 }
 // Reap: the axe shoots out low along the ground, as far as a roll goes, hooks everybody in front of you and drags them a few feet back, staggered.
 // It follows the ground, not the crosshair's height; somebody who is up in the air (a jump, a ledge) is not caught. A block saves you from the drag.
+const reapFar = (f) => (up(f, 'ax_barb') ? 8 : REAP.far);
 const REAP = { far: 5.8, back: 2, near: 1.6, at: 0.3, wide: 0.95, high: 0.75 };
 function reapPull(f) {
-  f.startAct({ kind: 'ability', grit: true, dur: 0.78, anim: 'reap', moveMul: 0.2, lockFace: true, range: REAP.far, guide: { to: REAP.at }, snds: [swingSnd(REAP.at, 'heavySwing')], events: [{ at: REAP.at, fn: () => {
+  f.startAct({ kind: 'ability', grit: true, dur: 0.86, anim: 'reap', moveMul: 0.2, lockFace: true, range: reapFar(f), guide: { to: REAP.at }, snds: [swingSnd(REAP.at, 'heavySwing')], events: [{ at: REAP.at, fn: () => {
     const d = fwd(f.yaw), len = Math.max(1, reapRoom(f, d)); G.fx.reap(f, d, len); let n = 0;
     for (const e of G.targets(f)) {
-      const x = e.pos.x - f.pos.x, z = e.pos.z - f.pos.z, along = x * d.x + z * d.z, side = Math.abs(x * d.z - z * d.x); if (along < -0.2 || along > REAP.far + e.radius || side > REAP.wide + e.radius) continue;
+      const x = e.pos.x - f.pos.x, z = e.pos.z - f.pos.z, along = x * d.x + z * d.z, side = Math.abs(x * d.z - z * d.x); if (along < -0.2 || along > reapFar(f) + e.radius || side > REAP.wide + e.radius) continue;
       if (!e.pylon && e.pos.y - groundH(e.pos.x, e.pos.z) > REAP.high) continue; if (Math.abs(e.pos.y - f.pos.y) > 2.5 || !Phys.los(f.pos, e.pos) || G.shielded(f, e)) continue;
-      const near = Math.hypot(x, z); if (G.damage(f, e, 120, { kind: 'melee', stagger: true })) { n++; if (e.alive && !e.pylon && !e.blocking) dragTo(f.pos, e, Math.max(REAP.near, near - REAP.back)); }
+      const near = Math.hypot(x, z); if (G.damage(f, e, pc('gaxe', 90), { kind: 'melee', stagger: true })) { n++; if (e.alive && !e.pylon && !e.blocking) dragTo(f.pos, e, up(f, 'ax_barb') ? REAP.near : Math.max(REAP.near, near - REAP.back)); }
     }
     if (n) G.shakeAt(f, 0.2);
   } }] });
   return true;
 }
 // how far the axe can slide before a wall stops it
-function reapRoom(f, d) { for (let l = 0.8; l <= REAP.far; l += 0.3) if (!Phys.los(f.pos, new V3(f.pos.x + d.x * l, groundH(f.pos.x + d.x * l, f.pos.z + d.z * l), f.pos.z + d.z * l))) return l; return REAP.far; }
+function reapRoom(f, d) { const far = reapFar(f); for (let l = 0.8; l <= far; l += 0.3) if (!Phys.los(f.pos, new V3(f.pos.x + d.x * l, groundH(f.pos.x + d.x * l, f.pos.z + d.z * l), f.pos.z + d.z * l))) return l; return far; }
 WEAPONS.gaxe = {
   id: 'gaxe', name: 'Great Axe', role: 'Reaver', pref: 2.2, atk: 3.1, rmb: 'block', hpMul: 1.22, speed: 1.03, icon: '🪓', color: '#d0a070',
   desc: 'Wide sweeps that hit groups. Lunging Cleave closes the gap, Vortex holds enemies in a ball in the air and Reaping Hook rakes them back to you.',
@@ -160,11 +161,11 @@ WEAPONS.gaxe = {
     const s = [{ dmg: 105, anim: 'sweep' }, { dmg: 110, anim: 'sweep2' }, { dmg: 135, wind: 0.23, dur: 0.6, anim: 'chop', lunge: 1.6 }][f.nextCombo(3)];
     f.startAct(meleeAct(f, Object.assign({ wind: 0.17, dur: 0.49, lunge: 1.2, range: 3.1, arc: 140 }, s)));
   },
-  heavy(f, c) { f.startAct(meleeAct(f, { kind: 'heavy', dmg: 180 + 70 * c, wind: 0.3, dur: 0.8, anim: 'sweep', range: 3.2, arc: 160, opts: { knock: 2 } })); },
+  heavy(f, c) { f.startAct(meleeAct(f, { kind: 'heavy', dmg: 131 + 44 * c, wind: 0.3, dur: 0.8, anim: 'sweep', range: 3.2, arc: 160, lunge: 1.3, opts: { knock: 2 } })); },
   abilities: {
     q: { name: 'Lunging Cleave', cd: 13, icon: '➤', desc: 'Run up to 8 m with the axe trailing behind you, then chop down diagonally through everyone in front, slowing them by 40%.', ai: { min: 3, max: 9 },
       use(f) {
-        let t0 = false; const go = () => { if (t0 || !f.act) return; t0 = true; if (f.act.dash) f.act.dash.stopped = true; f.act.then = { at: 0, fn: () => cleave(f) }; };
+        let t0 = false; const p0 = f.pos.clone(), go = () => { if (t0 || !f.act) return; t0 = true; f._ran = d2(p0, f.pos); if (f.act.dash) f.act.dash.stopped = true; f.act.then = { at: 0, fn: () => cleave(f) }; };
         f.startAct({ kind: 'ability', grit: true, dur: 0.6, anim: 'dash', moveMul: 0, lockFace: true, range: 9, dash: { dist: 8, from: 0, to: 0.46 }, update() { if (f.act.t > 0.03 && G.firstEnemyNear(f, 2.2, 130)) go(); }, events: [{ at: 0.47, fn: go }] });
         Sfx3(f, 'charge'); return true;
       } },
@@ -190,7 +191,7 @@ WEAPONS.gsword = {
     const s = [{ dmg: 105, anim: 'sweep' }, { dmg: 110, anim: 'sweep2' }, { dmg: 140, wind: 0.21, dur: 0.56, anim: 'chop', lunge: 1.6 }][f.nextCombo(3)];
     f.startAct(meleeAct(f, Object.assign({ wind: 0.16, dur: 0.45, lunge: 1, range: 3.2, arc: 120 }, s)));
   },
-  heavy(f, c) { f.startAct(meleeAct(f, { kind: 'heavy', dmg: 190 + 70 * c, wind: 0.32, dur: 0.82, anim: 'chop', range: 3.3, arc: 90, lunge: 1.8 })); },
+  heavy(f, c) { f.startAct(meleeAct(f, { kind: 'heavy', dmg: 131 + 44 * c, wind: 0.32, dur: 0.82, anim: 'chop', range: 3.3, arc: 90, lunge: 1.8 })); },
   abilities: {
     q: { name: 'Rising Crash', cd: 14, icon: '⤴', desc: 'Leap 5 m and crash down, hitting and slowing everyone where you land.', ai: { min: 3, max: 6.5 },
       use(f) { f.startAct(leapAct(f, { dist: 5.5, r: 2.7, dmg: 180, color: 0xd8e4ff, opts: { slow: { mul: 0.6, t: 2.5 } } })); return true; } },
@@ -218,11 +219,11 @@ const CAST_WAIT = { quick: 0.92, hard: 1.15 }, castMode = (f) => f.wid === 'fire
 const shotWaits = (f) => axeMode(f) || castMode(f);
 function castWait(f, hard, c) { // true = not yet
   if (f.axeCd > 0) { if (f.axeCd < 0.25 && (hard || !(f.isPlayer || f.human))) f.ibuf = { type: hard ? 'heavy' : 'light', arg: c, until: G.time + f.axeCd + 0.05 }; return true; }
-  f.axeCd = hard ? CAST_WAIT.hard : CAST_WAIT.quick; return false;
+  f.axeCd = hard ? CAST_WAIT.hard : CAST_WAIT.quick; f._cdHard = !!hard; return false;
 }
 function axeThrow(f, c) {
   if (f.axeCd > 0) { if (f.axeCd < 0.25 && (c || !(f.isPlayer || f.human))) f.ibuf = { type: c ? 'heavy' : 'light', arg: (c - 0.4) / 0.6, until: G.time + f.axeCd + 0.05 }; return; } // (a hard throw let go a little early goes as soon as it can)
-  f.axeCd = c ? AXE_WAIT.hard : AXE_WAIT.quick;
+  f.axeCd = c ? AXE_WAIT.hard : AXE_WAIT.quick; f._cdHard = !!c;
   const at = c ? 0.1 : 0.07;
   f.startAct({ kind: c ? 'heavy' : 'light', dur: c ? 0.52 : 0.44, anim: 'thAxe', moveMul: 0.65, lockFace: true, range: 20, events: [{ at, fn: () => {
     G.projectile(f, { speed: 34 + 9 * c, dmg: 72 + 78 * c, radius: 0.3, life: 2.4, cross: true, gravity: 3.3 - 1.6 * c, color: 0xd6dbe2, model: 'axe', opts: { kind: 'ranged', heavy: c > 0 } }); Sfx3(f, 'javelin', 0.8);
@@ -234,10 +235,10 @@ WEAPONS.hatchet = {
   rmbText: 'Block',
   light(f) {
     if (f.has('axegrip') && f.rmb) return axeThrow(f, 0);
-    const s = [{ dmg: 70, anim: 'slash' }, { dmg: 70, anim: 'slash2' }, { dmg: 75, anim: 'slash' }, { dmg: 100, anim: 'chop', wind: 0.15, dur: 0.42 }][f.nextCombo(4)];
+    const s = [{ dmg: 78, anim: 'slash' }, { dmg: 78, anim: 'slash2' }, { dmg: 84, anim: 'slash' }, { dmg: 108, anim: 'chop', wind: 0.15, dur: 0.42 }][f.nextCombo(4)];
     f.startAct(meleeAct(f, Object.assign({ wind: 0.1, dur: 0.3, lunge: 0.9, range: 2.4, arc: 100, moveMul: 0.5 }, s)));
   },
-  heavy(f, c) { if (f.has('axegrip') && f.rmb) return axeThrow(f, 0.4 + 0.6 * c); f.startAct(meleeAct(f, { kind: 'heavy', dmg: 150 + 50 * c, wind: 0.22, dur: 0.6, anim: 'slash', range: 2.5, arc: 90, lunge: 2 })); },
+  heavy(f, c) { if (f.has('axegrip') && f.rmb) return axeThrow(f, 0.4 + 0.6 * c); f.startAct(meleeAct(f, { kind: 'heavy', dmg: 98 + 32 * c, wind: 0.22, dur: 0.66, anim: 'slash', range: 2.5, arc: 90, lunge: 2 })); },
   abilities: {
     q: { name: 'Bloodrage', cd: 20, icon: '🩸', desc: 'Let the beast out: for 8 s you glow red, deal +20% damage, run 20% faster and heal a little every second.', ai: { min: 0, max: 8 },
       use(f) {
@@ -451,13 +452,13 @@ WEAPONS.ice = {
   heavy(f, c) {
     if (castWait(f, 1, c)) return;
     f.startAct({ kind: 'heavy', dur: 0.6, anim: 'palm', moveMul: 0.4, lockFace: true, range: 28, events: [{ at: 0.2, fn: () => {
-      shot(f, { speed: 30, dmg: 130 + 60 * c, radius: 0.5, scale: 1.7, color: 0x8fd8ff, color2: 0xffffff, opts: { slow: { mul: 0.65, t: 2 }, kind: 'magic' } }); Sfx3(f, 'ice');
+      shot(f, { speed: 30, dmg: 127 + 41 * c, radius: 0.5, scale: 1.7, color: 0x8fd8ff, color2: 0xffffff, opts: { slow: { mul: 0.65, t: 2 }, kind: 'magic' } }); Sfx3(f, 'ice');
     } }] });
   },
   abilities: {
     q: { name: 'Rime Path', cd: 13, mana: 25, icon: '🧊', desc: 'Kneel with your hand on the ground: ice digs forward under it, up to 13 m. Press again to pull it up wherever it is: one huge spike, 250 damage, throws enemies up, staggers them even through grit and roots them. You stay where you are until it stands. By itself it comes up at the end of the way or at a wall. Getting hit out of it stops the ice.', ai: { min: 0.5, max: 11 },
       use: (f) => moleStart(f),
-      follow: { early: true, wait: 0.1, name: 'Pull up the spike', icon: '🗻', win: 1.6, max: 99, hold: (f) => moleNear(f), use: (f) => moleUp(f) } },
+      follow: { early: true, quick: true, wait: 0.1, name: 'Pull up the spike', icon: '🗻', win: 1.6, max: 99, hold: (f) => moleNear(f), use: (f) => moleUp(f) } },
     r: { name: 'Blizzard Field', cd: 18, mana: 30, icon: '🌨', desc: 'A storm of ice for 5 s at the target spot, 7 m to every side: enemies inside are damaged and slowed by half.', ai: { min: 3, max: 16 },
       use(f) {
         const p = f.getAimGround(16);
@@ -503,22 +504,22 @@ WEAPONS.void = {
     if (f.has('voidblade')) {
       f.startAct({ kind: 'heavy', dur: 0.65, anim: 'thrust', moveMul: 0.3, lockFace: true, range: 3.3, dash: { dist: 2.4, from: 0, to: 0.28 }, events: [{ at: 0.24, fn: () => {
         G.fx.slash(f, 3.3, 70, 0xb080ff); Sfx3(f, 'riftThrust');
-        G.melee(f, 3.3, 70, 170 + 60 * c, { kind: 'melee', heavy: true }, () => G.heal(f, f, 40));
+        G.melee(f, 3.3, 70, 131 + 44 * c, { kind: 'melee', heavy: true }, () => G.heal(f, f, 35));
       } }] });
       return;
     }
     if (castWait(f, 1, c)) return;
     f.startAct({ kind: 'heavy', dur: 0.6, anim: 'palm', moveMul: 0.4, lockFace: true, range: 24, events: [{ at: 0.2, fn: () => {
-      shot(f, { speed: 27, dmg: 140 + 60 * c, radius: 0.5, scale: 1.7, color: 0xa060ff, color2: 0x301050 }); Sfx3(f, 'voidcast');
+      shot(f, { speed: 27, dmg: 127 + 41 * c, radius: 0.5, scale: 1.7, color: 0xa060ff, color2: 0x301050 }); Sfx3(f, 'voidcast');
     } }] });
   },
   abilities: {
     q: { name: 'Rift Blade', cd: 20, mana: 25, icon: '🗡', desc: 'Your attacks become sword cuts of void energy that heal you for part of the damage, and right mouse blocks. Holding it costs no mana. It stays until a skill takes you down to 0 mana: with the blade out you can cast even without enough mana, but that empties you and the blade is gone. Press again to put it away and shoot again: the cooldown starts when the blade is gone.', ai: { min: 0, max: 12 },
       use(f) { f.addStatus('voidblade', 9999); G.fx.ring(f.pos, 1.5, 0xb080ff); Sfx3(f, 'voidcast'); return true; } },
-    r: { name: 'Withering Orb', cd: 14, mana: 25, icon: '🟣', desc: 'A huge slow orb that goes out about 11 m in a straight line, through enemies, slopes, walls and blocks: each one is slowed and takes 20% more damage for 6 s. It leaves the moment you cast it, comes back green to the spot where you cast it and sinks into the ground there: a 6.5 m pool that heals only you and your team by 32 a second for 4.5 s. Press again to blow it up early (4 m, 120 damage), or to drop the pool where the green orb is.', ai: { min: 3, max: 18 },
+    r: { name: 'Withering Orb', cd: 14, mana: 25, icon: '🟣', desc: 'A huge slow orb that flies about 11 m where you look, up or down too. It goes through enemies and blocks: each one is slowed and takes 20% more damage for 6 s. Ground and walls stop it: it sticks there until its time is up. Then it comes back green to the spot where you cast it and sinks into the ground: a 6.5 m pool that heals only you and your team by 32 a second for 4.5 s. Press again to blow it up early (4 m, 120 damage), or to drop the pool where the green orb is.', ai: { min: 3, max: 18 },
       use(f) {
         f.startAct({ kind: 'ability', dur: 0.4, anim: 'stabX', moveMul: 0.3, lockFace: true, range: 20, events: [{ at: 0, fn: () => {
-          const d = new V3(f.aimDir.x, 0, f.aimDir.z); if (d.lengthSq() < 1e-4) d.copy(fwd(f.yaw)); shot(f, { dir: d.normalize(), model: 'orb', back: true, speed: ORB.speed, dmg: 95, radius: ORB.hit, life: 6, pierce: true, scale: 4, color: 0x8040e0, color2: 0x200838, opts: { rend: 6, slow: { mul: 0.7, t: 2 }, kind: 'magic', unblockable: true } }); Sfx3(f, 'voidcast');
+          const lane = orbLane(f); shot(f, { lane, from: lane.hand, dir: lane.dir, model: 'orb', back: true, speed: ORB.speed, dmg: 95, radius: ORB.hit, life: 6, pierce: true, scale: 4, color: 0x8040e0, color2: 0x200838, opts: { rend: 6, slow: { mul: 0.7, t: 2 }, kind: 'magic', unblockable: true } }); Sfx3(f, 'voidcast');
         } }] });
         return true;
       } },

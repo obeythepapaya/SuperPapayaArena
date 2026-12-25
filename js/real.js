@@ -18,10 +18,24 @@ const Real = (() => {
   const HALF = (() => { try { return ['1', '2'].includes(String(JSON.parse(localStorage.getItem('emberfall.settings') || '{}').gfx)); } catch (e) { return false; } })();
   const half = (t) => { const i = t.image, c = document.createElement('canvas'); c.width = i.width >> 1; c.height = i.height >> 1; c.getContext('2d').drawImage(i, 0, 0, c.width, c.height); t.image = c; };
   const tex = (url, srgb) => new Promise((ok, no) => TXT.load(url, t => { if (HALF && t.image.width > 512) half(t); t.flipY = false; t.anisotropy = 4; t.encoding = srgb ? THREE.sRGBEncoding : THREE.LinearEncoding; ok(t); }, undefined, no));
+  // the greatsword came with its last inch bent over sideways like a hook: that inch is turned forward again into a short straight point
+  function point(g) {
+    const p = g.attributes.position, n = g.attributes.normal; for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i); if (z < 1.88 || (z < 1.9 && x < 0.012)) continue; const u = clamp(x / 0.17, 0, 1), k = 0.32 * (1 - u); p.setXYZ(i, -(z - 1.915 - 0.025 * u) * k, p.getY(i) * (1 - u), 1.888 + 0.02 * u); if (n) n.setXYZ(i, -n.getZ(i), n.getY(i), n.getX(i)); }
+    p.needsUpdate = true; if (n) n.needsUpdate = true; g.computeBoundingBox(); g.computeBoundingSphere();
+  }
+  // the skin of the neck runs out in loose flaps over the armor: what lies under or outside the collar (below) is taken off; braids and helmets stay
+  const skinAt = (k) => { const c = document.createElement('canvas'), w = c.width = c.height = 256, x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(k.image, 0, 0, w, w); const d = x.getImageData(0, 0, w, w).data; return (u, v) => d[(Math.min(255, Math.max(0, v * w | 0)) * w + Math.min(255, Math.max(0, u * w | 0))) * 4 + 1] > 60; };
+  function neck(g, name, skin) {
+    const p = g.attributes.position, u = g.attributes.uv, I = g.index.array, bare = /^h(sn|gs)/.test(name), off = new Uint8Array(p.count);
+    // off: 1 = under the collar, 2 = a flap standing out around it (one such corner is enough)
+    for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), r = Math.hypot(x, z - 0.015); if (name[0] === 'b') { off[i] = y > 1.625 && z < 0 && Math.abs(x) < 0.18 && r > 0.07 ? 2 : 0; continue; }
+      const mine = bare ? r < 0.14 && z < 0.07 : skin(u.getX(i), u.getY(i)); off[i] = !mine ? 0 : (y < 1.688 && r > 0.086) || (y < 1.75 && z < 0.045 && r > 0.094) ? 2 : y < 1.688 ? 1 : 0; }
+    const J = []; for (let i = 0; i < I.length; i += 3) { const a = off[I[i]], b = off[I[i + 1]], c = off[I[i + 2]]; if ((a && b && c) || a === 2 || b === 2 || c === 2) continue; J.push(I[i], I[i + 1], I[i + 2]); } g.setIndex(new THREE.BufferAttribute(new I.constructor(J), 1));
+  }
   // -> { geo: [near, far], c, n, m, k } once it is there; asked for twice, loaded once
   function load(name) {
     if (files[name]) return files[name].wait; const e = files[name] = { ready: null }, get = (tries) => Promise.all([fetch(`models/${name}.bin?v=${V}`).then(r => { if (!r.ok) throw new Error(name); return r.arrayBuffer(); }), ...['c', 'n', 'm', 'k'].map((s, i) => tex(`models/${name}_${s}.webp?v=${V}`, i === 0))]).catch(x => { if (tries > 0) return new Promise(r => setTimeout(r, 900)).then(() => get(tries - 1)); throw x; });
-    return (e.wait = get(3).then(([b, c, n, m, k]) => { const dv = new DataView(b), raw = new Uint8Array(b), [g, q] = mesh(dv, raw, 8), [g2] = mesh(dv, raw, q); return (e.ready = { geo: [g, g2], c, n, m, k }); }));
+    return (e.wait = get(3).then(([b, c, n, m, k]) => { const dv = new DataView(b), raw = new Uint8Array(b), [g, q] = mesh(dv, raw, 8), [g2] = mesh(dv, raw, q); if (name === 'w_gsword') { point(g); point(g2); } if (/^(h|b_mage)/.test(name)) { const sk = skinAt(k); neck(g, name, sk); neck(g2, name, sk); } return (e.ready = { geo: [g, g2], c, n, m, k }); }));
   }
   // ---- the material: color, normals, shade, smoothness, metal; the marked places take their dye ----
   const WHITE = (() => { const t = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); t.needsUpdate = true; return t; })(), BLACK = (() => { const t = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); t.needsUpdate = true; return t; })(), FLAT = (() => { const t = new THREE.DataTexture(new Uint8Array([128, 128, 255, 255]), 1, 1); t.needsUpdate = true; return t; })();
@@ -96,6 +110,20 @@ if (Real.on) {
     const cape = new THREE.Mesh(new THREE.PlaneGeometry(w, h, 10, 14).translate(0, -h / 2, 0), m); f.capeC = { w, off, x: 0.17, y: 1.66, drop: 0.035, z: 0.125 + off, side: 0.098 + off, wrap: 1.1, ...o };
     cape.castShadow = true; cape.frustumCulled = false; up.add(cape); f.cape = cape; const q = cape.geometry.attributes.position; f.capeX = []; f.capeY = []; for (let i = 0; i < q.count; i++) { f.capeX.push(q.getX(i)); f.capeY.push(q.getY(i)); }
   }
+  // ---- the collar: cloth wound around the neck, tucked into the armor. The skin of the neck ends in a torn edge there, seen as soon as the back bends (user, 2026-12-24)
+  //   rings from the bottom up: height, half width, half depth, middle (front +), how much it follows the head
+  const RINGS = [[1.585, 0.1, 0.084, 0.0, 0], [1.62, 0.107, 0.095, 0.002, 0.03], [1.645, 0.104, 0.098, 0.006, 0.08], [1.662, 0.1, 0.098, 0.01, 0.14], [1.678, 0.092, 0.092, 0.013, 0.2], [1.694, 0.093, 0.093, 0.016, 0.28], [1.71, 0.088, 0.089, 0.019, 0.38], [1.724, 0.085, 0.087, 0.021, 0.46], [1.734, 0.079, 0.081, 0.022, 0.52], [1.73, 0.07, 0.072, 0.022, 0.52], [1.7, 0.066, 0.068, 0.018, 0.34]], collars = {};
+  function collarGeo(fe) {
+    if (collars[fe]) return collars[fe]; const n = 28, P = [], U = [], SI = [], SW = [], I = [], iC = Human.D.bones.indexOf('chest'), iH = Human.D.bones.indexOf('head'), s = fe ? 0.92 : 1;
+    RINGS.forEach(([y, rx, rz, z0, h], r) => { for (let i = 0; i <= n; i++) { const a = i / n * TAU, c = Math.cos(a), q = Math.sin(a), wind = r > 1 && r < 9 ? 1 + 0.035 * Math.sin(a * 2 + r * 1.9) + 0.02 * Math.sin(a * 5 + r * 2.7) : 1; P.push(q * rx * s * wind, y - (r > 1 ? 0.012 * c : 0) + (r > 1 && r < 9 ? 0.004 * Math.sin(a * 3 + r) : 0), z0 + c * rz * s * wind + 0.035 * h); U.push(i / n * 5, r * 0.22); SI.push(iC, iH, 0, 0); SW.push(1 - h, h, 0, 0); if (i < n && r < RINGS.length - 1) { const o = r * (n + 1) + i; I.push(o, o + 1, o + n + 1, o + 1, o + n + 2, o + n + 1); } } });
+    const g = new THREE.BufferGeometry(); g.setIndex(I); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('skinIndex', new THREE.Uint8BufferAttribute(SI, 4)); g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(SW, 4)); g.computeVertexNormals();
+    { const N = g.attributes.normal; for (let r = 0; r < RINGS.length; r++) { const a = r * (n + 1), b = a + n, v = [0, 1, 2].map(k => N.array[a * 3 + k] + N.array[b * 3 + k]), l = Math.hypot(...v) || 1; for (const i of [a, b]) N.setXYZ(i, v[0] / l, v[1] / l, v[2] / l); } } // (no seam at the front)
+    g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 2.4); return (collars[fe] = g);
+  }
+  function collar(f, color) {
+    const m = new THREE.MeshStandardMaterial({ map: Tex.cloth(), bumpMap: Tex.cloth(), bumpScale: 0.0016, roughness: 0.95, metalness: 0, side: THREE.DoubleSide, envMapIntensity: 0.5 }); m.color.copy(color); f.mats.push(m); f.fxMats.push(m);
+    const g = collarGeo(f.look.body === 1 ? 1 : 0); [0, 1].forEach(i => { const q = new THREE.SkinnedMesh(g, m); q.castShadow = q.receiveShadow = true; q.bind(f.skel, new THREE.Matrix4()); q.layers.mask = i ? 0 : 1; f.group.add(q); f.skins[i].push(q); }); f._near = undefined;
+  }
   const CAPE = { knight: [0.5, 1.08, 0.075, { x: 0.18, y: 1.665 }], raider: [0.44, 0.86, 0.1, { y: 1.56, z: 0.2, side: 0.15 }], ranger: [0.44, 0.92, 0.07, { y: 1.645 }], mage: [0.46, 1.0, 0.07, { y: 1.65 }], rogue: [0.42, 0.74, 0.07, { y: 1.645 }] };
   Fighter.prototype.buildReal = function (kit, kind) {
     const { body, up, tc, leather, armor, cloth, cloth2, skin } = kit, main = this.wids[0], KN = kind === 'knight', MG = kind === 'mage', sk = this.look.skin !== 'std' ? SKINS[this.look.skin] : null;
@@ -105,6 +133,7 @@ if (Real.on) {
     const dye = { team, tone, hair: Real.lin(HAIRS[this.look.hair]), armor: sk && sk.armor != null ? Real.lin(sk.armor) : null, leather: sk && sk.leather != null ? Real.lin(sk.leather) : null };
     if (Real.set(this)) { const g = Real.lin(sk.fx).multiplyScalar(1.7); dye.armor = dye.leather = null; dye.glow = g; kind = 'knight'; }
     Real.names(this).forEach((n) => Real.put(this, n, Real.material(this, dye)));
+    if (!Real.set(this)) collar(this, kind === 'ranger' || MG ? team.clone() : Real.lin(kind === 'raider' ? 0x5a4130 : 0x534b45));
     const [w, h, off, o] = CAPE[kind]; cloak(this, up, w, h, off, o, team, Real.lin(MG ? el : sk && sk.gold != null ? sk.gold : 0xa98444));
   };
   // what the menu fetches: first what you wear yourself, then what everybody else may come in

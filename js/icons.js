@@ -75,10 +75,10 @@ const SkillArt = (() => {
     'Parting Throw': put(axe(), 46, 23, 40, 0.62) + speed([[33, 58, 45, 55], [36, 49, 46, 47]], C.gold, 3) + man(C.you, [[13, 13], [18, 23], [20, 38], [26, 18], [33, 13], [11, 31], [5, 25], [28, 43], [28, 54], [14, 47], [7, 54]]),
     'Blight Throw': put(skull(C.green), 27, 26, 0, 1.08) + put(heart(C.red), 46, 46, 0, 1.02) + draw(line('M34 58L59 35', C.white, 4.500, 2)),
     // ---------------- spear
-    'Hurl Spear': speed([[3, 40, 14, 29], [25, 62, 36, 51]], C.gold, 3) + put(spear(), 22, 32, 45, 0.7) + put(spear(), 38, 34, 45, 0.98),
+    'Hurl Spear': man(C.you, [[31, 25], [27, 33], [23, 45], [16, 27], [20, 16], [39, 34], [49, 29], [35, 50], [38, 61], [15, 53], [5, 60]]) + put(spear(), 33, 12, 74, 0.92), // (somebody throwing it)
     'Low Spin': draw(shape('M5 44C5 58 59 58 59 44C63 64 1 64 5 44Z', C.gold), shape('M59 44L64 53L52 53Z', C.gold, 1.800)) + put(spear(), 32, 27, 180, 0.86),
     'Spear Wheel': spin(C.gold, 26, 7) + put(spear(), 32, 32, 45, 0.92),
-    'Spear Rush': draw(star(51, 13, 8, 13, 6, C.yellow, 2)) + speed([[4, 40, 20, 24], [24, 60, 40, 44], [3, 54, 9, 48]], C.white, 3.500) + put(spear(), 31, 33, 45, 1.02),
+    'Spear Rush': speed([[2, 22, 14, 22], [1, 33, 9, 33], [4, 53, 20, 53]], C.white, 3.500) + man(C.you, [[37, 24], [31, 30], [19, 37], [36, 38], [43, 33], [29, 41], [33, 38], [11, 42], [3, 48], [14, 46], [8, 56]]) + put(spear(), 38, 34, 78, 0.86), // (flying behind the point)
     'Rending Flurry': put(spear(), 21, 29, -27, 0.86) + put(spear(), 43, 29, 27, 0.86) + put(spear(), 32, 29, 0, 0.94) + draw(line('M26 48H38', C.gold, 5, 2)),
     'Pole Vault': draw(line('M4 60H60', C.gold, 3.500)) + put(spear(), 21, 33, 201, 0.92) + man(C.you, [[19, 9], [25, 18], [36, 24], [17, 20], [15, 28], [21, 25], [18, 34], [47, 24], [59, 27], [44, 32], [40, 42]], 0.95),
     // ---------------- sword and shield
@@ -124,7 +124,7 @@ const SkillArt = (() => {
   const make = (name, wid) => `<svg class="ski" viewBox="0 0 64 64" stroke-linecap="round" stroke-linejoin="round"><rect width="64" height="64" rx="7" fill="${FIELD[wid] || '#2a2420'}"/>${A[name]}</svg>`;
   for (const w in WEAPONS) for (const a of new Set([...(WEAPONS[w].pool || []), ...Object.values(WEAPONS[w].abilities || {})])) if (A[a.key]) a.icon = make(a.key, w);
   for (const w in TREES) for (const n of TREES[w].nodes) if (n.sk) n.ic = n.sk.icon;
-  const again = { 'Steadfast Guard': 'Reaping Dash', 'Rime Path': 'Rime Path', 'Flamethrower': 'stop' };
+  const again = { 'Steadfast Guard': 'Reaping Dash', 'Rime Path': 'Rime Path', 'Flamethrower': 'stop', 'Hoarfrost Burst': 'stop' };
   for (const n of ['gsword', 'ice', 'fire']) for (const a of WEAPONS[n].pool) if (a.follow && again[a.key]) a.follow.icon = make(again[a.key], n);
   return { A, make, FIELD };
 })();

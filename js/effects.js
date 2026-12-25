@@ -1,6 +1,10 @@
 'use strict';
 // Short-lived visual effects. Everything fades and is removed by update().
-const GLOW = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <premultiplied_alpha_fragment>', 'gl_FragColor = vec4(gl_FragColor.rgb * gl_FragColor.a * uGlowK, gl_FragColor.a * 0.7);').replace('void main() {', 'uniform float uGlowK;\nvoid main() {'); sh.uniforms.uGlowK = Gfx.GLOWK; };
+// Whatever hangs in the air between the camera and your fighter fades away, so no blast ever hides the enemy from you (New World's fights drown in their own effects). uNearK = up to how far (m), follows the camera
+const NEARK = { value: 2.5 }, NEARF = 'gl_FragColor.a *= smoothstep(uNearK * 0.25, uNearK, 1.0 / gl_FragCoord.w); ';
+const PLAIN = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <premultiplied_alpha_fragment>', NEARF + '\n#include <premultiplied_alpha_fragment>').replace('void main() {', 'uniform float uNearK;\nvoid main() {'); sh.uniforms.uNearK = NEARK; };
+const PLAINKEY = () => 'nearplain';
+const GLOW = (sh) => { sh.uniforms.uNearK = NEARK; sh.fragmentShader = sh.fragmentShader.replace('#include <premultiplied_alpha_fragment>', NEARF + 'gl_FragColor = vec4(gl_FragColor.rgb * gl_FragColor.a * uGlowK, gl_FragColor.a * 0.7);').replace('void main() {', 'uniform float uGlowK, uNearK;\nvoid main() {'); sh.uniforms.uGlowK = Gfx.GLOWK; };
 const GLOWKEY = () => 'glow';
 class Effects {
   constructor(scene) {
@@ -10,7 +14,7 @@ class Effects {
   }
   mat(color, op, additive) {
     const m = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: op ?? 1, depthWrite: false, side: THREE.DoubleSide });
-    if (additive === false) return m;
+    if (additive === false) { m.onBeforeCompile = PLAIN; m.customProgramCacheKey = PLAINKEY; return m; }
     // a glow that keeps its color on a bright floor: it adds light, but also covers most of what is behind it (plain adding turned every spell white)
     m.color.convertSRGBToLinear(); // (so orange stays orange on screen)
     m.toneMapped = false; m.premultipliedAlpha = true; m.blending = THREE.CustomBlending; m.blendSrc = THREE.OneFactor; m.blendDst = THREE.OneMinusSrcAlphaFactor;
@@ -68,6 +72,7 @@ class Effects {
   add(m, life, upd, ownGeo) { this.scene.add(m); this.list.push({ m, life, max: life, upd, own: ownGeo }); return m; }
   kill(e) { this.scene.remove(e.m); e.m.traverse(o => { if (o.material && !o.material.userData.keep) o.material.dispose(); if (e.own && o.geometry && !o.geometry.userData.keep) o.geometry.dispose(); }); }
   update(dt) {
+    { const p = typeof G !== 'undefined' && G.player, c = typeof camera !== 'undefined' && camera; if (p && c) NEARK.value = clamp(Math.hypot(c.position.x - p.pos.x, c.position.y - p.pos.y - 1.3, c.position.z - p.pos.z) * 0.72, 0.5, 4); }
     for (let i = this.list.length - 1; i >= 0; i--) {
       const e = this.list[i]; e.life -= dt;
       const p = 1 - Math.max(0, e.life) / e.max;
@@ -115,6 +120,7 @@ class Effects {
     else if (an === 'slash2') { tilt = alt ? 0.4 : -0.4; dir = alt ? 1 : -1; }
     else if (an === 'chop' || an === 'leap' || an === 'drop' || an === 'cast2') { tilt = Math.PI / 2; dir = 1; y = 1.25; r = Math.min(range, 2.4); arc = Math.max(arc, 110); }
     else if (an === 'sweep') { tilt = 0.08; y = 0.5; dir = alt ? 1 : -1; }
+    else if (an === 'shswipe') { this.arcSweep(f, range, 150, 0xffd890, 0.12, -1, 1.25, true); tilt = 0.12; dir = -1; y = 1.05; arc = 130; }
     else if (an === 'parry' || an === 'bash') { tilt = 0.2; dir = -1; }
     this.arcSweep(f, r, arc, color || 0xffffff, tilt, dir, y, heavy);
   }
@@ -292,11 +298,25 @@ class Effects {
     const from = f.tipPos();
     while (this.flameAcc > 1) {
       this.flameAcc -= 1;
-      const v = fwd(f.yaw + rand(-0.32, 0.32)).multiplyScalar(rand(8, 12)); v.y = f.aimDir.y * 8 + rand(-0.6, 1.2);
+      const v = fwd(f.yaw + rand(-0.32, 0.32)).multiplyScalar(rand(8, 12) * ((f.act && f.act.far) || 1)); v.y = f.aimDir.y * 8 + rand(-0.6, 1.2);
       const color = pick([0xff7a1a, 0xffb040, 0xff4a00, 0xffe08a]);
       const m = new THREE.Mesh(this.sph, this.mat(color, 0.9)); m.position.copy(from); const s0 = rand(0.06, 0.12);
       this.add(m, rand(0.45, 0.6), (e, p, d) => { m.position.addScaledVector(v, d); v.y += 2 * d; m.scale.setScalar(s0 + p * 0.55); m.material.opacity = 0.9 * (1 - p); });
     }
+  }
+  // freezing wind out of the palms: pale rolling air, thin white streaks and a little snow
+  gale(f, dt) {
+    this.galeAcc = (this.galeAcc || 0) + dt * 46; const from = f.chest().addScaledVector(fwd(f.yaw), 0.75);
+    while (this.galeAcc > 1) {
+      this.galeAcc -= 1; const v = fwd(f.yaw + rand(-0.4, 0.4)).multiplyScalar(rand(11, 15)); v.y = clamp(f.aimDir.y, -0.5, 0.5) * 9 + rand(-1.1, 1.3); const at = from.clone().add(new V3(rand(-0.18, 0.18), rand(-0.2, 0.2), rand(-0.18, 0.18))), u = Math.random();
+      if (u < 0.5) { const m = this.puff(pick([0x9fdcff, 0xc8ecff, 0x7cc4f0]), 0.5, 'blast', u < 0.2), s0 = rand(0.14, 0.24); m.position.copy(at); this.add(m, rand(0.42, 0.56), (e, p, d) => { m.position.addScaledVector(v, d); m.scale.setScalar(s0 + p * 0.95); m.material.opacity = 0.42 * (1 - p) * Math.min(1, p * 8); }); }
+      else if (u < 0.85) this.streakAir(at, v.multiplyScalar(1.25), rand(0.5, 1.1), rand(0.3, 0.42));
+      else this.particle(at, v.multiplyScalar(0.8), 0xffffff, rand(0.03, 0.055), 0.5, 2);
+    }
+  }
+  streakAir(at, v, len, life) { // (one thin line of moving air)
+    const m = new THREE.Mesh(this.sph, this.mat(0xeaf8ff, 0.75)); m.position.copy(at); m.quaternion.setFromUnitVectors(this._z || (this._z = new V3(0, 0, 1)), v.clone().normalize());
+    this.add(m, life, (e, p, d) => { m.position.addScaledVector(v, d); m.scale.set(0.018, 0.018, len * Math.min(1, p * 5) * 0.5); m.material.opacity = 0.75 * (1 - p); });
   }
   smoke(pos, n, size) {
     for (let i = 0; i < (n || 10); i++) {

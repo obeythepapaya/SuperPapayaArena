@@ -6,6 +6,8 @@
 // How long before the hit each swing sound starts, so that it is loudest as the blade lands
 const SWING_LEAD = { heavySwing: 0.1, slash: 0.06, stab: 0.045, dagger: 0.03, rapier: 0.04 };
 const swingSnd = (at, name, vol) => ({ at: Math.max(0, at - (SWING_LEAD[name] || 0)), hit: at, lead: SWING_LEAD[name] || 0, name, vol: vol ?? 1 });
+// The slow two-handers (and the spear) step further into their swing: the whole body goes with the weight, and somebody backing off is still in reach (2026-12-24)
+const STEP_IN = { gsword: 1.35, gaxe: 1.35, hammer: 1.55, sns: 1.15, spear: 1.4 };
 function meleeAct(f, o) {
   const at = o.wind || 0.14, path = swingName(f.wid, o.anim || 'slash'), opts = Object.assign({ kind: 'melee', heavy: o.kind === 'heavy' }, o.opts || {});
   const act = {
@@ -18,7 +20,7 @@ function meleeAct(f, o) {
   };
   act.snds = [swingSnd(at, o.sound || (o.kind === 'heavy' ? 'heavySwing' : SWING_SOUND[f.wid] || 'slash'), 0.9)];
   if (path) act.sweep = { at, dmg: o.dmg, arc: o.arc, opts, hit: new Set() };
-  if (o.lunge) act.dash = { dist: o.lunge, from: 0, to: at + 0.04 };
+  if (o.lunge) act.dash = { dist: o.lunge * (STEP_IN[f.wid] || 1), from: 0, to: at + 0.04, near: 1.25 };
   return act;
 }
 
@@ -39,7 +41,7 @@ WEAPONS.sns = {
     f.startAct(meleeAct(f, Object.assign({ range: 2.6, arc: 110 }, s)));
   },
   heavy(f, c) {
-    f.startAct(meleeAct(f, { kind: 'heavy', dmg: 160 + 70 * c, wind: 0.22, dur: 0.7, anim: 'thrust', range: 2.8, arc: 70, lunge: 2.4, opts: { stun: 0.45 } }));
+    f.startAct(meleeAct(f, { kind: 'heavy', dmg: 122 + 40 * c, wind: 0.22, dur: 0.76, anim: 'thrust', range: 2.8, arc: 70, lunge: 2.4, opts: { stun: 0.45 } }));
   },
   abilities: {
     q: { name: 'Bulwark Charge', cd: 14, icon: '⛨', desc: 'Charge forward behind your shield. The first enemy hit is stunned for 1 s.', ai: { min: 2.5, max: 8 },
@@ -70,11 +72,11 @@ WEAPONS.spear = {
   desc: 'Long reach. Poke from a safe distance, throw a spear to knock targets down and vault in for a stunning kick.',
   rmbText: 'Block',
   light(f) {
-    const s = [{ dmg: 90, wind: 0.16, dur: 0.45 }, { dmg: 90, wind: 0.16, dur: 0.45 }, { dmg: 120, wind: 0.22, dur: 0.6, lunge: 1.5 }][f.nextCombo(3)];
+    const s = [{ dmg: 95, wind: 0.16, dur: 0.45 }, { dmg: 95, wind: 0.16, dur: 0.45 }, { dmg: 126, wind: 0.22, dur: 0.6, lunge: 1.5 }][f.nextCombo(3)];
     f.startAct(meleeAct(f, Object.assign({ anim: 'poke', range: 3.7, arc: 40, lunge: 0.6 }, s)));
   },
   heavy(f, c) {
-    f.startAct(meleeAct(f, { kind: 'heavy', dmg: 150 + 60 * c, wind: 0.28, dur: 0.75, anim: 'sweep', range: 3.5, arc: 170, opts: { knock: 3, slow: { mul: 0.6, t: 2 } } }));
+    f.startAct(meleeAct(f, { kind: 'heavy', dmg: 122 + 42 * c, wind: 0.28, dur: 0.8, anim: 'sweep', range: 3.5, arc: 170, opts: { knock: 3, slow: { mul: 0.6, t: 2 } } }));
   },
   abilities: {
     q: { name: 'Hurl Spear', cd: 15, icon: '➶', desc: 'Throw a spear. The first enemy hit is knocked down (stunned 1.2 s).', ai: { min: 4, max: 22 },
@@ -117,7 +119,7 @@ WEAPONS.musket = {
     f.startAct({ kind: 'light', dur: stance ? 0.3 : 0.3, anim: 'shoot', moveMul: 1, lockFace: true, range: 45, events: [{ at: 0.02, fn: () => {
       const over = f.has('overload'), ember = f.has('emberload'); delete f.st.overload; delete f.st.emberload; // a round loaded by a skill
       if (over || ember) for (const k of ['q', 'r', 'f']) { const ab = f.kit.musket[k]; if (ab.loads === (over ? 'overload' : 'emberload')) f.cdsBy.musket[k] = ab.cd; } // (its cooldown starts now)
-      G.hitscan(f, dmg * 0.75 * (over ? 1.6 : 1), 60, Object.assign({ kind: 'ranged', shot: true, over, spread: (aimed || stance) ? 0.002 : 0.014, falloff: true }, ember ? { burn: { dps: 30, t: 6 } } : {}));
+      G.hitscan(f, dmg * 0.75 * (over ? 1.5 : 1), 60, Object.assign({ kind: 'ranged', shot: true, over, spread: (aimed || stance) ? 0.002 : 0.014, falloff: true }, ember ? { burn: { dps: 20, t: 9 } } : {}));
       if (over || ember) { G.fx.burst(f.tipPos(), over ? ROUND.overload : ROUND.emberload, 18, 5); if (over) G.shakeAt(f, 0.2); }
       f.reload = stance ? 0.36 : RELOAD;
       if (stance && f.has('stance') && --f.st.stance.n <= 0) { delete f.st.stance; f.reload = RELOAD; } // (the last round: up again, and load)
@@ -133,10 +135,10 @@ WEAPONS.musket = {
         } }] });
         return true;
       } },
-    r: { name: 'Snare Trap', cd: 16, icon: '⛓', desc: 'Throw a steel trap. It snaps shut on an enemy it hits in the air (rooted 1.5 s), or lies open where it lands until somebody steps in it (rooted 2 s).', ai: { min: 1.5, max: 9 }, uses: (f) => trapMax(f),
-      use(f) { f.startAct({ kind: 'ability', dur: 0.52, anim: 'tossTrap', moveMul: 0.7, lockFace: true, range: 10, events: [{ at: 0.24, fn: () => G.throwTrap(f) }] }); return true; } },
-    f: { name: 'Deadeye', cd: 20, icon: '◎', desc: 'Kneel down: 5 rapid shots without reloading, within 5 s. You cannot walk; a roll takes you out of it at any time.', ai: { min: 7, max: 38 },
-      use(f) { f.addStatus('stance', 5, { n: FOCUS_SHOTS }); f.reload = 0; Sfx3(f, 'focus'); return true; } }
+    r: { name: 'Snare Trap', cd: 16, icon: '⛓', desc: 'Throw a steel trap. It snaps shut on an enemy it hits in the air (rooted 1.5 s), or lies open where it lands until somebody steps in it (rooted 2 s).', ai: { min: 1.5, max: 7 }, uses: (f) => trapMax(f),
+      use(f) { const T = realT(f, 0.5); f.startAct({ kind: 'ability', dur: T, anim: 'tossTrap', moveMul: 0.6, stuck: true, lockFace: true, range: 8, events: [{ at: T * 0.5, fn: () => G.throwTrap(f) }] }); return true; } },
+    f: { name: 'Deadeye', cd: 20, icon: '◎', desc: 'Kneel down: 5 rapid shots without reloading, within 5 s. A gun that is not loaded yet is loaded first. You cannot walk; a roll takes you out of it at any time.', ai: { min: 7, max: 38 },
+      use(f) { f.addStatus('stance', 5 + f.reload, { n: FOCUS_SHOTS }); Sfx3(f, 'focus'); return true; } }
   }
 };
 
@@ -187,17 +189,33 @@ function lookYaw(f) {
   const d = f.aimDir, y = Math.atan2(d.x, d.z); return Math.hypot(d.x, d.z) > 0.25 && Math.abs(wrapAngle(y - f.aimYaw)) < 0.5 ? y : f.aimYaw;
 }
 const EMBER = { wait: 0.25, run: 1, dist: 16, turn: 2.6, pace: 0.85 / 1.2 }; // s of gathering, s of rushing, m, rad/s you can bend it; pace = the fire staff's skill clock (PACE, WEAPON_PACE)
-const FLAMES = { dur: 2.4, wait: 0.35, reach: 6.5, arc: 40, dmg: 26, gap: 0.2 }; // s, s before you can stop it, m, degrees, damage every `gap` s
+const FLAMES = { dur: 99, mana: 18, bot: 2.4, wait: 0.35, reach: 6.5, arc: 40, dmg: 16, gap: 0.2 }; // s (it burns until the mana is gone: user, 2026-12-25), mana a second, s a bot keeps at it, s before you can stop it, m, degrees, damage every `gap` s
 // The flamethrower: fire pours out where you aim while you walk slowly. Its key again, another skill, a switch or a roll ends it; so does a full stagger
-function flameStart(f) {
-  let tick = 0;
-  f.startAct({ kind: 'stance', loose: FLAMES.wait, flames: true, dur: FLAMES.dur, anim: 'flames', moveMul: 1, range: FLAMES.reach, update(dt) {
+// (o: another stream of the same kind, see GALE)
+function flameStart(f, o) {
+  let tick = 0, bl = 0;
+  f.startAct({ kind: 'stance', loose: FLAMES.wait, flames: true, // (no mana comes back while it burns: `channeling`)
+    dur: FLAMES.dur, anim: 'flames', moveMul: 1, range: o ? o.reach : FLAMES.reach, far: o ? 1 : up(f, 'fi_thr2') ? 1.31 : 1, update(dt) {
     if (f.reeling()) { f.act = null; return; }
-    tick -= dt; if (tick <= 0) { tick += FLAMES.gap; Sfx3(f, 'flame', 0.8); G.melee(f, FLAMES.reach, FLAMES.arc, FLAMES.dmg, { kind: 'magic', burn: { dps: 20, t: 2 }, quiet: true, noStagger: true }); }
+    f.mana = Math.max(0, f.mana - FLAMES.mana * dt); if (f.mana <= 0 || (!f.isPlayer && !f.human && f.act.t > FLAMES.bot)) { f.act.dur = f.act.t; return; }
+    if (o) { o.each(f, dt); tick -= dt; if (tick <= 0) { tick += FLAMES.gap; G.melee(f, o.reach, o.arc, o.dmg, { kind: 'magic', quiet: true, noStagger: true }); } bl -= dt; if (bl <= 0) { bl += o.every; Sfx3(f, o.snd, o.vol); } o.look(f, dt); return; }
+    tick -= dt; if (tick <= 0) { tick += FLAMES.gap; Sfx3(f, 'flame', 0.8); G.melee(f, FLAMES.reach * f.act.far, FLAMES.arc, FLAMES.dmg, { kind: 'magic', burn: { dps: 20, t: 2 }, quiet: true, noStagger: true }); }
     G.fx.flame(f, dt);
-  }, onEnd() { for (const k of ['q', 'r', 'f']) if (f.kit.fire && f.kit.fire[k].name === SK['fire:Flamethrower'].name) delete f.st['fu_' + k]; } });
-  return true;
+  }, onEnd() { unlight(f); } });
+  f.flameA = f.act; return true;
 }
+// however it ended (a roll, a stun, a switch): the lit key goes back to normal
+function flameWatch(f) { if (f.act === f.flameA) return; f.flameA = null; unlight(f); }
+function unlight(f) { for (const w of f.wids) for (const k of ['q', 'r', 'f']) if (f.kit[w][k].follow && f.kit[w][k].follow.name === 'Stop') delete f.st['fu_' + k]; }
+// Wind Chill Burst (user, 2026-12-25: "like the flamethrower, but designed to push people back"): freezing wind out of both palms. Hardly any damage, but whoever stands in it
+// is driven back the whole time, hardest right in front of you. Grit stands firm, a root holds the feet, a guard takes half of it
+const GALE = { reach: 7.5, arc: 55, dmg: 8, every: 0.9, snd: 'sk_wind', vol: 1, near: 8.5, far: 5,
+  each(f, dt) { for (const e of G.targets(f)) {
+    if (!e.alive || e.pylon || e.boss || !e.knock || e.stands() || e.has('root') || !G.inSwing(f, e, GALE.reach, GALE.arc) || !Phys.los(f.pos, e.pos) || G.shielded(f, e)) continue;
+    const d = new V3(e.pos.x - f.pos.x, 0, e.pos.z - f.pos.z), l = d.length(); if (l < 0.05) d.copy(fwd(f.yaw)); else d.divideScalar(l);
+    const want = lerp(GALE.near, GALE.far, clamp((l - 2) / (GALE.reach - 2), 0, 1)) * (e.blocking ? 0.5 : 1), now = e.knock.dot(d); if (now < want) e.knock.addScaledVector(d, (want - now) * (1 - Math.exp(-14 * dt)));
+  } },
+  look(f, dt) { G.fx.gale(f, dt); } };
 const FIRE_DROP = 7.5, GEYSER_R = 3.4; // how fast a fireball sinks (m/s2; an axe: 3.3), and how wide the pillar burns
 WEAPONS.fire = {
   id: 'fire', name: 'Fire Staff', role: 'Mage', pref: 13, atk: 30, rmb: 'block', mana: true, hpMul: 0.87, speed: 0.97, icon: '🔥', color: '#ff8a3c', projSpeed: 30,
@@ -206,14 +224,14 @@ WEAPONS.fire = {
   light(f) {
     if (castWait(f, 0)) return;
     f.startAct({ kind: 'light', dur: 0.5, anim: 'cast', moveMul: 0.6, lockFace: true, range: 30, events: [{ at: 0.17, fn: () => {
-      G.projectile(f, { speed: 30, dmg: 100, radius: 0.38, life: 1.1, cross: true, gravity: FIRE_DROP, color: 0xff7a1a, model: 'fireball', opts: { burn: { dps: 15, t: 2 }, kind: 'magic' } });
+      G.projectile(f, { speed: 30, dmg: 96, radius: 0.38, life: 1.1, cross: true, gravity: FIRE_DROP, color: 0xff7a1a, model: 'fireball', opts: { burn: { dps: 15, t: 2 }, kind: 'magic' } });
       f.mana = Math.min(100, f.mana + 4); Sfx3(f, 'fireball', 0.8);
     } }] });
   },
   heavy(f, c) {
     if (castWait(f, 1, c)) return;
     f.startAct({ kind: 'heavy', dur: 0.6, anim: 'cast', moveMul: 0.4, lockFace: true, range: 30, events: [{ at: 0.15, fn: () => {
-      G.projectile(f, { speed: 26, dmg: 150 + 70 * c, radius: 0.55, life: 1.3, cross: true, gravity: FIRE_DROP, color: 0xff5a00, model: 'fireball', scale: 1.8, explode: { r: 2.2, dmg: 70 }, opts: { burn: { dps: 25, t: 3 }, kind: 'magic' } });
+      G.projectile(f, { speed: 26, dmg: 125 + 40 * c, radius: 0.55, life: 1.3, cross: true, gravity: FIRE_DROP, color: 0xff5a00, model: 'fireball', scale: 1.8, explode: { r: 2.2, dmg: 45 }, opts: { burn: { dps: 25, t: 3 }, kind: 'magic' } });
       Sfx3(f, 'fireballBig');
     } }] });
   },

@@ -9,14 +9,14 @@ const Samples = {
   load(ctx) {
     if (this.started) return; this.started = true;
     const one = async (n, i) => {
-      const r = await fetch(`sfx/${n}${i}.mp3?v=9`); if (!r.ok) throw 0; const b = await ctx.decodeAudioData(await r.arrayBuffer());
+      const r = await fetch(`sfx/${n}${i}.mp3?v=12`); if (!r.ok) throw 0; const b = await ctx.decodeAudioData(await r.arrayBuffer());
       // where it starts and where it is loudest (an mp3 has a little silence in front; every browser cuts it differently)
       const x = b.getChannelData(0), w = Math.floor(b.sampleRate * 0.005); let pk = 0, at = 0, top = 0; const env = [];
       for (let k = 0; k + w < x.length; k += w) { let s = 0; for (let j = 0; j < w; j++) s += x[k + j] * x[k + j]; env.push(s); if (s > pk) { pk = s; at = k; } }
       const on = Math.max(0, env.findIndex(s => s > pk * 0.012)) * w; b.on = on / b.sampleRate; b.at = at / b.sampleRate; (this.bufs[n] = this.bufs[n] || []).push(b);
     };
     const all = Object.entries(this.sets).flatMap(([n, c]) => Array.from({ length: c }, (_, i) => [n, i])); let q = 0;
-    const next = async () => { while (q < all.length) { const [n, i] = all[q++]; try { await one(n, i); } catch (e) { } } }; // (four at a time: the game itself loads first)
+    const next = async () => { while (q < all.length) { const [n, i] = all[q++]; try { await one(n, i); } catch (e) { await new Promise(r => setTimeout(r, 700)); try { await one(n, i); } catch (e2) { } } } }; // (four at a time: the game itself loads first)
     this.ready = Promise.all([next(), next(), next(), next()]);
   },
   bags: {},

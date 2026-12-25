@@ -49,7 +49,7 @@ const Nums = {
     for (const [f, s] of this.stacks) {
       for (let i = s.list.length - 1; i >= 0; i--) { const x = s.list[i]; x.t += dt; if (x.t > this.LIFE) { x.el.remove(); s.list.splice(i, 1); } else if (x.t > this.LIFE - this.FADE || x.o) x.el.style.opacity = x.o = Math.min(1, (this.LIFE - x.t) / this.FADE); }
       if (!s.list.length || f.dropped) { s.el.remove(); this.stacks.delete(f); continue; }
-      const u = Math.max(1, HudEdit.unit() * 0.8), own = f === G.player, p = own ? screenOf(new V3(f.pos.x, f.pos.y + 1.45 * MODEL_S, f.pos.z)) : screenOf(new V3(f.pos.x, f.pos.y + (f.plateY || 2.35 * MODEL_S), f.pos.z)); if (!p) { s.el.style.display = 'none'; continue; }
+      const u = Math.max(1, HudEdit.unit() * 0.8), own = f === G.player, p = own ? screenOf(new V3(f.pos.x, f.pos.y + 1.45 * MODEL_S, f.pos.z)) : screenOf(new V3(f.pos.x, f.pos.y + (f.plateY || (2.35 - DUCK.cam[f.low] * 1.3) * MODEL_S), f.pos.z)); if (!p) { s.el.style.display = 'none'; continue; }
       let x = p.x - 70 * u, y = p.y;
       if (!own) { const k = plateScale(f), b = this.bar(f); x = p.x + b.w / 2 * k + 7 * u; y = p.y - b.h / 2 + (b.y - b.h / 2) * k; }
       s.el.style.display = ''; s.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) scale(${(own ? u : u * clamp(plateScale(f) / u, 0.85, 1.1)).toFixed(3)})`;

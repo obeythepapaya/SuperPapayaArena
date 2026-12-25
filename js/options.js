@@ -3,7 +3,7 @@
 // Keys (also the extra mouse buttons), mouse, camera, crosshair and what is shown. One window, opened from the menu and from the pause. Kept in this browser.
 const Keys = {
   // the game's own code for each action -> what it is called, and further keys that do the same as long as you have not picked your own
-  list: [['KeyW', 'Walk forward'], ['KeyS', 'Walk back'], ['KeyA', 'Walk left'], ['KeyD', 'Walk right'], ['Space', 'Jump / climb'], ['ShiftLeft', 'Dodge roll', ['ShiftRight', 'KeyC']],
+  list: [['KeyW', 'Walk forward'], ['KeyS', 'Walk back'], ['KeyA', 'Walk left'], ['KeyD', 'Walk right'], ['Space', 'Jump / climb'], ['ShiftLeft', 'Dodge roll', ['ShiftRight']], ['KeyC', 'Crouch'], ['KeyZ', 'Lie down'],
     ['KeyQ', 'Skill 1'], ['KeyR', 'Skill 2'], ['KeyF', 'Skill 3'], ['Digit1', 'Switch weapon'], ['KeyE', 'Health potion'], ['Tab', 'Scoreboard'], ['Enter', 'Chat', ['NumpadEnter']], ['KeyH', 'Show hitboxes']],
   map: {}, names: null,
   at(a) { return this.map[a] || a; },
@@ -31,6 +31,7 @@ const Opt = {
     const v = this.v, n = (x, a, b, d) => (Number.isFinite(x) ? clamp(x, a, b) : d); v.aim = n(v.aim, 0.2, 1.5, 0.6); v.shake = n(v.shake, 0, 1, 1); v.crossSize = n(v.crossSize, 0.5, 2, 1);
     if (!/^#[0-9a-f]{6}$/i.test(v.crossCol)) v.crossCol = this.DEF.crossCol; if (!['cross', 'dot', 'circle'].includes(v.cross)) v.cross = 'cross'; if (v.nums !== 'off') v.nums = 'mine';
     Keys.map = {}; const m = s.keys; if (m && typeof m === 'object') for (const [a] of Keys.list) if (typeof m[a] === 'string' && /^[A-Za-z0-9]{2,20}$/.test(m[a]) && m[a] !== 'Escape') Keys.put(a, m[a]);
+    for (const a of ['KeyC', 'KeyZ']) if (!Keys.map[a] && Keys.list.some(x => x[0] !== a && Keys.at(x[0]) === a)) Keys.put(a, ['KeyX', 'KeyV', 'KeyB', 'KeyN', 'KeyG'].find(c => !Keys.list.some(x => Keys.at(x[0]) === c)) || 'F9'); // (you use that key for something else since before crouching came: it gets a free one)
     if (new Set(Keys.list.map(x => Keys.at(x[0]))).size < Keys.list.length) Keys.map = {}; // (two actions on one key: a broken save)
   },
   save() { try { localStorage.setItem(this.KEY, JSON.stringify({ ...this.v, keys: Keys.map })); } catch (e) { } this.apply(); },

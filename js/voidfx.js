@@ -1,7 +1,8 @@
 'use strict';
 // The void gauntlet's own looks: the orb that goes out and comes back, the scream's shockwave, the open wound.
 
-// ---- Withering Orb: a big ball that rolls out at chest height, slows, hangs a moment and comes back to its caster ----
+// ---- Withering Orb: a big ball that flies where you look, up or down too, and comes back the way it went. It goes through people, never through ground or walls:
+// there it sticks until its time out is over, then it heads back (user, 2026-12-25) ----
 const HOWL = { run: 0.12 }; // what you see of the scream's first pulse: seconds from the caster to the edge (it hits at once)
 const howlFront = (t, r) => 0.9 + (r - 0.9) * (1 - Math.pow(1 - clamp(t / HOWL.run, 0, 1), 1.3)); // how far it has come
 // the whole cone is hit in the same instant, each one once (a roll through it works)
@@ -10,7 +11,7 @@ function howlHit(f, range, arc, dmg, o) {
   const step = () => { if (!f.alive) return; for (const e of G.targets(f)) if (!seen.has(e) && d2(me.pos, e.pos) - e.radius <= r + 0.2 && G.inSwing(me, e, range, arc) && Phys.los(me.pos, e.pos)) { if (G.damage(f, e, dmg, o)) { seen.add(e); G.fx.burst(e.chest(), 0xd8b0ff, 8, 3); } } };
   step(); G.later(0.06, step); // (a moment later once more: for whoever was just rolling in)
 }
-const ORB = { size: 2, hit: 3.27, out: 1.12, hang: 0.03, speed: 14, back: 12, high: 1.7, boom: 120, boomR: 4, pool: { r: 6.5, t: 4.5, heal: 16 } }; // seconds out, seconds hanging, m/s at the start, m/s back; blown up: damage and reach; the healing pool: size, seconds, healing every half second
+const ORB = { size: 2, hit: 3.27, out: 1.12, hang: 0.03, speed: 14, back: 12, high: 1.7, rest: 1.45, wall: 1.2, boom: 120, boomR: 4, pool: { r: 6.5, t: 4.5, heal: 16 } }; // seconds out, seconds hanging, m/s at the start, m/s back; its middle over your feet at the start, over the ground it lies on, and from the wall it sticks to; blown up: damage and reach; the healing pool: size, seconds, healing every half second
 // It turns green: from here on it hurts nobody; where it ends (with you, or where you press again) it sinks into the ground and heals. (A new number, so that friends' screens draw it anew.)
 function orbTurn(p) {
   if (p.ret) return; p.ret = true; p.retT = 0; p.hit.clear(); p.o = Object.assign({}, p.o, { model: 'orbHeal', color: 0x40e080, color2: 0xc8ffd8 }); p.id = 'h' + p.id;
@@ -19,8 +20,8 @@ function orbTurn(p) {
 const orbKey = (f, p) => ['q', 'r', 'f'].find(k => f.kit.void && f.kit.void[k] === p.sk);
 const orbUp = (f) => !!(f.hk.void && f.hk.void.n.has('vo_det'));
 function orbPool(f, at) {
-  const P = ORB.pool, up = orbUp(f), r = P.r * (up ? 1.3 : 1), n = P.heal * (up ? 1.4 : 1), p = new V3(at.x, groundH(at.x, at.z), at.z); G.fx.healPool(p, r, P.t); Sfx3At(p, 'heal');
-  for (let t = 0.25; t < P.t; t += 0.5) G.later(t, () => { for (const a of G.alliesOf(f)) if (d2(a.pos, p) < r && Phys.los(p, a.pos)) G.heal(f, a, n); });
+  const P = ORB.pool, up2 = f.hk.void && f.hk.void.n.has('vo_det2'), up = orbUp(f), r = P.r * (up ? 1.3 : 1), n = P.heal * (up ? 1.4 : 1), p = new V3(at.x, groundH(at.x, at.z), at.z); G.fx.healPool(p, r, P.t); Sfx3At(p, 'heal');
+  for (let t = 0.25; t < P.t; t += 0.5) G.later(t, () => { for (const a of G.alliesOf(f)) if (d2(a.pos, p) < r && Phys.los(p, a.pos)) { G.heal(f, a, n); if (up2) cleanse(a, ['burn', 'bleed', 'poison', 'slow']); } });
 }
 // pressed again: it goes off where it is. Purple on the way out (damage), green on the way back (the healing pool)
 function orbBoom(f) {
@@ -30,19 +31,39 @@ function orbBoom(f) {
     p.life = 0;
   }
 }
+// Where it starts (a little over the hand, so that the big ball clears the floor) and the way it takes: to what is under the crosshair. Ground there: it comes to lie on that spot
+function orbLane(f) {
+  const h = handRay(f) || { o: f.chest(), dir: f.aimDir.clone(), far: 20 }, at = new V3(h.o.x, f.pos.y + ORB.high, h.o.z); if (!Phys.clear(h.o, at)) at.copy(h.o);
+  const to = h.o.clone().addScaledVector(h.dir, h.far), g = groundH(to.x, to.z), up = to.y - g, spot = up < 0.35 ? Math.hypot(to.x - at.x, to.z - at.z) - 0.4 : 1e9; if (up < 0.35) to.y = g + ORB.rest; else if (up < ORB.high) to.y = g + ORB.high; // (spot: how far it is to the ground you aim at; before that it rolls over low steps and bumps) (aimed at somebody's body: level over the ground, through them and on)
+  const dir = to.sub(at); if (dir.lengthSq() < 0.01) dir.copy(h.dir); return { hand: h.o, at, spot, dir: dir.normalize() };
+}
+// The ground under it is a little too high: a step or a bump (it rolls over that), or a real slope (it stops)?
+function orbBump(p, lane) {
+  if (Math.hypot(p.at.x - lane.at.x, p.at.z - lane.at.z) >= lane.spot) return false; const h = Math.hypot(lane.dir.x, lane.dir.z), a = p.at, g = (t) => groundH(a.x + lane.dir.x / h * t, a.z + lane.dir.z / h * t); if (h < 0.5) return false;
+  return g(1.2) - g(0) < 0.75 && g(0.25) + ORB.rest - a.y < 0.75;
+}
+// how far it can go along d before it touches something (at most L)
+function orbFree(a, d, L) {
+  let best = Math.max(0, Math.min(L, Phys.ray3(a, d, L + ORB.wall, true).t - ORB.wall));
+  const n = Math.max(1, Math.ceil(best / 0.1)), gap = (t) => a.y + d.y * t - groundH(a.x + d.x * t, a.z + d.z * t) - ORB.rest; let g0 = gap(0);
+  for (let i = 1; i <= n; i++) { const t = best * i / n, g = gap(t); if (g < 0 && g < g0 - 1e-5) return g0 > 0 ? best * (i - 1 + g0 / (g0 - g)) / n : best * (i - 1) / n; g0 = g; } // (already low, but on its way up: it may go)
+  return best;
+}
 function orbFly(p, dt) {
-  const f = p.owner, home = p.home || (p.home = f.pos.clone()); p.age = (p.age || 0) + dt; let vx, vz; // (home: where it was cast; it goes back there, not after you)
+  const f = p.owner, home = p.home || (p.home = f.pos.clone()), lane = p.o.lane; p.age = (p.age || 0) + dt; // (home: where it was cast; it goes back there, not after you)
+  if (!p.at) { p.at = lane.at.clone(); p.off = p.pos.clone().sub(p.at); } // (at: where it is on its way; off: from the hand up onto that way, in the first moment)
   if (!p.ret) {
-    const d = p.dir || (p.dir = new V3(p.vel.x, 0, p.vel.z).normalize()), u = clamp(p.age / ORB.out, 0, 1), s = ORB.speed * (1 - u * u * u); vx = d.x * s; vz = d.z * s;
+    const u = clamp(p.age / ORB.out, 0, 1), s = ORB.speed * (1 - u * u * u) * dt;
+    if (!p.held && s > 0) { let go = orbFree(p.at, lane.dir, s); p.at.addScaledVector(lane.dir, go); if (Math.hypot(p.at.x - lane.at.x, p.at.z - lane.at.z) >= lane.spot + 0.4) go = 0; // (there: it lies on the spot you aimed at)
+      if (go < s - 1e-4 && orbBump(p, lane)) { const a = p.at.clone(), l = s - go; if (Phys.ray3(a, lane.dir, l + ORB.wall, true).t >= l + ORB.wall - 1e-3) { a.addScaledVector(lane.dir, l); a.y = Math.max(a.y, groundH(a.x, a.z) + ORB.rest); p.at.copy(a); go = s; } }
+      if (go < s - 1e-4) { p.held = true; G.fx.burst(p.at, 0x9a50ff, 10, 3); Sfx3At(p.at, 'holePop', 0.35); } }
     if (p.age >= ORB.out + ORB.hang) orbTurn(p);
   } else {
-    p.retT += dt; const dx = home.x - p.pos.x, dz = home.z - p.pos.z, l = Math.hypot(dx, dz) || 1, s = ORB.back * Math.min(1, 0.35 + p.retT / 0.18); vx = dx / l * s; vz = dz / l * s;
+    p.retT += dt; const d = lane.at.clone().sub(p.at), l = d.length(), s = Math.min(l, ORB.back * Math.min(1, 0.35 + p.retT / 0.18) * dt); if (l > 1e-4) p.at.addScaledVector(d, s / l); p.at.y = Math.max(p.at.y, Math.min(lane.at.y, groundH(p.at.x, p.at.z) + ORB.rest)); // (the way it came, so nothing is in between)
     if (l < 1.3 || !f.alive) { p.life = 0; if (f.alive) orbPool(f, home); }
   }
   if (p.life <= 0) { const k = orbKey(f, p); if (k) delete f.st['fu_' + k]; }
-  // one height all the way out, straight through slopes and walls; on the way back it comes down or up to the place it started from
-  if (p.level == null || p.ret) p.level = home.y + ORB.high;
-  p.vel.set(vx, clamp((p.level - p.pos.y) / Math.max(dt, 1e-3), -9, 9), vz);
+  p.vel.copy(p.at).addScaledVector(p.off, Math.max(0, 1 - p.age / 0.15)).sub(p.pos).divideScalar(Math.max(dt, 1e-3));
 }
 
 // a ring (or a slice of one) lying on the ground, following steps and slopes; th = where the slice starts, len = how wide (radians)
@@ -161,7 +182,8 @@ const RIFT_R = 4.5 + 7; // the torn ground: its old radius and four character le
 // ---------- right mouse without the blade: health into mana ----------
 const BLOOD = { hp: 0.045, mana: 22, stop: 0.12 }; // a second: this share of your full health for this much mana; it never takes the last 12 %
 function bloodMana(f, dt) {
-  if (f.mana >= 100 || f.hp <= f.maxHp * BLOOD.stop) return false;
+  const full = f.mana >= 100, dry = f.hp <= f.maxHp * BLOOD.stop, fresh = !f._bloodAt || G.time - f._bloodAt > 0.1; f._bloodAt = G.time;
+  if (full || dry) { if (fresh) G.float(f, full ? 'MANA FULL' : 'TOO LITTLE LIFE', 'dodge'); return false; } // (pressed for nothing: it says why)
   f.hp = Math.max(f.maxHp * BLOOD.stop, f.hp - f.maxHp * BLOOD.hp * dt); f.mana = Math.min(100, f.mana + BLOOD.mana * dt);
   f.chanTick = (f.chanTick || 0) - dt;
   if (f.chanTick <= 0) { f.chanTick = 0.62; Sfx3(f, 'drain'); } // (what it looks like: bleedPose in handcast.js)

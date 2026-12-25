@@ -11,7 +11,7 @@ function moleStart(f) {
   const d = fwd(y), p0 = f.pos.clone(), sk = G.curSkill, grazed = new Set(); let next = 0;
   const m = f.mole = { d: MOLE.from, p: ahead(f, MOLE.from) }; Sfx3(f, 'ice');
   f.startAct({ kind: 'stance', dur: (MOLE.max - MOLE.from) / MOLE.speed + 0.25, anim: 'iMole', moveMul: 0, lockFace: true, range: 11, update(dt) {
-    if (f.mole !== m || !f.act) return;
+    if (f.mole !== m || !f.act) return; if (m.up && f.act.t >= 0.1) { moleUp(f); return; } // (pressed again; a very early press waits for the hand to be down)
     const n = m.d + MOLE.speed * dt * (f.act.t < 0.12 ? 0.3 : 1), q = p0.clone().addScaledVector(d, n); q.y = groundH(q.x, q.z);
     const stop = n >= MOLE.max || Math.hypot(q.x, q.z) > ARENA_R - 0.4 || !Phys.clear({ x: m.p.x, y: m.p.y + 0.5, z: m.p.z }, { x: q.x, y: q.y + 0.5, z: q.z }); // (it follows the ground up and down; walls end it)
     if (stop) { moleUp(f); return; }
@@ -19,18 +19,28 @@ function moleStart(f) {
     if (m.d >= next) { next = m.d + 0.62; G.fx.iceCrust(q, f.yaw); Sfx3At(q, 'iceDig', 0.7); }
     const was = G.curSkill; G.curSkill = sk; for (const e of G.targets(f)) if (!e.pylon && !grazed.has(e) && d2(e.pos, q) < 0.8 + e.radius && Math.abs(e.pos.y - q.y) < 1) { grazed.add(e); G.damage(f, e, MOLE.graze, { kind: 'magic', slow: { mul: 0.6, t: 1.5 }, noStagger: true, quiet: true }); } G.curSkill = was;
   } });
-  if (was != null) f.aimYaw = was;
+  m.act = f.act; m.sk = sk; if (was != null) f.aimYaw = was;
   return true;
+}
+const moleOver = (f, m) => { f.mole = null; for (const w in f.kit) for (const k of ['q', 'r', 'f']) if (f.kit[w][k] === m.sk) delete f.st['fu_' + k]; };
+// Knocked out of it (stagger, stun, knockdown): the spike shoots up where the ice was at that moment (user, 2026-12-25). Rolling, switching weapons or crouching out of it calls it off
+function moleWatch(f) {
+  const m = f.mole, out = f.has('stun') || f.has('down') || f.reeling(); if (f.act === m.act && !out) return; moleOver(f, m); if (!out) return; if (f.act === m.act) f.act = null; molePop(f, m);
+}
+// the spike itself; once called nothing stops it any more
+function molePop(f, m) {
+  G.later(0.05, () => {
+    const p = m.p, was = G.curSkill, who = G.actor; G.curSkill = m.sk; G.actor = f; G.fx.megaSpike(p, f.yaw); Sfx3At(p, 'iceSpike'); G.shakeAt(f, 0.15);
+    for (const e of G.targets(f)) if (d2(e.pos, p) < MOLE.r + e.radius && Math.abs(e.pos.y - p.y) < 2.6 && Phys.los(p, e.pos)) G.damage(f, e, MOLE.pop, { unblockable: true, kind: 'magic', heavy: true, stagger: true, launch: 0.8, knockUp: 9.5, root: 1.2 });
+    G.curSkill = was; G.actor = who;
+  });
 }
 // Pressed again, or at the end of the way: the hand comes up and so does the spike
 function moleUp(f) {
-  const m = f.mole; if (!m) return; f.mole = null; const sk = G.curSkill || (f.act && f.act.sk); for (const k of ['q', 'r', 'f']) if (f.kit[f.wid][k] === sk) delete f.st['fu_' + k];
+  const m = f.mole; if (!m) return; const sk = m.sk; moleOver(f, m);
   f.startAct({ kind: 'ability', dur: 0.5, anim: 'iPull', moveMul: 0, tail: { from: 0.34, mul: 0.6 }, // (you stay planted until the spike stands)
-    lockFace: true, range: 11, events: [{ at: 0.05, fn: () => {
-    const p = m.p; G.fx.megaSpike(p, f.yaw); Sfx3At(p, 'iceSpike'); G.shakeAt(f, 0.15);
-    for (const e of G.targets(f)) if (d2(e.pos, p) < MOLE.r + e.radius && Math.abs(e.pos.y - p.y) < 2.6 && Phys.los(p, e.pos)) G.damage(f, e, MOLE.pop, { unblockable: true, kind: 'magic', heavy: true, stagger: true, launch: 0.8, knockUp: 9.5, root: 1.2 });
-  } }] });
-  f.act.sk = sk;
+    lockFace: true, range: 11, events: [{ at: 0.05, fn: () => {} }] });
+  f.act.sk = sk; molePop(f, m);
 }
 const moleNear = (f) => !!f.mole && G.enemiesOf(f).some(e => d2(e.pos, f.mole.p) < MOLE.r * 0.75);
 
@@ -42,7 +52,7 @@ function hailEnds(p, yaw) {
 }
 function hailStart(f) {
   const p = ahead(f, HAIL.ahead), yaw = f.yaw, sk = G.curSkill, [L, R, s] = hailEnds(p, yaw), d = fwd(yaw), seen = new Map(), t0 = G.time;
-  G.fx.hail(p, yaw, HAIL.dur); Sfx3At(p, 'ice'); let snd = 0;
+  const dur = up(f, 'ic_ref2') ? 6.5 : HAIL.dur; G.fx.hail(p, yaw, dur); Sfx3At(p, 'ice'); let snd = 0;
   const step = () => {
     if (!f.alive) return; const t = G.time - t0;
     if (t >= snd) { snd = t + 0.3; const k = rand(-L, R); Sfx3At(new V3(p.x + s.x * k, p.y, p.z + s.z * k), 'hailFall', 0.8); } // (you hear it along its whole width)
@@ -52,7 +62,7 @@ function hailStart(f) {
       else if (G.time - last >= 0.5) { seen.set(e, G.time); G.damage(f, e, HAIL.tick, { unblockable: true, kind: 'magic', slow: { mul: 0.6, t: 1 }, quiet: true, noStagger: true }); }
     }
   };
-  const go = () => { const was = G.curSkill; G.curSkill = sk; step(); G.curSkill = was; if (G.time - t0 < HAIL.dur) G.later(0.05, go); }; G.later(HAIL.wait, go);
+  const go = () => { const was = G.curSkill; G.curSkill = sk; step(); G.curSkill = was; if (G.time - t0 < dur) G.later(0.05, go); }; G.later(HAIL.wait, go);
 }
 
 // ---- the pylon is solid ----

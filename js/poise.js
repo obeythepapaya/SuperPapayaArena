@@ -1,10 +1,11 @@
 'use strict';
 // Who can be knocked out of what they are doing: staggers, grit and blocking.
-//   flinch   a light melee hit or a charged spell: 0.22 s, stops light attacks, casts and drinking; you can still roll out of it
-//   stagger  a heavy attack or a skill that says so: 0.5 s, stops everything, no roll until it is over (0.3 s the second time, then only flinches for 5 s)
-//   grit     no flinch and no stagger while it lasts (stuns, roots and damage still count): heavy melee attacks while they charge and until the blow has landed,
-//            many skills, and 1.2 s after being flinched four times in a row, so nobody is hit to death without an answer
-const STAGGER = { flinch: 0.22, full: 0.5, again: 0.3, memory: 5, row: 4, rowGap: 1.6, poise: 1.2 };
+//   (a light attack: damage only, it stops nothing, unless a buff makes it stagger: user, 2026-12-25)
+//   flinch   a skill that does not stagger or a charged spell: 0.22 s, stops attacks without grit, casts and drinking; you can still roll out of it
+//   stagger  a heavy attack or a skill that says so: 0.5 s, stops everything, no roll until it is over (when two opponents do it by turns: 0.3 s the second time, then only flinches for 5 s)
+//   grit     no flinch and no stagger while it lasts. Only HARD CC cancels what you are doing: a stun, a knockdown, a launch (roots hold your feet, damage still counts), and pushes and pulls do not move you: many skills until their last blow has landed, heavy attacks only with the bonus for it (grit.js),
+//            or while a skill or bonus gives it
+const STAGGER = { flinch: 0.22, full: 0.5, again: 0.3, memory: 5 };
 // Blocking (right mouse), only from the front (user, 2026-12-23): a block takes no damage at all, it costs stamina: [stamina lost per point of damage].
 // Every blow, shot and shockwave that comes at you is stopped, skills too, with everything it would have done to you. What goes off on the spot you stand on is not
 // (marked `unblockable`): burning ground, pillars, storms, falling ice, the black hole, a bomb stuck to you, a trap; and the orb, the tether and the rupturing bolt.
@@ -20,39 +21,41 @@ function guardCost(src, tgt, amt, o) {
   return amt * (BLOCK[tgt.wid] || 0.14) * k * (o.kind === 'melee' ? WEIGHT[src.wid] || 1 : 1);
 }
 for (const w in BLOCK) if (WEAPONS[w]) WEAPONS[w].rmbText = `Block: no damage from the front, only stamina (a 100 hit costs ${Math.round(BLOCK[w] * 100)}, heavy attacks far more). What goes off on top of you still hurts: burning ground, falling ice, traps, orbs`;
-if (WEAPONS.void) WEAPONS.void.rmbText = 'Turns health into mana while you hold it (4.5% of your health a second for 22 mana). With ' + (WORK_NAMES['Rift Blade'] || 'Rift Blade') + ' drawn it blocks instead: ' + WEAPONS.void.rmbText.replace('Block: ', '');
+if (WEAPONS.void) WEAPONS.void.rmbText = 'The gauntlet drinks your life while you hold it: 4.5% of your health a second becomes 22 mana, and you walk at less than half speed. With ' + (WORK_NAMES['Rift Blade'] || 'Rift Blade') + ' drawn it blocks instead: ' + WEAPONS.void.rmbText.replace('Block: ', '');
 if (WEAPONS.hatchet) WEAPONS.hatchet.rmbText += '. With Throwing Grip on: aims your throws instead, no blocking';
-const GRIT_SKILLS = new Set(['Driving Cuts', 'Upward Rend', 'Reaping Dash', 'Steadfast Guard', 'Impale', 'Earthroar', 'Savage Leap', 'Whirling Fury', 'Low Spin', 'Spear Wheel', 'Spear Rush', 'Pole Vault', 'Steel Cyclone', 'Rising Edge', 'Leaping Cut', 'Bulwark Charge', 'Iron Will', 'Rift Scream', 'Combustion Wave', 'Hoarfrost Burst']);
+const GRIT_SKILLS = new Set(['Driving Cuts', 'Upward Rend', 'Reaping Dash', 'Steadfast Guard', 'Impale', 'Earthroar', 'Savage Leap', 'Whirling Fury', 'Spear Rush', 'Pole Vault', 'Leaping Cut', 'Bulwark Charge', 'Rift Scream', 'Combustion Wave']);
 // until when a move holds: its last blow has landed or its rush is over; getting the weapon back up is the moment to punish
 const gritEnd = (a) => { const e = a.events && a.events.length ? Math.max(...a.events.map(x => x.at)) + 0.06 : 0, d = a.dash ? a.dash.to : 0; return Math.max(e, d) || a.dur; };
 
-// skills waiting in line (s): how long one waits, at most while a swing or a stagger holds it up, and how much cooldown may be left when you press it
-const QUEUE = { hold: 1, most: 2.5, cd: 1 };
+// skills waiting in line (s): how long one waits, at most while a swing or a stagger holds it up, how much cooldown may be left once the move you are in is over, and how many can wait
+const QUEUE = { hold: 1, most: 2.5, cd: 1.5, many: 3 };
 
 Fighter.prototype.hasGrit = function () {
   if (Net.isClient) return !!this.netGrit;
   if (this.has('defiant') || this.has('poise')) return true;
-  if (this.charging && !this.aiming && this.W.atk < 5 && G.time - (this.chargeStart || 0) < 2.2) return true;
+  if (this.charging && !this.aiming && this.heavyGrit() === 'all' && G.time - (this.chargeStart || 0) < 2.2) return true;
   const a = this.act; return !!(a && a.grit && a.t <= gritEnd(a));
 };
+// cannot be pushed, pulled or lifted right now: grit stands firm (user, 2026-12-25), unless hard CC just broke it
+Fighter.prototype.stands = function () { return this.has('defiant') || this.has('tomb') || (!this.has('stun') && !this.has('down') && this.hasGrit()); };
 Fighter.prototype.reeling = function () { const s = this.st.stagger; return !!(s && s.t > 0 && s.n === 2); };
 
 Fighter.prototype.grunt = function (vol) { this._gruntT = G.time; Sfx3(this, this.look && this.look.body === 1 ? 'gruntF' : 'gruntM', vol); };
 
-Fighter.prototype.takeStagger = function (big, fixed) { // fixed = always this long (a launch)
+Fighter.prototype.takeStagger = function (big, fixed, src, up) { // fixed = always this long (a launch). src = who did it
   const tgt = this; let dur = fixed || STAGGER.flinch;
   if (big && !fixed) {
-    const m = tgt.st.stagDR, n = m && m.t > 0 ? m.n : 0;
-    if (n >= 2) big = false; else { dur = n ? STAGGER.again : STAGGER.full; tgt.st.stagDR = { t: STAGGER.memory, max: STAGGER.memory, n: n + 1 }; }
+    // only a second opponent's staggers get shorter: one fighter's own second blow (a hatchet that staggers twice) counts in full (user, 2026-12-25)
+    const m = tgt.st.stagDR, on = m && m.t > 0, n = on ? m.n : 0, by = on ? m.by : [], id = src ? src.id : -1, two = by.some(x => x !== id); if (!by.includes(id)) by.push(id);
+    if (two && n >= 2) big = false; else { dur = two ? STAGGER.again : STAGGER.full; tgt.st.stagDR = { t: STAGGER.memory, max: STAGGER.memory, n: n + 1, by }; }
   }
-  const a = tgt.act;
-  if (a && ['light', 'heavy', 'ability', 'drink', 'swap'].includes(a.kind) && (big || a.kind === 'light' || !(a.dash && a.t < a.dash.to))) { tgt.act = null; tgt.buffer = null; }
+  const a = tgt.act; let lost = tgt.charging || !!tgt.prep;
+  if (a && ['light', 'heavy', 'ability', 'drink', 'swap'].includes(a.kind) && (big || a.kind === 'light' || a.kind === 'heavy' || !(a.dash && a.t < a.dash.to))) { lost = lost || !a.events || !a.events.length || !a.events.every(e => e.done); tgt.act = null; tgt.buffer = null; } // (lost: it had not done its work yet)
   tgt.charging = false;
   const s = tgt.st.stagger; if (big || !(s && s.t > dur)) tgt.addStatus('stagger', dur, { n: big ? 2 : 1 });
-  if (big && !tgt.has('stun')) { G.float(tgt, 'STAGGERED', 'stag'); Sfx3(tgt, 'stagger', 0.8); tgt.grunt(0.55); }
-  else if (!big && !tgt.has('stun') && G.time - (tgt._gruntT ?? -99) > 9 && Math.random() < 0.18) tgt.grunt(0.26); // (a small flinch: quiet, now and then, never twice in a row)
-  const r = tgt._row || (tgt._row = { c: 0, t: -9 }); if (G.time - r.t > STAGGER.rowGap) r.c = 0; r.t = G.time;
-  if (++r.c >= STAGGER.row) { r.c = 0; tgt.addStatus('poise', STAGGER.poise); }
+  if (up) { G.float(tgt, 'LAUNCHED', 'air'); tgt.cry('Air'); }
+  else if (big && !tgt.has('stun') && !tgt._stunNow) { G.float(tgt, 'STAGGERED', 'stag'); Sfx3(tgt, 'stagger', 0.8); tgt.cry('Stag'); } // (ccfeel.js; a blow that stuns says only that)
+  else if (lost && !tgt._stunNow) Cry.cut(tgt);
 };
 // a hit that grit shrugs off
 Fighter.prototype.gritHolds = function () {
@@ -95,7 +98,7 @@ function showRage(f, dt) {
   G.fx.particle(new V3(f.pos.x + rand(-0.4, 0.4), f.pos.y + rand(0.1, 1.5), f.pos.z + rand(-0.4, 0.4)), new V3(rand(-0.3, 0.3), rand(1.2, 2.4), rand(-0.3, 0.3)), pick([0xff2010, 0xff4020, 0xc01008]), rand(0.02, 0.045), rand(0.4, 0.75), 0);
 }
 Fighter.prototype.showGrit = function (dt) {
-  this.showShield(dt); this.showWhirl(dt); this.showIceBlock(dt);
+  this.showShield(dt); Guard.fx(this, dt); this.showWhirl(dt); this.showIceBlock(dt);
   if (!this.gritU) return; showRage(this, dt); const on = this.alive && this.hasGrit(), a = this.act;
   this.gritK += ((on ? 1 : 0) - this.gritK) * (1 - Math.exp(-dt * (on ? 24 : 30))); this.gritPulse = on ? Math.max(0, this.gritPulse - dt * 3.2) : 0;
   const k = this.gritK + this.gritPulse * 0.7; this.gritU.uGrit.value = k < 0.02 ? 0 : k * (this.has('vanish') ? 0.1 : 1); this.gritU.uGT.value = G.time % 1000;

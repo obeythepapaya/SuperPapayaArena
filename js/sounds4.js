@@ -84,7 +84,8 @@ const groundOf = (f) => {
     const g = gearOf(this), near = d2(this.pos, camera.position) < 26, on = near && this.alive && !this.has('vanish') && G.state !== 'menu', say = (n, v) => { if (on) Sfx3(this, n, v); }, low = this.yOff <= 0.02, own = me ? 0.8 : 1;
     const dash = a && (a.dash || a.path || a.kind === 'climb'), hard = () => ['stone'].includes(groundOf(this)) ? 'stone' : 'earth';
     if (foot && low && !dash) {
-      if (speed > 0.8) say(`st_${on ? groundOf(this) : 'stone'}_${g}`, own * (0.4 + 0.6 * Math.min(1, speed / 5.6)) * (this.blocking || this.aiming ? 0.8 : 1));
+      if (this.low === 2) { if (this._crawl > 0.3) say('shift_' + g, own * DUCK.loud[2]); } // (cloth and leather over the ground)
+      else if (speed > 0.8) say(`st_${on ? groundOf(this) : 'stone'}_${g}`, (this.low ? DUCK.loud[1] / 0.68 : 1) * own * (0.4 + 0.6 * Math.min(1, speed / 5.6)) * (this.blocking || this.aiming ? 0.8 : 1));
       else if (shuffle > 0.3 && now - q.shift > 0.24) { q.shift = now; say('shift_' + g, own * (0.5 + 0.5 * shuffle)); }
     }
     // pulled up short, or turned right round
@@ -93,11 +94,12 @@ const groundOf = (f) => {
     if (speed > 2.6 && low && !dash && now - q.turn > 0.45 && now - q.halt > 0.2 && Math.hypot(q.dx, q.dz) > 2.2 && vx * q.dx + vz * q.dz < -0.15 * speed * Math.hypot(q.dx, q.dz)) { q.turn = now; q.dx = vx; q.dz = vz; say(`turn_${hard()}_${g}`, own); }
     q.dx += (vx - q.dx) * k; q.dz += (vz - q.dz) * k;
     // a blow, a skill or a spell begins: the body goes with it
-    const kind = a ? a.kind : null; if (a && (kind !== q.act || a.t < q.at - 0.15) && ['light', 'heavy', 'ability'].includes(kind)) say('mv_' + g, own * (kind === 'light' ? 0.65 : 1)); q.act = kind; q.at = a ? a.t : 0;
+    const kind = a ? a.kind : null; if (Samples.blow) Samples.blow(this, q, say, own); if (a && (kind !== q.act || a.t < q.at - 0.15) && ['light', 'heavy', 'ability'].includes(kind) && !(Samples.HOLD8 && Samples.HOLD8[this.wid])) say('mv_' + g, own * (kind === 'light' ? 0.65 : 1)); q.act = kind; q.at = a ? a.t : 0;
     // guard, gun, knee, getting up
     const b = !!this.blocking; if (b !== !!q.b) { q.b = b; if (now - (q.bt || -9) > 0.15) say(b ? 'up_' + (GUARD[this.wid] || 'haft') : 'dn_' + g, own * (b ? 1 : 0.8)); q.bt = now; }
     const m = !!this.aiming; if (m !== !!q.m) { q.m = m; if (now - (q.mt || -9) > 0.15) say(m ? (this.gun ? 'up_aim' : 'up_haft') : 'dn_' + g, own * (m ? 1 : 0.7)); q.mt = now; }
     const n = this.has('stance'); if (n !== !!q.n) { q.n = n; say((n ? 'kneel_' : 'rise_') + g, own); }
+    const lw = this.low || 0; if (lw !== (q.lw || 0)) { say((lw > (q.lw || 0) ? 'kneel_' : 'rise_') + g, own * (a ? 0.3 : lw === 2 ? 0.9 : 0.6)); q.lw = lw; }
     const w = !!this.st.down && this.st.down.t > 0.36; if (w !== !!q.w) { q.w = w; if (!w) say('rise_' + g, own); }
     // standing about: now and then the weight goes from one foot to the other
     if (speed < 0.3 && !a && !b && !m && shuffle < 0.1) { if ((q.still += dt) > q.next) { q.still = 0; q.next = 9 + Math.random() * 9; say('idle_' + g, own); } } else q.still = Math.min(q.still, 1.5);

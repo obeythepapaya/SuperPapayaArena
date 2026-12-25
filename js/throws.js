@@ -27,10 +27,10 @@ function throwPose(q, from, rest, t, at, dur, mix, P) {
 const flyingAxe = (tint, glow) => { const m = Paint.thrown('hatchet+hatchetH', tint, glow); m.rotation.set(-Math.PI / 2, Math.PI, 0, 'YXZ'); m.position.y = -0.3; return m; }; // (upright, the edge to the front)
 // The axes in the air. The group flies along +z. (rate = radians per ms: slow enough to see head and handle trade places)
 const THROWN = {
-  axeBig: { s: 1.75, streak: 0xffc048, len: 4.6, w: 0.5, rate: 0.015 },
-  axeFlat: { s: 1.25, streak: 0x5ab8ff, len: 4, w: 0.55, rate: 0.018 },
-  axeRot: { s: 1.4, streak: 0x6fe03a, len: 4, w: 0.46, rate: 0.016, tint: 0x5f9a3a, drip: true },
-  axeBleed: { s: 1.25, streak: 0xff3a34, len: 3.8, w: 0.4, rate: 0.017, tint: 0xb04a44 }
+  axeBig: { s: 1.01, streak: 0xffc048, len: 4.6, w: 0.5, rate: 0.015 },
+  axeFlat: { s: 0.72, streak: 0x5ab8ff, len: 4, w: 0.55, rate: 0.018 },
+  axeRot: { s: 0.81, streak: 0x6fe03a, len: 4, w: 0.46, rate: 0.016, tint: 0x5f9a3a, drip: true },
+  axeBleed: { s: 0.72, streak: 0xff3a34, len: 3.8, w: 0.4, rate: 0.017, tint: 0xb04a44 }
 };
 Object.assign(Effects.prototype, {
   // a streak behind something that flies along +z; it grows out of the hand instead of starting behind the thrower

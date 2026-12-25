@@ -34,7 +34,7 @@ function abSwing(f, o) {
 // A projectile ability (one or more shots; `yaws` fans them out)
 function abShoot(f, o) {
   const at = o.at || 0.2, yaws = o.yaws || [0];
-  f.startAct({ kind: 'ability', dur: o.dur || 0.5, anim: o.anim || 'shoot', moveMul: o.moveMul ?? 0.4, lockFace: true, range: o.range || 25,
+  f.startAct({ kind: 'ability', dur: o.dur || 0.5, anim: o.anim || 'shoot', stuck: !!o.stuck, moveMul: o.moveMul ?? 0.4, lockFace: true, range: o.range || 25,
     events: [{ at, fn: () => { for (const y of yaws) G.projectile(f, Object.assign({ yawOff: y }, o.p)); Sfx3(f, o.sound || 'arrow'); } }] });
   return true;
 }
@@ -50,9 +50,9 @@ function abNova(f, o) {
   return true;
 }
 // The second half of Low Spin: the spear goes down into whoever lies in front (up to about 3.4 m)
-function groundStab(f) {
+function groundStab(f, still) { // (still: without the step forward)
   const sk = f.act && f.act.sk;
-  f.startAct({ kind: 'ability', grit: true, dur: 0.56, anim: 'gstab', moveMul: 0.15, lockFace: true, range: 3.4, dash: { dist: 0.7, from: 0, to: 0.2 }, snds: [swingSnd(0.22, 'stab', 1)], events: [{ at: 0.22, fn: () => {
+  f.startAct({ kind: 'ability', grit: true, dur: 0.56, anim: 'gstab', still, moveMul: still ? 0 : 0.15, lockFace: true, range: 3.4, dash: still ? undefined : { dist: 0.7, from: 0, to: 0.2 }, snds: [swingSnd(0.22, 'stab', 1)], events: [{ at: 0.22, fn: () => {
     const p = ahead(f, 1.9);
     G.fx.ring(p, 1.5, 0xffe0a0); G.fx.dust(p); G.fx.burst(new V3(p.x, p.y + 0.25, p.z), 0xd8c8a8, 9, 4); Sfx3(f, 'slam', 0.7); G.shakeAt(f, 0.18);
     G.aoe(f, p, 1.6, 130, { kind: 'melee', heavy: true });
@@ -94,8 +94,8 @@ const EXTRA = {
     { name: 'Parting Throw', cd: 12, icon: '↩️', desc: 'Jump back 5 m and throw an axe on the way: the target is slowed by 45% for 2.5 s. Hold W to keep running forward and only throw.', ai: { min: 0, max: 6 },
       use: (f) => {
         const aim = f.aimYaw ?? f.faceYaw, back = fwd(aim).negate(), stay = (f.isPlayer || f.human) && f.moveDir.dot(back) < -0.3; // (holding W: no jump)
-        f.startAct({ kind: 'ability', dur: 0.5, anim: 'throw', moveMul: stay ? 0.9 : 0, lockFace: true, range: 14, ...(stay ? {} : { iframes: [0, 0.2], dash: { dist: 5, from: 0, to: 0.32, dirVec: back } }), events: [{ at: 0.13, fn: () => {
-          G.projectile(f, { speed: 36, dmg: 110, radius: 0.36, life: 2.4, cross: true, gravity: 2.8, color: 0x5ab8ff, model: 'axeFlat', opts: { slow: { mul: 0.55, t: 2.5 }, kind: 'ranged' } }); Sfx3(f, 'javelin');
+        f.startAct({ kind: 'ability', dur: 0.5, anim: 'throw', moveMul: stay ? 0.9 : 0, lockFace: true, range: 14, ...(stay ? {} : { iframes: [0, 0.2], dash: { dist: 5, from: 0, to: 0.32, dirVec: back } }), events: [{ at: 0.1, fn: () => {
+          G.projectile(f, { speed: 36, dmg: pc('hatchet', 130), radius: 0.36, life: 2.4, cross: true, gravity: 2.8, color: 0x5ab8ff, model: 'axeFlat', opts: { slow: { mul: 0.8, t: 3 }, kind: 'ranged' } }); Sfx3(f, 'javelin');
         } }] });
         if (!stay) { f.vy = 4.6; f.yOff = Math.max(f.yOff, 0.01); } return true;
       } }
@@ -143,7 +143,7 @@ const EXTRA = {
     { name: 'Twin Spin', cd: 13, icon: '🔄', desc: 'Keep spinning with the axe swinging wildly for 1.5 s while you steer where you go: five turns, each one hits everyone within 3 m. You can roll out of it.', ai: { min: 0, max: 3.2 },
       use: (f) => { G.fx.whirl(f, 3.4, 0.1, 1.2, 5, 0xff7a50); return abSwing(f, { anim: 'axSpin', hits: [0.24, 0.46, 0.68, 0.9, 1.12], dur: 1.34, moveMul: 1, free: true, range: 3, arc: 360, dmg: 58, grit: true, sound: 'heavySwing' }); } },
     { name: 'Blood Frenzy', cd: 20, icon: '😡', desc: 'For 6 s: +20% damage and +20% speed.', ai: { min: 0, max: 7 },
-      use: (f) => { f.addStatus('berserk', 6); G.fx.ring(f.pos, 1.6, 0xff4030); Sfx3(f, 'ironwill'); return true; } },
+      use: (f) => { f.addStatus('berserk', 6); haste(f, 1.2, 6); G.fx.ring(f.pos, 1.6, 0xff4030); Sfx3(f, 'ironwill'); return true; } },
     { name: "Executioner's Chop", cd: 12, icon: '⚰️', desc: 'Jump high into the air, up to 3.5 m forward, and slam the axe down on everyone within 2.2 m of where it lands. Against a target below 40% health it deals +50%.', ai: { min: 0, max: 4.5 },
       use: (f) => {
         return jumpSlam(f, { dur: 0.92, up: [0.1, 9.2], fall: 0.48, at: 0.55, dist: 3.5, range: 5, hit: () => {
@@ -226,7 +226,7 @@ const EXTRA = {
   ],
   ice: [
     { name: 'Shard Volley', cd: 14, mana: 20, icon: '🔷', desc: 'Sweep your hand across: a wall of falling ice shards comes down right in front of you, 6.5 m wide, for 4 s. Whoever walks into it is stunned for 1 s (70 damage), and is slowed and cut for as long as they stay inside.', ai: { min: 1, max: 4.5 },
-      use: (f) => { f.startAct({ kind: 'ability', dur: 0.5, anim: 'iFan', moveMul: 0.4, lockFace: true, range: 5, events: [{ at: 0.16, fn: () => hailStart(f) }] }); return true; } },
+      use: (f) => { const T = realT(f, 0.5); f.startAct({ kind: 'ability', dur: T, anim: 'iFan', moveMul: 0.45, stuck: true, lockFace: true, range: 5, events: [{ at: T * 0.4, fn: () => hailStart(f) }] }); return true; } },
     { name: 'Hoarfrost Burst', cd: 16, mana: 25, icon: '✳️', desc: 'Freeze the ground around you: everyone within 3.5 m is rooted for 1.5 s.', ai: { min: 0, max: 4.2 },
       use: (f) => abNova(f, { r: 3.5, dmg: 90, color: 0x8fd8ff, boom: true, sound: 'ice', anim: 'stabX', opts: { root: 1.5, kind: 'magic' } }) },
     { name: 'Rime Armor', cd: 20, icon: '🧥', desc: 'Coat yourself in ice for 5 s: 30% less damage taken. Heal 60.', ai: { min: 0, max: 99, noLos: true, cond: (f) => f.hp < f.maxHp * 0.7 },

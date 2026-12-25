@@ -59,7 +59,7 @@ const Net = (() => {
     evs.push([type, ...args.map(enc)]);
   };
   // every visual effect call made on the host is repeated on friends' screens (only the outer call: an explosion's own sparks come with it)
-  const FXN = ['particle', 'burst', 'slash', 'cone', 'ring', 'explosion', 'tracer', 'shot', 'tell', 'gritHit', 'telegraph', 'pillar', 'flame', 'smoke', 'dust', 'heal', 'zone', 'spike', 'blizzard', 'tether', 'rift', 'howl', 'crack', 'rocks', 'quake', 'crater', 'whirl', 'vortex', 'gravPuck', 'gravBall', 'gravPop', 'reap', 'chain', 'shards', 'healPool', 'pylonHit', 'iceCrust', 'megaSpike', 'hail'];
+  const FXN = ['particle', 'burst', 'slash', 'cone', 'ring', 'explosion', 'tracer', 'shot', 'tell', 'gritHit', 'telegraph', 'pillar', 'flame', 'smoke', 'dust', 'heal', 'zone', 'spike', 'blizzard', 'tether', 'rift', 'howl', 'crack', 'rocks', 'quake', 'crater', 'whirl', 'vortex', 'gravPuck', 'gravBall', 'gravPop', 'reap', 'chain', 'shards', 'healPool', 'pylonHit', 'iceCrust', 'megaSpike', 'hail', 'meteor', 'gale'];
   let depth = 0;
   for (const m of FXN) {
     const orig = Effects.prototype[m]; if (!orig) continue;
@@ -218,7 +218,7 @@ const Net = (() => {
       }
       case 'team': if (!fr.hello) break; if (d.team === 0 || d.team === 1) { fr.team = d.team; pushLobby(); } break;
       case 'i':
-        if (Array.isArray(d.mv) && Array.isArray(d.ad) && Array.isArray(d.ap)) { fr.inp = d; fr.inpAt = performance.now(); }
+        if (Array.isArray(d.mv) && Array.isArray(d.ad) && Array.isArray(d.ap)) { fr.inp = d; fr.inpAt = performance.now(); Fair.heard(fr, d.s); }
         break;
       case 'p': if (G.state === 'fight' && fr.f && fr.q.length < 20) fr.q.push(d); break;
     }
@@ -253,23 +253,26 @@ const Net = (() => {
         f.faceYaw = +i.fy || 0; f.aimYaw = i.ay != null ? +i.ay || 0 : f.faceYaw;
         f.aimDir.set(+i.ad[0] || 0, +i.ad[1] || 0, +i.ad[2] || 1).normalize();
         f.aimPoint.set(+i.ap[0] || 0, +i.ap[1] || 0, +i.ap[2] || 0);
+        if (f._lo > 0) { const d = f.aimPoint.clone().sub(f.chest()); if (d.lengthSq() > 4) f.aimDir.copy(d.normalize()); } // (they may not know yet that they stand again: from the chest where it is now)
         if (Array.isArray(i.cd)) { if (!f.aimRay) f.aimRay = new V3(); f.aimRay.set(+i.cd[0] || 0, +i.cd[1] || 0, +i.cd[2] || 0); if (f.aimRay.lengthSq() < 0.5) f.aimRay = null; else f.aimRay.normalize(); }
         if (Array.isArray(i.gp)) { if (!f.groundAim) f.groundAim = new V3(); f.groundAim.set(+i.gp[0] || 0, +i.gp[1] || 0, +i.gp[2] || 0); }
         const t = G.fighters[i.tg]; f.softTarget = t && t.team !== f.team ? t : null;
-        f.rmb = !!i.rmb;
+        if (i.rmb && !fr.rm0) Fair.guard(f, i.s); fr.rm0 = !!i.rmb; f.rmb = !!i.rmb; f.drawn = !!i.lmb && !f.W.autoFire;
         if (!f.W.autoFire) f.charging = !!i.ch && !f.act && !f.has('stun') && !f.has('stagger');
         if (f.W.autoFire && i.lmb) f.tryLight();
         fr.ack = i.seq || 0;
-      } else { f.moveDir.set(0, 0, 0); f.rmb = false; f.charging = false; } // no word from them (tab hidden, lag): stand still
+      } else { f.moveDir.set(0, 0, 0); f.rmb = false; f.charging = f.drawn = false; } // no word from them (tab hidden, lag): stand still
       for (const p of fr.q) {
         switch (p.k) {
           case 'light': f.tryLight(+p.a || 0); break;
           case 'heavy': f.charging = false; f.press('heavy', clamp(+p.a || 0, 0, 1)); break;
           case 'ability': if (p.a === 'q' || p.a === 'r' || p.a === 'f') f.press('ability', p.a); break;
+          case 'release': if (typeof p.a === 'string' && /^[qrf]x?$/.test(p.a)) f.press('release', p.a); break;
           case 'potion': f.press('potion'); break;
           case 'swap': f.press('swap'); break;
           case 'giveup': G.giveUp(f); break;
-          case 'dodge': if (Array.isArray(p.a)) f.press('dodge', new V3(+p.a[0] || 0, 0, +p.a[1] || 0)); break;
+          case 'dodge': if (Array.isArray(p.a)) Fair.roll(f, new V3(+p.a[0] || 0, 0, +p.a[1] || 0), p.s); break;
+          case 'low': f.press('low', p.a === 2 ? 2 : 1); break;
           case 'jump': if (f.tryJump()) Sfx3(f, 'jump'); break;
         }
       }
@@ -298,16 +301,16 @@ const Net = (() => {
   function fState(f) {
     if (f.gone) return 0;
     const a = f.act;
-    const act = a ? [a.n || 0, a.anim || '', a.kind || '', r2(a.t), r2(a.dur), a.events ? a.events.map(e => r2(e.at)) : [], a.dash && a.dash.dir ? r2(a.dash.dir.x) : 0, a.dash && a.dash.dir ? r2(a.dash.dir.z) : 0] : 0;
+    const act = a ? [a.n || 0, a.anim || '', a.kind || '', r2(a.t), r2(a.dur), a.events ? a.events.map(e => r2(e.at)) : [], a.dash && a.dash.dir ? r2(a.dash.dir.x) : 0, a.dash && a.dash.dir ? r2(a.dash.dir.z) : 0, ...(a.dash && a.dash.near ? [r2(a.dash.dist), r2(a.dash.to)] : [])] : 0; // (the last two: a step into the swing, for the feet)
     const st = {};
     for (const k in f.st) {
       const s = f.st[k]; if (!(s.t > 0)) continue;
       const o = { t: r2(s.t), m: r2(s.max || s.t) };
-      if (s.mul != null) o.mul = s.mul; if (s.dps != null) o.dps = s.dps; if (s.n != null) o.n = s.n;
+      if (s.mul != null) o.mul = s.mul; if (s.dps != null) o.dps = s.dps; if (s.n != null) o.n = s.n; if (s.pct != null) o.pct = s.pct;
       st[k] = o;
     }
     return [r2(f.pos.x), r2(f.pos.y), r2(f.pos.z), r2(f.yaw), Math.round(f.hp), f.alive ? 1 : 0, f.wi,
-      (f.blocking ? 1 : 0) | (f.aiming ? 2 : 0) | (f.channeling ? 4 : 0) | (f.charging ? 8 : 0) | (a && a.lockFace && !inTail(a) ? 16 : 0) | (f.hasGrit() ? 32 : 0),
+      (f.blocking ? 1 : 0) | (f.aiming ? 2 : 0) | (f.channeling ? 4 : 0) | (f.charging ? 8 : 0) | (a && a.lockFace && !inTail(a) ? 16 : 0) | (f.hasGrit() ? 32 : 0) | (f.low ? f.low * 64 : 0),
       Math.round(f.stamina), Math.round(f.mana), f.potions, act, st, r2(f.velEst.x), r2(f.velEst.z), r2(f.sp || 0),
       f.wids.flatMap(w => { const c = f.cdsBy[w]; return [r2(c.q), r2(c.r), r2(c.f)]; }), r2(f.swapCd), r2(f.potionCd),
       [f.stats.kills, f.stats.deaths, Math.round(f.stats.dmg), Math.round(f.stats.heal), f.stats.assists], r2(f.aimDir.y),
@@ -321,10 +324,11 @@ const Net = (() => {
     for (const fr of friends) {
       if (!fr.f || !fr.conn.open) continue;
       const hz = G.hazards.map(h => [h.id, h.type, r2(h.pos.x), r2(h.pos.y), r2(h.pos.z), h.r, flipT(fr, h.owner.team), r2(h.t), h.pylon ? r2(h.hp) : 0, ...(h.skin ? [h.skin] : [])]);
-      try { fr.conn.send({ t: 's', st: G.state, sT: r2(G.stateT), rt: r2(G.roundTime), sc: flipSc(fr), rd: G.round, fz: G.war ? Cinder.state(t => flipT(fr, t)) : 0, f: fs, pj, hz, e, a: fr.ack }); } catch (er) { }
+      try { fr.conn.send({ t: 's', i: Fair.sent(fr), st: G.state, sT: r2(G.stateT), rt: r2(G.roundTime), sc: flipSc(fr), rd: G.round, fz: G.war ? Cinder.state(t => flipT(fr, t)) : 0, f: fs, pj, hz, e, a: fr.ack }); } catch (er) { }
     }
   }
   N.hostTick = (dt) => {
+    if (friends.length) Fair.tick();
     if (G.state === 'matchEnd') return;
     sendAcc += dt; if (sendAcc < (G.war ? 1 / 20 : 1 / 30)) return; // (20 fighters are a lot to send)
     sendAcc = 0;
@@ -358,7 +362,7 @@ const Net = (() => {
     });
   }
   let joinPass = '';
-  const pickMap = () => Object.fromEntries(G.playerWeapons.map(w => [w, (G.loadout[w] || []).slice(0, 40)]));
+  const pickMap = () => Object.fromEntries(G.playerWeapons.map(w => [w, (G.loadout[w] || []).slice(0, 60)]));
   function send(m) { if (hostConn && hostConn.open) { try { hostConn.send(m); } catch (e) { } } }
   function hostGone() {
     if (!N.isClient) return; if (N.world) return warLost();
@@ -498,7 +502,7 @@ const Net = (() => {
 
   // client-side copies of projectiles and ground hazards
   let cProj = new Map(), cHaz = new Map(); N.pylons = () => [...cHaz.values()].filter(h => h.type === 'totem' && h.t > 0);
-  let seq = 0, pending = [], lastSend = 0, ack = 0, me = null;
+  let seq = 0, pending = [], lastSend = 0, ack = 0, me = null, lastSn = 0;
   function clearClient() {
     for (const p of cProj.values()) dropMesh(p.mesh);
     for (const h of cHaz.values()) dropMesh(h.mesh);
@@ -565,7 +569,7 @@ const Net = (() => {
   const OWN = ['press', 'tryLight', 'tryJump', 'trySwap'];
   function takeMe() {
     // your key presses go to the host instead of acting here
-    me.press = (type, arg) => { sendPress(type === 'heavy' ? 'heavy' : type === 'ability' ? 'ability' : type, type === 'dodge' ? [r2(arg.x), r2(arg.z)] : arg); return true; };
+    me.press = (type, arg) => { if (type === 'dodge') Fair.start(me, arg); sendPress(type === 'heavy' ? 'heavy' : type === 'ability' ? 'ability' : type, type === 'dodge' ? [r2(arg.x), r2(arg.z)] : arg); return true; };
     me.tryLight = (held) => sendPress('light', r2(held || 0));
     me.tryJump = () => { sendPress('jump'); return false; };
     me.trySwap = () => sendPress('swap');
@@ -579,22 +583,22 @@ const Net = (() => {
     if (G.war) G.msg(warName(), warRules(), 3.4);
     else G.msg('ROUND ' + G.round, `${G.scores[0]} - ${G.scores[1]}  ·  first to ${G.WIN_ROUNDS}`, 3.4);
   }
-  function sendPress(k, a) { send({ t: 'p', k, a: a ?? null }); }
+  function sendPress(k, a) { send({ t: 'p', k, a: a ?? null, s: lastSn }); }
   N.giveUp = () => sendPress('giveup');
   N.sendInput = (f, lmb) => {
     const now = performance.now();
     seq++;
-    pending.push({ seq, x: f.moveDir.x, z: f.moveDir.z, dt: 0 });
+    { const r = f._ownRoll, go = r && f.act === r.act && r.act.t < ROLL.to; pending.push({ seq, x: go ? 0 : f.moveDir.x, z: go ? 0 : f.moveDir.z, dt: 0, sp: r && !go ? r.sp : 0 }); } // (while you roll the keys do nothing)
     if (pending.length > 240) pending.shift();
     if (now - lastSend < 15) return; lastSend = now;
-    send({ t: 'i', seq, mv: [r2(f.moveDir.x), r2(f.moveDir.z)], fy: r2(f.faceYaw), ay: r2(f.aimYaw ?? f.faceYaw), ad: [r2(f.aimDir.x), r2(f.aimDir.y), r2(f.aimDir.z)], ap: [r2(f.aimPoint.x), r2(f.aimPoint.y), r2(f.aimPoint.z)], cd: f.aimRay ? [f.aimRay.x, f.aimRay.y, f.aimRay.z].map(v => +v.toFixed(4)) : null, gp: f.groundAim ? [r2(f.groundAim.x), r2(f.groundAim.y), r2(f.groundAim.z)] : null, tg: f.softTarget ? G.fighters.indexOf(f.softTarget) : -1, rmb: f.rmb ? 1 : 0, lmb: lmb ? 1 : 0, ch: f.charging ? 1 : 0 });
+    send({ t: 'i', seq, s: lastSn, mv: [r2(f.moveDir.x), r2(f.moveDir.z)], fy: r2(f.faceYaw), ay: r2(f.aimYaw ?? f.faceYaw), ad: [r2(f.aimDir.x), r2(f.aimDir.y), r2(f.aimDir.z)], ap: [r2(f.aimPoint.x), r2(f.aimPoint.y), r2(f.aimPoint.z)], cd: f.aimRay ? [f.aimRay.x, f.aimRay.y, f.aimRay.z].map(v => +v.toFixed(4)) : null, gp: f.groundAim ? [r2(f.groundAim.x), r2(f.groundAim.y), r2(f.groundAim.z)] : null, tg: f.softTarget ? G.fighters.indexOf(f.softTarget) : -1, rmb: f.rmb ? 1 : 0, lmb: lmb ? 1 : 0, ch: f.charging ? 1 : 0 });
   };
   document.addEventListener('visibilitychange', () => { if (document.hidden && N.isClient && me) send({ t: 'i', seq: ++seq, mv: [0, 0], fy: r2(me.faceYaw), ad: [0, 0, 1], ap: [0, 0, 0], tg: -1, rmb: 0, lmb: 0, ch: 0 }); });
 
   function snap(m) {
     if (!G.fighters.length || G.state === 'matchEnd' || G.state === 'menu') return;
     if (G.state === 'countdown' && m.st === 'fight') { $$('bigMsg').className = ''; G.msg('FIGHT!', '', 1); Sfx.play('round', 1); }
-    G.state = m.st; G.stateT = m.sT; G.roundTime = m.rt; G.scores = m.sc; G.round = m.rd; ack = m.a || 0; if (G.war) Cinder.read(m.fz);
+    G.state = m.st; G.stateT = m.sT; G.roundTime = m.rt; G.scores = m.sc; G.round = m.rd; ack = m.a || 0; lastSn = m.i || 0; if (G.war) Cinder.read(m.fz);
     const now = performance.now();
     m.f.forEach((s, i) => {
       const f = G.fighters[i]; if (!f || !s || f.gone) return;
@@ -602,18 +606,18 @@ const Net = (() => {
       if (f.boss) f.unpack(s[26]);
       if (!s[5] && f.alive) { f.alive = false; f.deathT = 0; f.act = null; f.healing = null; }
       f.net = { x: s[0], y: s[1], z: s[2], yaw: s[3], vx: s[13], vz: s[14], at: now };
-      f.hp = s[4];
+      f.hp = f === me && Fair.unheard(f) ? Math.max(f.hp, s[4]) : s[4];
       if (s[6] !== f.wi) { const was = f.alive && G.state === 'fight'; f.applyWeapon(s[6]); if (f === me && was) G.onSwap(); }
       const fl = s[7];
-      f.blocking = !!(fl & 1); f.aiming = !!(fl & 2); f.channeling = !!(fl & 4); if (f !== me) f.charging = !!(fl & 8); f.netLock = !!(fl & 16); f.netGrit = !!(fl & 32);
+      f.blocking = !!(fl & 1) && !f.prep; f.aiming = !!(fl & 2); f.channeling = !!(fl & 4); if (f !== me) f.charging = !!(fl & 8); f.netLock = !!(fl & 16); f.netGrit = !!(fl & 32); f.low = Math.min(2, (fl >> 6) & 3);
       f.stamina = s[8]; f.mana = s[9]; f.potions = s[10];
       const a = s[11];
-      if (a) {
-        if (!f.act || f.act.n !== a[0]) { f.act = { n: a[0], anim: a[1], kind: a[2], slow: slowOf(f.wid, a[2]), t: a[3], dur: a[4], events: (Array.isArray(a[5]) ? a[5] : []).map(at => ({ at, done: true })) }; if (a[6] || a[7]) f.act.dash = { dir: new V3(a[6], 0, a[7]) }; }
+      if (f === me && Fair.word(f, a)) { } else if (a) {
+        if (!f.act || f.act.n !== a[0]) { f.act = { n: a[0], anim: a[1], kind: a[2], slow: slowOf(f.wid, a[2]), t: a[3], dur: a[4], events: (Array.isArray(a[5]) ? a[5] : []).map(at => ({ at, done: true })) }; if (a[6] || a[7]) { f.act.dash = { dir: new V3(a[6], 0, a[7]) }; if (a[9] > 0) { f.act.dash.near = 1; f.act.dash.dist = +a[8] || 0; f.act.dash.to = +a[9]; } } }
         else f.act.t = a[3];
       } else f.act = null;
-      const st = {}; for (const k in s[12]) { const o = s[12][k]; st[k] = { t: o.t, max: o.m }; if (o.mul != null) st[k].mul = o.mul; if (o.dps != null) st[k].dps = o.dps; if (o.n != null) st[k].n = o.n; }
-      f.st = st;
+      const st = {}; for (const k in s[12]) { const o = s[12][k]; st[k] = { t: o.t, max: o.m }; if (o.mul != null) st[k].mul = o.mul; if (o.dps != null) st[k].dps = o.dps; if (o.n != null) st[k].n = o.n; if (o.pct != null) st[k].pct = o.pct; }
+      if (f === me && Fair.unheard(f)) delete st.stagger; f.st = st;
       f.sp = s[15];
       f.wids.forEach((w, j) => { const c = f.cdsBy[w]; c.q = s[16][j * 3]; c.r = s[16][j * 3 + 1]; c.f = s[16][j * 3 + 2]; });
       f.cds = f.cdsBy[f.wid];
@@ -659,7 +663,7 @@ const Net = (() => {
         if (name === 'explosion' && args[0] && camera.position.distanceTo(args[0]) < 14) G.shake = Math.min(1, G.shake + 0.3);
         break;
       }
-      case 'snd': if (a[2] && (a[0] === 'gruntM' || a[0] === 'gruntF')) for (const f of G.fighters) if (d2(f.pos, a[2]) < 0.8) f._gruntT = G.time; if (a[2]) sfxPlay.call(Sfx, a[0], a[1], a[2]); break;
+      case 'snd': if (a[2] && Cry.names.has(a[0])) for (const f of G.fighters) if (d2(f.pos, a[2]) < 0.8) f._gruntT = G.time; if (a[2] && me && me._ownRoll && /^roll/.test(a[0]) && d2(me.pos, a[2]) < 3) break; if (a[2]) sfxPlay.call(Sfx, a[0], a[1], a[2]); break; // (your own roll was heard as you pressed)
       case 'fl': {
         const [f, text, cls0, src] = a; if (!f) return;
         let cls = cls0;
@@ -668,7 +672,7 @@ const Net = (() => {
         break;
       }
       case 'hit': {
-        const [src, tgt, blocked, big, mark = 0] = a; if (!tgt) return; jolt(src, tgt, blocked, big);
+        const [src, tgt, blocked, big, mark = 0] = a; if (!tgt || (tgt === me && Fair.unheard(me))) return; jolt(src, tgt, blocked, big);
         tgt.flash = 1; if (blocked) tgt.blockHit = 1; tgt.lastDmgT = G.time; if (src && src.act && src.act.kind !== 'ability' && MELEE[src.wid]) src.catchT = 0.05; // the blade bites on a friend's screen too
         if (src && !blocked && !(mark & HIT.QUIET)) Oomph.hit(src, tgt, big);
         if (src === me) { G.hitmarker(mark, tgt); G.playerTarget = tgt; G.playerTargetT = G.time; }
@@ -690,7 +694,7 @@ const Net = (() => {
     if (!f.alive) {
       f.deathT += dt; f.showFlash(dt);
       const k = Math.min(1, f.deathT * 2.5);
-      f.group.rotation.x = -Math.PI / 2 * 0.95 * (1 - Math.pow(1 - k, 3));
+      if (!Fall.tick(f, dt)) f.group.rotation.x = -Math.PI / 2 * 0.95 * (1 - Math.pow(1 - k, 3));
       f.stars.visible = f.rootFx.visible = f.aura.visible = false; if (f.woundM) f.woundM.visible = false; if (f.blob) f.blob.visible = false;
       f.group.position.copy(f.pos);
       if (f.deathT > 3) f.setOpacity(Math.max(0, 1 - (f.deathT - 3)));
@@ -708,7 +712,8 @@ const Net = (() => {
         while (pending.length && pending[0].seq <= ack) pending.shift();
         if (pending.length) pending[pending.length - 1].dt += dt;
         const p = new V3(n.x, n.y, n.z), sp = f.sp || 0;
-        for (const q of pending) { p.x += q.x * sp * q.dt; p.z += q.z * sp * q.dt; }
+        for (const q of pending) { const v = q.sp || sp; p.x += q.x * v * q.dt; p.z += q.z * v * q.dt; }
+        if (f._ownRoll) { const r = f._ownRoll, w = Fair.far(r.act.t) - (r.host == null ? 0 : Fair.far(r.hostT)); p.x += r.dir.x * w; p.z += r.dir.z * w; } // (your roll is ahead of the host's by the way the word takes)
         Phys.pylons(p, f.radius); if (!(f.act && f.act.kind === 'climb')) Phys.resolve(p, f.radius, n.y + 0.05);
         const err = Math.hypot(p.x - f.pos.x, p.z - f.pos.z);
         const k2 = err > 3 ? 1 : 1 - Math.exp(-dt * 25);
@@ -723,6 +728,7 @@ const Net = (() => {
         f.yaw += wrapAngle(n.yaw - f.yaw) * kk;
       }
     }
+    if (f === me && !f.act) f.blocking = !f.has('stun') && f.canGuard(); // (your guard goes up and down with the button)
     f.velEst.set((f.pos.x - f.prevPos.x) / Math.max(dt, 1e-3), 0, (f.pos.z - f.prevPos.z) / Math.max(dt, 1e-3));
     f.prevPos.copy(f.pos);
     if (f.chip == null || f.chip < f.hp) f.chip = f.hp;

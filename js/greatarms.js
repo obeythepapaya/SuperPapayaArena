@@ -15,6 +15,25 @@ Object.assign(Effects.prototype, {
       this.add(q, dur, (e, u) => { const t = u * dur; m.opacity = o * (i ? Math.max(0, 1 - u * 1.5) : u > 0.6 ? (1 - u) / 0.4 : 1) * Math.min(1, t / 0.05); }, true);
     });
   },
+  // A burning rock comes down out of the sky, all of them on the same slant, and bursts where it lands (dur = s in the air, k = size)
+  meteor(p, dur, k) {
+    if (!this._metG) {
+      const g = this._metG = new THREE.IcosahedronGeometry(0.42, 1), a = g.attributes.position; for (let i = 0; i < a.count; i++) { const x = a.getX(i), y = a.getY(i), z = a.getZ(i), s = 0.84 + 0.3 * Math.abs(Math.sin(x * 9.1 + y * 6.7) * Math.cos(z * 8.3 - y * 4.1)); a.setXYZ(i, x * s, y * s, z * s); } g.computeVertexNormals();
+      this._metM = new THREE.MeshStandardMaterial({ color: 0x2a1a12, emissive: 0xff4408, emissiveIntensity: 0.55, roughness: 0.95, flatShading: true }); this._metM.userData.keep = true;
+      this._metT = new THREE.ConeGeometry(0.4, 1, 10, 1, true); this._metT.translate(0, 0.5, 0);
+    }
+    const S = 13, from = new V3(p.x - 4.6, p.y + S, p.z - 3.2), way = p.clone().sub(from), dir = way.clone().normalize(), back = dir.clone().negate();
+    const g = new THREE.Group(), rock = new THREE.Mesh(this._metG, this._metM), halo = this.puff(0xff6a14, 0.9), hot = this.puff(0xffd890, 0.8), t1 = new THREE.Mesh(this._metT, this.mat(0xff5a10, 0.55)), t2 = new THREE.Mesh(this._metT, this.mat(0xffc45a, 0.8));
+    rock.rotation.set(rand(0, 6), rand(0, 6), 0); rock.scale.setScalar(k); halo.scale.setScalar(0.95 * k); hot.scale.setScalar(0.5 * k); t1.scale.set(1.25 * k, 4.2 * k, 1.25 * k); t2.scale.set(0.75 * k, 2.5 * k, 0.75 * k); t1.quaternion.setFromUnitVectors(UP, back); t2.quaternion.copy(t1.quaternion); g.add(t1, t2, halo, hot, rock);
+    const sp = rand(5, 9); let due = 0, done = false; g.position.copy(from);
+    this.add(g, dur, (e, u, dt) => {
+      g.position.copy(from).addScaledVector(way, 0.7 * u + 0.3 * u * u); rock.rotation.x += sp * dt; rock.rotation.y += sp * 0.6 * dt; t1.scale.y = 4.2 * k * (0.9 + 0.2 * Math.random());
+      for (due += dt * 34 * k; due > 1; due--) this.particle(g.position.clone().add(new V3(rand(-0.2, 0.2) * k, rand(-0.1, 0.3) * k, rand(-0.2, 0.2) * k)), back.clone().multiplyScalar(rand(1, 3)), pick([0xff7a1a, 0xffb040, 0xff4a00]), rand(0.05, 0.12) * k, 0.4, 0);
+      if (u < 1 || done) return; done = true; Net.mute++; try { // (every screen draws the landing by itself)
+        this.explosion(p, 1.5 * k, 0xff6a1a); for (let i = 0; i < 6 * k; i++) this.particle(p, new V3(rand(-3, 3), rand(3, 6), rand(-3, 3)), pick([0x3a2a20, 0x6a5040]), rand(0.04, 0.09), 0.6, 13, false);
+      } finally { Net.mute--; }
+    });
+  },
   // Slabs of stone that burst out of the floor, stand a moment and sink back
   rocks(p, h) {
     const y = groundH(p.x, p.z), n = 5; if (!this._rockM) this._rockM = [0x2a231b, 0x1e1915, 0x352c23];

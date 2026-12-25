@@ -54,7 +54,8 @@ class Bot {
     if (Math.random() < this.d.dodge && f.stamina >= ROLL.cost) {
       const away = new V3(f.pos.x - src.pos.x, 0, f.pos.z - src.pos.z).normalize();
       const side = new V3(away.z, 0, -away.x).multiplyScalar(Math.random() < 0.5 ? 1 : -1);
-      const dir = act.proj ? side : side.multiplyScalar(0.8).add(away.multiplyScalar(0.6));
+      const near = act.proj && f.W.atk <= 10 && d > 4 && Math.random() < this.d.chain * 0.8; // (with a blade in hand: through the shot, towards whoever shot it)
+      const dir = act.proj ? (near ? side.multiplyScalar(0.5).sub(away) : side) : side.multiplyScalar(0.8).add(away.multiplyScalar(0.6));
       f.tryDodge(dir);
     } else if (rmbMode(f) === 'block' && !(f.wid === 'hatchet' && f.has('axegrip')) && Math.random() < this.d.block * (act.proj ? 0.35 : 0.5)) { this.blockT = rand(0.4, 0.7); }
   }
@@ -75,7 +76,7 @@ class Bot {
     const d = d2(f.pos, t.pos), los = Phys.los(f.pos, t.pos);
 
     // ---- aim (with lead for projectiles, plus human-like error) ----
-    const aim = t.pos.clone(); aim.y += 1.2;
+    const aim = t.pos.clone(); aim.y += t.low ? DUCK.chest[t.low] * MODEL_S : 1.2;
     if (W.projSpeed) { const tt = d / W.projSpeed; aim.x += t.velEst.x * tt * 0.9; aim.z += t.velEst.z * tt * 0.9; }
     this.errYaw = lerp(this.errYaw, rand(-1, 1) * this.d.aimErr, Math.min(1, dt * 3));
     this.errPitch = lerp(this.errPitch, rand(-1, 1) * this.d.aimErr * 0.5, Math.min(1, dt * 3));
@@ -153,6 +154,7 @@ class Bot {
 
     // ---- right mouse ----
     if (axes) this.blockT = 0; // (throwing axes: right mouse aims, there is no block)
+    f.fake = false; if (this.fakeT > 0 && (this.fakeT -= dt) <= 0 && f.act && f.act.kind === 'heavy') { f.fake = true; this.blockT = rand(0.25, 0.5); f._rm0 = false; }
     if (this.blockT > 0) { this.blockT -= dt; f.rmb = true; f.faceYaw = yawTo(f.pos, t.pos); }
     if (rmbMode(f) === 'channel') this.blockT = 0;
     if (W.id === 'void' && this.chanT <= 0 && !blade && f.mana < 25 && f.hp > f.maxHp * 0.55 && d > 7 && !f.act && Math.random() < dt * 2) this.chanT = rand(0.8, 1.8);
@@ -161,14 +163,14 @@ class Bot {
     if (W.id === 'musket' && d > 10 && los && !hurt) f.rmb = true;
     if (axes) f.rmb = true;
     // press a skill again when its second part would reach
-    for (const k of ['q', 'r', 'f']) if (f.has('fu_' + k) && (!f.kit[f.wid][k].follow.hold || f.kit[f.wid][k].follow.hold(f)) && (d < f.kit[f.wid][k].follow.max || Math.random() < dt * 0.5) && Math.random() < dt * 9) f.tryAbility(k);
+    for (const k of ['q', 'r', 'f']) if (f.has('fu_' + k) && (!f.kit[f.wid][k].follow.hold || f.kit[f.wid][k].follow.hold(f)) && (d < f.kit[f.wid][k].follow.max || Math.random() < dt * 0.5) && Math.random() < dt * 9) { if (f.kit[f.wid][k].follow.click) f.clickFollow(); else f.tryAbility(k); }
 
     // ---- attacks ----
     this.atkCd -= dt;
     const facing = Math.abs(wrapAngle(f.faceYaw - f.yaw)) < 0.6;
     if (los && this.atkCd <= 0 && this.blockT <= 0 && facing) {
       if (!ranged && d < atkR + t.radius) {
-        if (Math.random() < 0.16 && !f.act) { f.tryHeavy(rand(0.2, 1)); this.atkCd = 0.6; }
+        if (Math.random() < 0.16 && !f.act) { f.tryHeavy(Math.min(1, rand(0.2, f.heavyGrit() === 'full' ? 1.8 : 1.2))); this.atkCd = 0.6; if (f.act && Math.random() < 0.18 * this.d.chain && f.canFeint()) this.fakeT = rand(0.08, 0.2); } // (now and then only to make you roll)
         else { f.tryLight(); this.atkCd = rand(0.05, 0.3) / this.d.atkRate; }
       } else if (W.id === 'musket' && d < 45 && f.reload <= 0) {
         // a hitscan shot can't be dodged once fired, so bots take a moment to line it up and miss a bit more

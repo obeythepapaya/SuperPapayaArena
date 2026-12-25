@@ -80,7 +80,7 @@ function strike(src, tgt, amt, o) {
     G.float(tgt, 'PARRY!', 'crit'); Sfx3(tgt, 'parry');
     tgt.yaw = tgt.faceYaw = yawTo(tgt.pos, src.pos);
     if (d2(tgt.pos, src.pos) < 6) {
-      src.addStatus('stun', 1.2); G.fx.slash(tgt, 3, 100, 0xffffff);
+      src.addStatus('stun', 1.2); G.float(src, 'STUNNED', 'stun', tgt); src.cry('Daze'); G.fx.slash(tgt, 3, 100, 0xffffff);
       const sk0 = G.curSkill; G.curSkill = null; G.damage(tgt, src, 150, { kind: 'melee' }); G.curSkill = sk0;
     }
     return false;
@@ -94,26 +94,31 @@ function strike(src, tgt, amt, o) {
   let crit = !!(o.critNow || o.head); o.critNow = false;
   if (emp && emp.t > 0) { dmg *= emp.mul; delete src.st.empower; crit = true; }
   if (src.wid === 'daggers' && o.kind === 'melee' && ang > Math.PI * 0.65) { dmg *= 1.25; crit = true; } // backstab
-  if (tgt.blocking && frontal && !o.unblockable) {
-    const ease = Tree.block(tgt, src);
+  else if (o.kind === 'melee' && !tgt.pylon && ang > Math.PI * 0.65) dmg *= 1.1; // (from behind: +10%, user, 2026-12-25)
+  if ((tgt.blocking || (tgt.charging && tgt.has('guard') && tgt.stamina > 0)) && frontal && !o.unblockable) { // (in Guard a heavy attack being charged blocks too)
+    const ease = Tree.block(tgt, src, o);
     tgt.blockHit = 1;
     // heavy attacks crush guards
     tgt.stamina -= Math.min(GUARD_MOST, guardCost(src, tgt, amt, o) * ease); // (poise.js)
     tgt.staminaDelay = 0.8;
     if (o.heavy && o.kind === 'melee') { const pb = new V3(tgt.pos.x - src.pos.x, 0, tgt.pos.z - src.pos.z); if (pb.lengthSq() > 1e-4) tgt.knock.addScaledVector(pb.normalize(), 2.4); } // a heavy blow pushes the guard back
     Sfx3(tgt, 'block'); G.fx.burst(tgt.chest().addScaledVector(fwd(tgt.yaw), 0.5), 0xfff2c0, 6, 3);
-    if (tgt.stamina <= 0) { tgt.stamina = 0; tgt.blocking = false; tgt.rmb = false; tgt.addStatus('stun', 1.1); G.float(tgt, 'GUARD BREAK', 'crit'); Sfx3(tgt, 'guardBreak'); }
+    if (tgt.stamina <= 0) { tgt.stamina = 0; tgt.blocking = false; tgt.rmb = false; tgt.addStatus('stun', 1.1); G.float(tgt, 'GUARD BREAK', 'crit'); Sfx3(tgt, 'guardBreak'); tgt.cry('Stag'); }
     // no health lost, and nothing of the blow sticks
     if (!o.quiet) G.float(tgt, 'BLOCKED', 'blocked', src); Net.rec('hit', src, tgt, 2, 0, far | HIT.SHIELD); if (o.kind === 'melee' && !o.quiet) jolt(src, tgt, true, 0); if (src === G.player) { G.hitmarker(far | HIT.SHIELD, tgt); G.playerTarget = tgt; G.playerTargetT = G.time; }
     if (tgt === G.player) G.shake = Math.min(1, G.shake + 0.08); if (src.has('vanish')) delete src.st.vanish; return true;
   }
   if (tgt.has('defiant')) dmg *= 0.5;
-  if (tgt.has('planted')) dmg *= 0.4; if (tgt.has('fortify')) dmg *= 0.7; if (tgt.has('rend')) dmg *= 1.2; if (src.has('berserk')) dmg *= 1.2;
+  if (tgt.has('planted')) dmg *= 0.4; if (tgt.has('fortify')) dmg *= tgt.st.fortify.mul || 0.7; if (tgt.has('rend')) dmg *= tgt.st.rend.mul || 1.2; if (src.has('berserk')) dmg *= 1.2;
   if (src.has('focusbuff') && o.kind === 'ranged') dmg *= 1.25;
   if (o.execute && tgt.hp < tgt.maxHp * o.execute.below) { dmg *= o.execute.mul; crit = true; }
   dmg = Math.max(1, Math.round(dmg));
   tgt.hp -= dmg; if (!tgt.boss) src.stats.dmg += dmg; tgt.hurtBy[src.id] = G.time; tgt.flash = 1; tgt.lastHitBy = src; tgt.lastDmgT = G.time; if (dmg >= 20) unclimb(tgt);
-  const grit = tgt.hasGrit();
+  // light and heavy attacks never stop somebody who is charging a heavy, not even the ones that stun (hammer, sword and shield); staggers from skills and hard CC from skills do (user, 2026-12-25)
+  const plain = tgt.charging && !G.curSkill && !o.launch && (o.basic || (!!src.act && (src.act.kind === 'light' || src.act.kind === 'heavy')));
+  if (plain && o.stun) o = { ...o, stun: 0, knockdown: false };
+  // hard CC: stun, knockdown, launch. Only that gets through grit. All of it counts together, so nobody can be locked down: the first in full, the second half, then nothing for 7 s. A launch does nothing to somebody still up from the last one (user, 2026-12-25)
+  const grit = tgt.hasGrit(), dr0 = tgt.st.stunDR, ccN = dr0 && dr0.t > 0 ? dr0.n : 0, aloft = G.time < (tgt._upT || 0) || (tgt._upT > 0 && tgt.yOff > 0.3), lift = !!o.launch && !aloft && ccN < 2, hard = lift || (!!o.stun && ccN < 2);
   // impact: a melee hit nudges the target back a little (not through grit)
   if (o.kind === 'melee' && !grit && !o.knock) { const pd = new V3(tgt.pos.x - src.pos.x, 0, tgt.pos.z - src.pos.z); if (pd.lengthSq() > 1e-4) tgt.knock.addScaledVector(pd.normalize(), o.heavy ? 3.2 : 1.6); }
   G.float(tgt, (crit ? '✦' : '') + dmg, crit ? 'crit' : src === G.player ? 'mine' : tgt === G.player ? 'taken' : 'other', src);
@@ -126,9 +131,14 @@ function strike(src, tgt, amt, o) {
   if (tgt.has('defiant') && (o.kind === 'melee' || o.stagger) && !o.noStagger) tgt.gritHolds();
   if (!tgt.has('defiant')) {
     // flinch or stagger, or grit that shrugs it off: poise.js
-    if ((o.kind === 'melee' || o.stagger || (o.kind === 'magic' && o.heavy)) && !o.noStagger) {
-      if (o.launch) tgt.takeStagger(true, o.launch); else if (grit) tgt.gritHolds(); else if (o.sure) tgt.takeStagger(true, o.sure); else tgt.takeStagger(!!(o.stagger || (o.heavy && o.kind === 'melee')));
+    // a light attack only does damage: it stops nothing, unless a skill or its buff makes it stagger (user, 2026-12-25)
+    const poke = !G.curSkill && !o.stagger && !o.sure && !o.launch && !!src.act && src.act.kind === 'light';
+    const soft = tgt.charging && !o.launch && !o.stun && !o.sure && !(o.stagger || (o.heavy && o.kind === 'melee')); // (a skill that only makes you flinch does not stop a charge either)
+    if ((o.kind === 'melee' || o.stagger || (o.kind === 'magic' && o.heavy)) && !o.noStagger && !poke && !plain && !soft) {
+      tgt._stunNow = !!o.stun && ccN < 2;
+      if (lift) { const t = o.launch * (ccN ? 0.5 : 1); tgt.takeStagger(true, t, src, true); tgt._upT = G.time + t; tgt.st.stunDR = { t: 7, n: ccN + 1 }; } else if (o.launch && aloft) { /* still up: only the damage */ } else if (grit) { if (!hard) tgt.gritHolds(); } else if (o.sure) tgt.takeStagger(true, o.sure); else { if (o.launch) G.float(tgt, 'IMMUNE', 'dodge'); tgt.takeStagger(!o.launch && !!(o.stagger || (o.heavy && o.kind === 'melee')), 0, src); }
     }
+    tgt._stunNow = false;
     if (o.stun) {
       // the same kind of control in a row gets shorter, then the target is briefly immune
       const dr = tgt.st.stunDR; const n = dr && dr.t > 0 ? dr.n : 0;
@@ -136,30 +146,32 @@ function strike(src, tgt, amt, o) {
       else {
         const dur = o.stun * (n === 0 ? 1 : 0.5);
         tgt.addStatus('stun', dur); Sfx3(tgt, 'stun', 0.5); tgt.st.stunDR = { t: 7, n: n + 1 };
-        if (o.knockdown) { tgt.addStatus('down', dur); G.float(tgt, 'KNOCKED DOWN', 'crit'); Sfx3(tgt, 'bodyFall'); }
+        if (o.knockdown) { tgt.addStatus('down', dur); G.float(tgt, 'KNOCKED DOWN', 'crit'); Sfx3(tgt, 'bodyFall'); } else G.float(tgt, 'STUNNED', 'stun');
+        if (!lift) tgt.cry('Daze');
       }
     }
+    if (!o.quiet) Cry.hurt(tgt, dmg);
     if (o.root) {
       const dr = tgt.st.rootDR; const n = dr && dr.t > 0 ? dr.n : 0;
       if (n >= 2) G.float(tgt, 'IMMUNE', 'dodge');
       else { tgt.addStatus('root', o.root * (n === 0 ? 1 : 0.5)); tgt.st.rootDR = { t: 7, n: n + 1 }; }
     }
-    if (o.knock) { const dir = new V3(tgt.pos.x - src.pos.x, 0, tgt.pos.z - src.pos.z); if (dir.lengthSq() < 1e-4) dir.copy(fwd(src.yaw)); tgt.knock.addScaledVector(dir.normalize(), o.knock * 3); }
-    if (o.knockUp) { tgt.vy = o.knockUp; tgt.yOff = Math.max(tgt.yOff, 0.05); }
+    if (o.knock && (!grit || hard)) { const dir = new V3(tgt.pos.x - src.pos.x, 0, tgt.pos.z - src.pos.z); if (dir.lengthSq() < 1e-4) dir.copy(fwd(src.yaw)); tgt.knock.addScaledVector(dir.normalize(), o.knock * 3); }
+    if (o.knockUp && (o.launch ? lift : !aloft && (!grit || hard))) { tgt.vy = o.knockUp * (o.launch && ccN ? 0.7 : 1); tgt.yOff = Math.max(tgt.yOff, 0.05); }
   }
   {
     if (o.slow) tgt.addStatus('slow', o.slow.t, { mul: o.slow.mul });
-    if (o.rend) tgt.addStatus('rend', o.rend);
+    if (o.rend) rend(tgt, o.rendBy || 20, o.rend);
     if (src.has('venomblade') && o.kind === 'melee') tgt.addStatus('poison', 4, { dps: 25, src, acc: 0 });
     if (o.lifesteal) G.heal(src, src, dmg * o.lifesteal);
     if (o.poison) tgt.addStatus('poison', o.poison.t, { dps: o.poison.dps, src, acc: 0 });
     if (o.burn) tgt.addStatus('burn', o.burn.t, { dps: o.burn.dps, src, acc: (tgt.st.burn && tgt.st.burn.acc) || 0 });
     if (o.bleed) tgt.addStatus('bleed', o.bleed.t, { dps: o.bleed.dps, src, acc: (tgt.st.bleed && tgt.st.bleed.acc) || 0 });
   }
-  c.dmg = dmg; Tree.hit(src, tgt, o, c);
+  c.dmg = dmg; c.crit = crit; Tree.hit(src, tgt, o, c);
   G.practiceHit(src, tgt, dmg);
   if (!o.quiet) Oomph.hit(src, tgt, amt >= 140 || o.stun || o.heavy);
-  if (tgt.alive && tgt.hp <= 0 && !Tree.lethal(tgt)) G.kill(tgt, src);
+  if (tgt.alive && tgt.hp <= 0 && !Tree.lethal(tgt) && !Fair.dies(tgt, src)) G.kill(tgt, src);
   return true;
 }
 
@@ -178,7 +190,7 @@ G.kill = (tgt, src, noPoint) => {
   if (!tgt.boss) for (const f of G.fighters) if (f !== src && f.team !== tgt.team && G.time - (tgt.hurtBy[f.id] ?? -99) < 10) f.stats.assists++; // assist = you hurt it in its last 10 seconds
   Sfx3(tgt, 'death');
   G.fx.burst(tgt.chest(), tgt.beast ? 0xff7a2a : TEAM_COLORS[tgt.team], 18, 5);
-  G.feed(src, tgt);
+  G.feed(src, tgt); Tree.kill(src, tgt);
   if (G.war) { if (!noPoint) Cinder.point(src, tgt); if (tgt === G.player) { G.specIdx = 0; G.msg('YOU DIED', `Back at your camp in ${WAR.respawn} s`, 3); } return; }
   if (tgt === G.player) { G.specIdx = 0; G.msg('YOU DIED', G.ffa ? 'Spectating · click for the next fighter' : 'Spectating your team', 2.5); }
 };
@@ -243,6 +255,12 @@ G.segCapsule = (p0, p1, c, pr) => {
   const t = G.rayCapsule(p0, new V3(dx / L, dy / L, dz / L), c, pr);
   return t >= 0 && t <= L;
 };
+// Did something thrown (an axe, a javelin, later an arrow; never magic or a bomb) hit the head? Where its path comes closest to the body decides.
+function headHit(from, p, e) {
+  if (!p.o.opts || p.o.opts.kind !== 'ranged' || p.o.explode || p.o.trap || p.o.stick || e.pylon || e.has('down')) return false;
+  const c = G.capsule(e), at = c.head || e.pos, x = p.pos.x - from.x, z = p.pos.z - from.z, k = clamp(((at.x - from.x) * x + (at.z - from.z) * z) / Math.max(1e-6, x * x + z * z), 0, 1);
+  return c.head ? Math.hypot(from.x + x * k - at.x, from.z + z * k - at.z) < 0.36 : lerp(from.y, p.pos.y, k) > c.y1 - 0.34;
+}
 // Does a swing (sector of radius `range`, total angle `arc`) reach this fighter's body?
 G.inSwing = (f, e, range, arc) => {
   const c = G.capsule(e);
@@ -250,7 +268,7 @@ G.inSwing = (f, e, range, arc) => {
   range *= MELEE_REACH; // all melee swings and melee abilities reach a bit further
   if (d - c.r > range) return false;
   // vertical: a swing sweeps from the shins to above the head
-  if (c.y1 < f.pos.y + 0.1 || c.y0 > f.pos.y + 2.4) return false;
+  if ((c.my1 ?? c.y1) < f.pos.y + 0.1 || c.y0 > f.pos.y + 2.4) return false;
   if (d < 0.8) return true; // hugging: always hit
   const half = arc * Math.PI / 360 + Math.asin(Math.min(1, c.r / d)); // the body's edge counts, not just its middle
   return Math.abs(wrapAngle(yawTo(f.pos, e.pos) - f.yaw)) <= half;
@@ -316,7 +334,7 @@ G.hitscan = (f, dmg, range, o) => {
   if (hit) {
     if (o.falloff && tEnd > 20) dmg *= lerp(1, 0.7, clamp((tEnd - 20) / 25, 0, 1)); // long shots lose punch
     const cap = G.capsule(hit);
-    if (o.shot && !hit.pylon && !hit.has('down') && end.y > cap.y1 - 0.34) { o.head = true; dmg *= 1.3; G.float(hit, 'HEADSHOT', 'crit', f); }
+    if (o.kind === 'ranged' && !hit.pylon && !hit.has('down') && (cap.head ? Math.hypot(end.x - cap.head.x, end.z - cap.head.z) < 0.36 : end.y > cap.y1 - 0.34)) { o.head = true; dmg *= 1.3; G.float(hit, 'HEADSHOT', 'crit', f); }
     G.damage(f, hit, Math.round(dmg), o);
   }
 };
@@ -631,7 +649,7 @@ function startMatch() {
   } else if (emptyWar()) { // (no connection: alone on the field)
     for (let i = 1; i < n; i++) allies.push(vacant(0)); for (let i = 0; i < n; i++) enemies.push(vacant(1));
   } else if (G.practice) {
-    enemies.push(new Fighter(1, ['sns'], 'Training Dummy', false), new Fighter(1, ['ice'], COOL_NAME(false), false)); enemies[1].coolDummy = true; G.coolBeam(enemies[1]); enemies.push(new BeastFighter()); // (beast.js)
+    enemies.push(new Fighter(1, ['sns'], 'Training Dummy', false), new Fighter(1, ['ice'], COOL_NAME(false), false)); enemies[1].coolDummy = true; G.coolBeam(enemies[1]); enemies.push(new BeastFighter(), Tour.add()); // (beast.js, tourbot.js)
   } else {
     const used = new Set([G.playerWeapons[0]]);
     for (let i = 1; i < n; i++) allies.push(new Fighter(0, botLoadout(used), names.pop(), false));
@@ -640,7 +658,7 @@ function startMatch() {
   }
   if (G.war) enemies.push(Cinder.add()); // (always the last one)
   G.fighters = [p, ...allies, ...enemies];
-  for (const f of G.fighters) { scene.add(f.group); if (!f.isPlayer && !f.ctrl && !f.gone) { if (f.boss) new WarMind(f); else if (f.beast) new BeastMind(f, BEAST_AT()); else if (G.practice) new Dummy(f); else new Bot(f, G.world || quick ? 'normal' : G.diff); } }
+  for (const f of G.fighters) { scene.add(f.group); if (!f.isPlayer && !f.ctrl && !f.gone) { if (f.boss) new WarMind(f); else if (f.beast) new BeastMind(f, BEAST_AT()); else if (f.tour) new TourMind(f); else if (G.practice) new Dummy(f); else new Bot(f, G.world || quick ? 'normal' : G.diff); } }
   $('dps').classList.toggle('hidden', !G.practice);
   G.scores = G.ffa ? new Array(8).fill(0) : [0, 0]; G.round = 1; Music.stop();
   $('menu').classList.add('hidden'); $('endScreen').classList.add('hidden'); $('hud').classList.remove('hidden');
@@ -693,10 +711,10 @@ function startRound() {
     f.safeT = 0;
     if (f.ctrl) f.ctrl.reset();
   });
-  if (G.practice) { const d = G.fighters[1]; d.reset(new V3(0, 0, -10), 0); const c = G.fighters[2]; if (c) c.reset(new V3(...COOL_AT), 0); const m = G.fighters[3]; if (m && m.beast) { m.reset(m.ctrl.home, -2.2); m.ctrl.reset(); } G.player.reset(new V3(0, 0, -16.2), 0); }
+  if (G.practice) { const d = G.fighters[1]; d.reset(new V3(0, 0, -10), 0); const c = G.fighters[2]; if (c) c.reset(new V3(...COOL_AT), 0); const m = G.fighters[3]; if (m && m.beast) { m.reset(m.ctrl.home, -2.2); m.ctrl.reset(); } const s = Tour.bot(); if (s) s.reset(new V3(...Tour.AT), 0); G.player.reset(new V3(0, 0, -16.2), 0); } if ($('tour')) Tour.card();
   G.camYaw = G.player.yaw; G.camPitch = 0.22; G.playerTarget = null;
   G.roundTime = G.war ? warTime() : G.ROUND_LEN; G.state = 'countdown'; G.stateT = 3.5; G.lastTick = 4;
-  if (G.practice) { G.camYaw = 0; G.msg('PRACTICE', 'Nothing here hurts you, not even the beast · hit the Cooldown Dummy in the blue light on your right to turn cooldowns off · Esc to leave', 3.4); }
+  if (G.practice) { G.camYaw = 0; G.msg('PRACTICE', 'Nothing here hurts you, not even the beast · hit the Cooldown Dummy in the blue light on your right to turn cooldowns off, or the Switch Weapons bot in the gold light on your left to try every weapon · Esc to leave', 3.4); }
   else if (G.war) G.msg(warName(), warRules(), 3.4);
   else G.msg('ROUND ' + G.round, G.ffa ? `Free for all · last one standing · first to ${G.WIN_ROUNDS}` : `${G.scores[0]} - ${G.scores[1]}  ·  first to ${G.WIN_ROUNDS}`, 3.4);
   if (Net.isHost) Net.roundStart();
@@ -728,6 +746,7 @@ G.noCooldowns = (f) => { for (const w in f.cdsBy) for (const k in f.cdsBy[w]) f.
 // practice: the dummy can't die, and the damage meter records your hits
 G.practiceHit = (src, tgt, dmg) => {
   if (!G.practice) return;
+  if (tgt.tour) { tgt.lastHitT = G.time; tgt.hp = tgt.maxHp; if (src === G.player) Tour.hit(tgt); return; }
   if (tgt.coolDummy) { tgt.lastHitT = G.time; tgt.hp = Math.max(tgt.hp, 1); if (src === G.player) G.coolHit(tgt); return; }
   if (src === G.player) { G.dpsLog.push({ t: G.time, d: dmg }); G.dpsTotal += dmg; G.lastHitDmg = dmg; }
   if (tgt.isDummy) { tgt.lastHitT = G.time; if (tgt.hp <= 0) tgt.hp = tgt.maxHp; }
@@ -816,12 +835,12 @@ const GameChat = {
 const HoldCast = {
   k: null, mesh: null, key: '',
   down(k) {
-    const f = G.player, ab = f.kit[f.wid][k]; this.stop();
+    const f = G.player, ab = f.kit[f.wid][k]; this.stop(); if (ab.holdAim && f.alive) { this.thr = k; return f.press('ability', k); } // (javelin: held to aim, thrown when you let go)
     if (!ab.place || Opt.v.quick || !f.alive || f.has('fu_' + k) || waitFor(f, k) > QUEUE.cd || lacksMana(f, ab)) return f.press('ability', k);
     this.k = k; this.draw();
   },
-  up(k) { if (this.k !== k) return; this.stop(); if (G.player && G.state === 'fight' && !G.netPaused) G.player.press('ability', k); },
-  stop() { this.k = null; this.clear(); },
+  up(k) { if (this.thr === k) { this.thr = null; if (G.player) G.player.press('release', k); return; } if (this.k !== k) return; this.stop(); if (G.player && G.state === 'fight' && !G.netPaused) G.player.press('ability', k); },
+  stop() { this.k = null; this.clear(); if (this.thr) { const k = this.thr; this.thr = null; if (G.player && G.state === 'fight') G.player.press('release', k + 'x'); } }, // (x: called off)
   clear() { if (this.mesh) { scene.remove(this.mesh); this.mesh.children.forEach(m => { m.geometry.dispose(); m.material.dispose(); }); this.mesh = null; } this.key = ''; document.querySelectorAll('.slot.aim').forEach(s => s.classList.remove('aim')); },
   draw() { // (every frame)
     if (!this.k) return; const f = G.player; if (!f || !f.alive || G.netPaused || G.state !== 'fight') return this.stop();
@@ -851,8 +870,10 @@ function setupInput() {
     else if (code === 'KeyE') f.press('potion');
     else if (code === 'KeyT' && G.practice) { G.dpsLog = []; G.dpsTotal = 0; G.lastHitDmg = 0; }
     else if (code === 'Digit1') f.press('swap'); // 1 = switch to your other weapon
+    else if (code === 'KeyC') f.press('low', 1); // crouch
+    else if (code === 'KeyZ') f.press('low', 2); // flat on the ground
     else if (code === 'Space') { if (f.tryJump()) Sfx3(f, 'jump'); }
-    else if (code === 'ShiftLeft' || code === 'ShiftRight' || code === 'KeyC') { f.press('dodge', (f.moveDir.lengthSq() > 0.01 ? f.moveDir : fwd(G.camYaw).negate()).clone()); }
+    else if (code === 'ShiftLeft' || code === 'ShiftRight') { f.press('dodge', (f.moveDir.lengthSq() > 0.01 ? f.moveDir : fwd(G.camYaw).negate()).clone()); }
   };
   const up = (e, code) => { keys[code] = false; const hk = { KeyQ: 'q', KeyR: 'r', KeyF: 'f' }[code]; if (hk) HoldCast.up(hk); if (code === 'Tab' && !(G.world && G.state === 'roundEnd')) showBoard(false); };
   document.addEventListener('keydown', (e) => down(e, Keys.of(e.code))); document.addEventListener('keyup', (e) => up(e, Keys.of(e.code)));
@@ -905,8 +926,9 @@ function playerControl(dt) {
   const busy = (f.act && !['swap', 'drink', 'dodge'].includes(f.act.kind)) || mouse.r || mouse.l || f.blocking || f.aiming || f.channeling || f.charging;
   if (busy) f.faceYaw = G.camYaw; else if (mv.lengthSq() > 0.01) f.faceYaw = Math.atan2(mv.x, mv.z);
   computeAim(f);
-  f.rmb = mouse.r;
-  if (!f.W.autoFire && mouse.l) { const held = G.time - mouse.lDown; f.charging = held > 0.22 && !f.act && !f.has('stun') && !f.has('stagger'); if (f.has('stagger') || (f.axeCd > 0 && shotWaits(f))) { mouse.lDown = G.time; f.charging = false; } } // (a hit you have no grit for starts the charge over)
+  f.rmb = mouse.r; if (mouse.r && !G._mr) G._mrAt = G.time; G._mr = mouse.r;
+  if (!f.W.autoFire && mouse.l) { const held = G.time - mouse.lDown; if (f.charging && f.has('fury')) mouse.lDown -= dt; f.charging = held > 0.22 && !f.act && !f.has('stun') && !f.has('stagger'); if (f.has('stagger') || (f.axeCd > 0 && shotWaits(f))) { mouse.lDown = G.time; f.charging = false; } } // (a hit you have no grit for starts the charge over)
+  if (f.charging && mouse.l && mouse.r && G._mrAt >= mouse.lDown && f.canFeint()) { mouse.l = false; f.feint(); } // (block pressed while you charge: called off, the guard comes up)
   if (f.charging && mouse.l && G.time - mouse.lDown >= HEAVY.full) { mouse.l = false; f.charging = false; f.press('heavy', 1); } // fully charged: it strikes by itself
   f.prep = mouse.l && !f.W.autoFire && !f.act; // the weapon goes back the moment the button is pressed
   if (Net.isClient) { Net.sendInput(f, mouse.l); return; } // a friend's screen: the host runs the fight
@@ -996,15 +1018,16 @@ function updateCamera(dt) {
     const mates = G.fighters.filter(x => x.alive && (G.ffa || x.team === f.team));
     if (mates.length) f = mates[G.specIdx % mates.length];
   }
-  const zoom = f === G.player && f.aiming && f.alive ? 1 : 0;
+  const zoom = f === G.player && (f.aiming || (f.act && f.act.anim === 'jvAim')) && f.alive ? 1 : 0;
   G.zoomT = lerp(G.zoomT, zoom, Math.min(1, dt * 10));
   G.camGo = lerp(G.camGo || G.camDist, G.camDist, 1 - Math.exp(-dt * 12)); // (the wheel's steps run into each other)
-  const dist = lerp(G.camGo, Math.min(G.camGo, 2.3), G.zoomT); let shoulder = lerp(lerp(0.7, 0.45, clamp((G.camGo - 4) / 5, 0, 1)), 0.62, G.zoomT);
+  G.camLow = lerp(G.camLow || 0, DUCK.back[f.alive ? f.low : 0], 1 - Math.exp(-dt * 7)); const dist = lerp(G.camGo + G.camLow, Math.min(G.camGo, 2.3), G.zoomT); // (lying: a little further back and above, your legs point at the camera)
+  let shoulder = lerp(lerp(0.7, 0.45, clamp((G.camGo - 4) / 5, 0, 1)), 0.62, G.zoomT);
   camera.fov = lerp(G.fov, G.fov * 0.6, G.zoomT); camera.updateProjectionMatrix();
-  const raw = new V3(f.pos.x, f.pos.y + 1.65 * MODEL_S + 0.1, f.pos.z);
+  const raw = new V3(f.pos.x, f.pos.y + (1.65 - DUCK.cam[f.alive ? f.low : 0]) * MODEL_S + 0.1, f.pos.z);
   // the camera eases after its subject (smooths knockbacks and dashes); snaps when it changes who it follows
   if (!G.camFollow || G.camSubject !== f || G.camFollow.distanceTo(raw) > 6) G.camFollow = raw.clone();
-  else { G.camK = lerp(G.camK || 20, f.act && f.act.dash ? 12 : 20, Math.min(1, dt * 9)); G.camFollow.lerp(raw, 1 - Math.exp(-dt * G.camK)); } // (looser during a roll: the camera glides with it)
+  else { G.camK = lerp(G.camK || 20, f.act && f.act.dash || f._lo > 0 && !f.act ? 12 : 20, Math.min(1, dt * 9)); G.camFollow.lerp(raw, 1 - Math.exp(-dt * G.camK)); } // (looser during a roll: the camera glides with it)
   G.camSubject = f;
   const target = G.camFollow.clone();
   const cp = Math.cos(G.camPitch), sp = Math.sin(G.camPitch);
@@ -1036,16 +1059,16 @@ const FX = {
   stagger:   { icon: '💢', name: 'Staggered', bad: true, val: () => '-70%', tip: () => 'move speed, attack interrupted' },
   root:      { icon: '⛓', name: 'Rooted', bad: true, val: () => '-100%', tip: () => 'move speed' },
   slow:      { icon: '🐌', name: 'Slowed', bad: true, val: s => `-${Math.round((1 - s.mul) * 100)}%`, tip: s => `${Math.round((1 - s.mul) * 100)}% slower` },
-  exhaust:   { icon: '🥵', name: 'Exhausted', bad: true, val: () => '', tip: () => 'no dodge or block until your stamina is back to half', noTimer: true },
+  exhaust:   { icon: '🥵', name: 'Exhausted', bad: true, val: () => '', tip: () => 'no roll and no block until your stamina starts to come back' },
   burn:      { icon: '🔥', name: 'Burning', bad: true, val: s => `${Math.round(s.dps)}/s`, tip: s => `${Math.round(s.dps)} damage per second` },
   bleed:     { icon: '🩸', name: 'Bleeding', bad: true, val: s => `${Math.round(s.dps)}/s`, tip: s => `${Math.round(s.dps)} damage per second` },
   poison:    { icon: '☠️', name: 'Poisoned', bad: true, val: s => `${Math.round(s.dps)}/s`, tip: s => `${Math.round(s.dps)} damage per second` },
-  rend:      { icon: '💔', name: 'Armor broken', bad: true, val: () => '+20%', tip: () => '20% more damage taken' },
+  rend:      { icon: '💔', name: 'Armor broken', bad: true, val: s => `+${Math.round(((s.mul || 1.2) - 1) * 100)}%`, tip: s => `${Math.round(((s.mul || 1.2) - 1) * 100)}% more damage taken` },
   brace:     { icon: '🛡', name: 'Calamity Guard', val: () => 'immune', tip: () => 'no damage from in front' },
   defiant:   { icon: '🗿', name: 'Unbreakable', val: () => '-50%', tip: () => 'half damage taken, no stuns/roots/knockback' },
   planted:   { icon: '🗡️', name: 'Standing firm', val: () => '-60%', tip: () => '60% less damage taken' },
-  fortify:   { icon: '🔰', name: 'Fortified', val: () => '-30%', tip: () => '30% less damage taken' },
-  berserk:   { icon: '😡', name: 'Frenzy', val: () => '+20%', tip: () => '20% more damage and speed' },
+  fortify:   { icon: '🔰', name: 'Fortified', val: s => `-${Math.round((1 - (s.mul || 0.7)) * 100)}%`, tip: s => `${Math.round((1 - (s.mul || 0.7)) * 100)}% less damage taken` },
+  berserk:   { icon: '😡', name: 'Frenzy', val: () => '+20%', tip: () => '20% more damage' },
   focusbuff: { icon: '👁', name: 'Focused', val: () => '+25%', tip: () => '25% more ranged damage' },
   empower:   { icon: '⚡', name: 'Empowered', val: s => `+${Math.round((s.mul - 1) * 100)}%`, tip: s => `next hit +${Math.round((s.mul - 1) * 100)}% damage` },
   vanish:    { icon: '👻', name: 'Invisible', val: () => '+30%', tip: () => 'hidden from enemies, 30% faster' },
@@ -1053,20 +1076,21 @@ const FX = {
   riposte:   { icon: '↺', name: 'Counter stance', val: () => 'parry', tip: () => 'the next hit is countered' },
   tomb:      { icon: '⛄', name: WORK_NAMES['Frozen Shell'] || 'Frozen Shell', val: (s) => (s && s.n ? s.n + '%' : '-100%'), tip: () => 'nothing gets through until the ice breaks' },
   voidblade: { icon: '🗡', name: 'Rift Blade', val: () => 'leech', tip: () => 'melee attacks heal you, until a skill takes your last mana or you press the skill again', noTimer: true },
-  fury:      { icon: '🔥', name: 'Fury', val: () => '+15%', tip: () => '15% more damage dealt, 5% more taken' },
-  guard:     { icon: '🏰', name: 'Guard', val: () => '-18%', tip: () => '18% less damage taken, hits heal you' },
+  fury:      { icon: '🔥', name: 'Fury', val: () => '+15%', tip: () => '15% more damage dealt and taken, heavy attacks charge twice as fast' },
+  guard:     { icon: '🏰', name: 'Guard', val: () => '-15%', tip: () => '15% less damage taken, hits heal you, charging a heavy attack blocks' },
   might:     { icon: '💪', name: 'Might', val: s => `+${Math.round((s.mul - 1) * 100)}%`, tip: s => `${Math.round((s.mul - 1) * 100)}% more damage` },
   haste:     { icon: '💨', name: 'Haste', val: s => `+${Math.round((s.mul - 1) * 100)}%`, tip: s => `${Math.round((s.mul - 1) * 100)}% faster` },
-  overload:  { icon: '💣', name: WORK_NAMES['Overcharge'] || 'Overcharged', val: () => '+60%', tip: () => 'the next shot deals 60% more', noTimer: true },
+  overload:  { icon: '💣', name: WORK_NAMES['Overcharge'] || 'Overcharged', val: () => '+50%', tip: () => 'the next shot deals 50% more', noTimer: true },
   emberload: { icon: '🔥', name: WORK_NAMES['Ember Load'] || 'Ember round', val: () => 'burn', tip: () => 'the next shot sets the target on fire', noTimer: true },
   answer:    { icon: '↩️', name: 'Answer', val: () => 'heal', tip: () => 'hits heal you for 15%' },
-  resolve:   { icon: '🛡', name: 'Counter Attack', val: s => `+${4 * s.n}%`, tip: s => `${4 * s.n}% more damage` },
-  rhythm:    { icon: '🥁', name: 'Rhythm', val: s => `+${4 * s.n}%`, tip: s => `${4 * s.n}% more damage` },
+  resolve:   { icon: '🛡', name: 'My Turn', val: s => `+${(s.pct || 4) * s.n}%`, tip: s => `${(s.pct || 4) * s.n}% more damage` },
+  footing:   { icon: '👣', name: 'Fresh footing', val: s => s.n, tip: s => `next ${s.n} hits: +10% damage and 10 stamina each` },
+  rhythm:    { icon: '🥁', name: 'On a Roll', val: s => `+${(s.pct || 2) * s.n}%`, tip: s => `${(s.pct || 2) * s.n}% more damage` },
   essence:   { icon: '🌌', name: 'Void essence', val: s => `${s.n}/4`, tip: () => 'at four: heals you and allies nearby' },
   glimpse:   { icon: '👁️', name: 'Glimpse', val: s => `${s.n}/4`, tip: () => 'at four: a charged bolt halves your cooldowns' },
   weaken:    { icon: '🥀', name: 'Weakened', bad: true, val: () => '-10%', tip: () => '10% less damage dealt' },
-  wither:    { icon: '☣️', name: 'Withered', bad: true, val: () => '-40%', tip: () => '40% less healing received' },
-  chill:     { icon: '🥶', name: 'Chilled', bad: true, val: () => '+15%', tip: () => '15% more damage from the frost mage' },
+  wither:    { icon: '☣️', name: 'Withered', bad: true, val: () => '-30%', tip: () => '30% less healing received' },
+  chill:     { icon: '🥶', name: 'Chilled', bad: true, val: () => '+8%', tip: () => '8% more damage from the frost mage' },
   rupture:   { icon: '💔', name: 'Open wound', bad: true, val: () => 'leech', tip: () => 'whoever hits this heals for 20%' },
   poise:     { icon: '〰️', name: 'Grit', val: () => 'steady', tip: () => 'hits cannot interrupt you' },
   venomblade:{ icon: '🐍', name: 'Venom Edge', val: () => '25/s', tip: () => 'melee hits poison for 25/s' }
@@ -1206,8 +1230,10 @@ function screenOf(p) { _proj.copy(p).project(camera); if (_proj.z > 1) return nu
 const plateScale = (e) => clamp(1.25 - (camera.position.distanceTo(e.pos) - G.camD + 4) / 50, 0.6, 1.1) * Math.max(1, HudEdit.unit() * 0.8); // (a name plate gets smaller with the distance)
 let hudSlow = 0;
 addEventListener('blur', () => HoldCast.stop());
+// The stamina bar is yellow at any height. Run it down to 0 and it turns grey, and stays grey until it is full again (user, 2026-12-24)
+const staminaSpent = (f) => { if (f.stamina <= 0.5) f._spent = true; else if (f.stamina >= 99.5) f._spent = false; };
 function updateHud(dt) {
-  HoldCast.draw();
+  HoldCast.draw(); for (const q of G.fighters) staminaSpent(q); // (also those who are off the screen)
   const f = G.player; if (!f) return;
   if (!G.bloodDone) { G.bloodDone = true; paintBlood(); } $('blood').classList.toggle('on', f.alive && f.hp > 0 && f.hp < f.maxHp * LOW_HP);
   $('hpFill').style.width = (f.hp / f.maxHp * 100) + '%';
@@ -1215,11 +1241,11 @@ function updateHud(dt) {
   $('hpTxt').textContent = HudEdit.num('hpBar', Math.ceil(f.hp), f.maxHp); $('stTxt').textContent = HudEdit.num('stBar', Math.floor(f.stamina), 100); $('mpTxt').textContent = HudEdit.num('mpBar', Math.floor(f.mana), 100);
   $('healFill').style.width = (f.healing ? Math.min(f.maxHp, f.hp + f.healing.left) / f.maxHp * 100 : 0) + '%';
   $('stFill').style.width = f.stamina + '%';
-  $('stFill').classList.toggle('low', f.stamina < ROLL.cost);
-  $('manaFill').style.width = f.mana + '%';
+  $('stFill').classList.toggle('spent', !!f._spent);
+  $('manaFill').style.width = f.mana + '%'; { const on = !!f.channeling && f.wid === 'void'; if (on !== G._bleeds) { G._bleeds = on; $('hpBar').classList.toggle('bleeds', on); $('mpBar').classList.toggle('fills', on); } }
   for (const k of ['q', 'r', 'f']) {
     const ab = f.kit[f.wid][k]; const s = $('slot_' + k);
-    const cd = waitFor(f, k), many = usesOf(f, ab) > 1; if (many) s.querySelector('.sCount').textContent = usesLeft(f, k);
+    const cd = waitFor(f, k), many = usesOf(f, ab) > 1; if (many) { const c = s.querySelector('.sCount'); if (c) c.textContent = usesLeft(f, k); }
     s.querySelector('.sCd').style.height = (cd / ab.cd * 100) + '%';
     s.querySelector('.sCdT').textContent = cd > 0 ? (cd < 1 ? cd.toFixed(1) : Math.ceil(cd)) : '';
     s.classList.toggle('nomana', lacksMana(f, ab));
@@ -1242,6 +1268,7 @@ function updateHud(dt) {
   $('reload').style.display = ((f.W.autoFire && f.reload > 0) || axeWait) && f.alive ? 'block' : 'none'; if (axeWait) $('reloadFill').style.width = clamp(1 - f.axeCd / (castMode(f) ? CAST_WAIT : AXE_WAIT).quick, 0, 1) * 100 + '%';
   if (f.W.autoFire) $('reloadFill').style.width = (1 - f.reload / (f.W.reloadTime || RELOAD)) * 100 + '%';
   { const n = f.alive && f.has('stance') ? f.st.stance.n || 0 : 0, el = $('shots'); if (el._n !== n) { el._n = n; el.style.display = n ? 'flex' : 'none'; el.innerHTML = n ? `<b>${n}</b>` + Array.from({ length: FOCUS_SHOTS }, (_, i) => `<i${i < n ? ' class="on"' : ''}></i>`).join('') : ''; } } // (rounds left while kneeling)
+  { const g = $('guardmark').classList; g.toggle('on', !!f.blocking); g.toggle('low', f.stamina < 30); g.toggle('hit', f.blockHit > 0.4); } // two brackets round the crosshair while your guard is up (red: it is about to break)
   $('cross').classList.toggle('blocked', gunBlocked(f)); $('cross').classList.toggle('ads', f.aiming);
   $('cross').classList.toggle('steady', f.aiming && f.aimHeld > 0.45);
   // big warning text only for what stops you acting; everything else is in the buff/debuff boxes
@@ -1264,7 +1291,7 @@ function updateHud(dt) {
     if (e === G.player || e.gone) continue;
     const el = $('pl_' + e.id);
     const hidden = !e.alive || (G.war && d2(e.pos, camera.position) > 48) || (e.boss && e.asleep) || (e.has('vanish') && e.team !== G.player.team);
-    const s = hidden ? null : screenOf(new V3(e.pos.x, e.pos.y + (e.plateY || 2.35 * MODEL_S), e.pos.z));
+    const s = hidden ? null : screenOf(new V3(e.pos.x, e.pos.y + (e.plateY || (2.35 - DUCK.cam[e.low] * 1.3) * MODEL_S), e.pos.z));
     const dist = camera.position.distanceTo(e.pos);
     if (!s || dist > 60) { el.style.display = 'none'; continue; }
     el.style.display = 'block'; el.style.transform = `translate(${s.x}px, ${s.y}px) translate(-50%,-100%) scale(${plateScale(e)})`;
@@ -1274,7 +1301,7 @@ function updateHud(dt) {
     el.querySelectorAll('.plPots i').forEach((x, i) => x.classList.toggle('used', i >= e.potions));
     fxRender(el.querySelector('.plSt'), e, 'small'); el.classList.toggle('grit', e.hasGrit()); el.classList.toggle('reel', e.reeling());
     el.classList.toggle('targeted', e === f.softTarget);
-    el.querySelector('.plMini.st i').style.width = e.stamina + '%'; const mp = el.querySelector('.plMini.mp i'); if (mp) mp.style.width = e.mana + '%';
+    { const st = el.querySelector('.plMini.st i'); st.style.width = e.stamina + '%'; st.classList.toggle('spent', !!e._spent); } const mp = el.querySelector('.plMini.mp i'); if (mp) mp.style.width = e.mana + '%';
     if (el._w !== e.wid) { el._w = e.wid; el.querySelector('.plIcon').innerHTML = wIc(e.wid) + e.wids.filter(w => w !== e.wid).map(w => wIc(w, 'sm')).join(''); } // the weapon in hand, and small: the other one it carries
   }
   if (G.swapPopT > 0) { G.swapPopT -= dt; placeSwapPop(); }
@@ -1405,20 +1432,23 @@ function updateProjectiles(dt) {
     if (dead && p.o.trap) { p.o.trap = false; G.trapLand(p.owner, prev, p.sk); dropMesh(p.mesh); G.projectiles.splice(i, 1); continue; }
     if (dead && p.o.stick && !p.stuck && p.life > -1) { dead = false; p.stuck = { on: null }; p.life = p.o.stick; p.vel.set(0, 0, 0); p.pos.copy(prev); Sfx3At(p.pos, 'trapSet'); continue; }
     if ((!dead || (p.wall && p.life > 0)) && !p.ret) { // (someone right in front of the wall still gets hit; an orb on its way back heals instead: orbFly)
+      const seen = Fair.begin(p.owner, Fair.SHOT); // (a guest's shot meets the others where that guest saw them: fair.js)
       for (const e of G.targets(p.owner).sort((a, b) => d2(a.pos, prev) - d2(b.pos, prev))) { // (nearest first)
-        if (!e.alive || p.hit.has(e) || (e.pylon && p.o.trap)) continue;
+        if (!e.alive || p.hit.has(e) || (e.pylon && p.o.trap)) continue; const far = p.o.back && !Phys.clear(p.pos, e.chest()); if (far) continue; // (the big orb reaches nobody behind a wall)
         // the whole path flown this frame is tested, so a fast projectile can't skip through someone
         if (G.segCapsule(prev, p.pos, G.capsule(e), p.o.radius * 0.8)) {
           p.hit.add(e); if (p.o.trap) { if (G.trapHit(p, e)) { dead = true; break; } continue; }
-          { const did = G.damage(p.owner, e, p.o.dmg, p.o.opts || {}); if (did && p.o.onHit) p.o.onHit(e); }
+          { const hd = headHit(prev, p, e); if (hd) G.float(e, 'HEADSHOT', 'crit', p.owner); const did = G.damage(p.owner, e, hd ? Math.round(p.o.dmg * 1.3) : p.o.dmg, hd ? Object.assign({}, p.o.opts, { head: true }) : p.o.opts || {}); if (did && p.o.onHit) p.o.onHit(e); }
           if (p.o.stick) { p.stuck = { on: e, ang: yawTo(e.pos, prev) - e.yaw }; p.life = p.o.stick; p.vel.set(0, 0, 0); Sfx3At(p.pos, 'trapSet'); break; }
-          if (e.pylon && p.o.back) { orbTurn(p); break; } // (the pylon is solid: nothing goes on through it)
+          if (e.pylon && p.o.back) { p.held = true; break; } // (the pylon is solid: the orb sticks to it like to a wall)
           if (!p.o.pierce || e.pylon) { dead = true; break; }
         }
       }
+      Fair.end(seen);
     }
     if (dead) {
       if (p.snag) p.pos.copy(p.snag); // (it goes off in front of the wall, not in it)
+      if (p.o.onEnd) p.o.onEnd(p.pos);
       if (p.o.explode) { G.fx.explosion(p.pos, p.o.explode.r, p.o.color); Sfx3At(p.pos, p.o.scale > 2 ? 'meteor' : 'boom'); G.aoe(p.owner, p.pos, p.o.explode.r, p.o.explode.dmg, Object.assign({ kind: 'magic' }, p.o.explode.opts || {})); G.shakeAt(p.owner, 0); if (camera.position.distanceTo(p.pos) < 14) G.shake = Math.min(1, G.shake + 0.3); }
       else G.fx.burst(p.pos, p.o.color, 8, 3);
       dropMesh(p.mesh); G.projectiles.splice(i, 1);
@@ -1475,7 +1505,7 @@ function drawHitboxes() {
 G.alliesOf = (f, range) => G.fighters.filter(a => a.alive && a.team === f.team && (range == null || d2(a.pos, f.pos) <= range));
 G.heal = (src, tgt, amt) => {
   if (!tgt.alive || G.state !== 'fight') return 0;
-  if (tgt.has('wither')) amt *= 0.6; if (tgt.hk) amt *= tgt.hk[tgt.wid].heal;
+  if (tgt.has('wither')) amt *= 0.7; if (tgt.hk) amt *= tgt.hk[tgt.wid].heal;
   const before = tgt.hp; tgt.hp = Math.min(tgt.maxHp, tgt.hp + amt);
   const got = tgt.hp - before; if (src) src.stats.heal += got;
   if (got >= 1) { tgt.healAcc = (tgt.healAcc || 0) + got; if (tgt.healAcc >= 20) { G.float(tgt, '+' + Math.round(tgt.healAcc), 'heal', src); tgt.healAcc = 0; } }
