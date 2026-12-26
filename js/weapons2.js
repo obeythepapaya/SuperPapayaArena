@@ -225,8 +225,8 @@ function castWait(f, hard, c) { // true = not yet
 function axeThrow(f, c) {
   if (f.axeCd > 0) { if (f.axeCd < 0.25 && (c || !(f.isPlayer || f.human))) f.ibuf = { type: c ? 'heavy' : 'light', arg: (c - 0.4) / 0.6, until: G.time + f.axeCd + 0.05 }; return; } // (a hard throw let go a little early goes as soon as it can)
   f.axeCd = c ? AXE_WAIT.hard : AXE_WAIT.quick; f._cdHard = !!c;
-  const at = c ? 0.1 : 0.07;
-  f.startAct({ kind: c ? 'heavy' : 'light', dur: c ? 0.52 : 0.44, anim: 'thAxe', moveMul: 0.65, lockFace: true, range: 20, events: [{ at, fn: () => {
+  const at = (c ? 0.1 : 0.08) + 0.07 * (1 - clamp((f.aimHeld || 0) / 0.16, 0, 1)); // (thrown the moment you press right mouse: the arm has to go back first)
+  f.startAct({ kind: c ? 'heavy' : 'light', dur: (c ? 0.42 : 0.37) + at, anim: 'thAxe', moveMul: 0.65, lockFace: true, range: 20, events: [{ at, fn: () => {
     G.projectile(f, { speed: 34 + 9 * c, dmg: 72 + 78 * c, radius: 0.3, life: 2.4, cross: true, gravity: 3.3 - 1.6 * c, color: 0xd6dbe2, model: 'axe', opts: { kind: 'ranged', heavy: c > 0 } }); Sfx3(f, 'javelin', 0.8);
   } }] });
 }

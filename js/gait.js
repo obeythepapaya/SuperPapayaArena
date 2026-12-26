@@ -30,7 +30,7 @@ const Gait = (() => {
     // behind the shield, the sword low and back
     sns: { cad: 1, len: 0.98, crouch: 0.1, lean: 0.11, sway: 0.03, twist: 0.14, bob: 0.95, run: [-0.44, 1.04, -0.02, -0.5, -0.32, 0, -0.3, 0.07], walk: [-0.41, 1.06, 0.2, 0.1, 0.35, 0, -0.2, 0.03], pump: [0.01, 0.03, 0.11, 0.08, 0.1] },
     // a hunter: low, leaning far forward, arms pumping
-    hatchet: { cad: 1.08, len: 1.04, crouch: 0.12, lean: 0.2, sway: 0.03, twist: 0.3, bob: 0.95, arm: 1.35, run: [-0.4, 1.1, 0.12, 0.05, 0.75, 0, -0.06, 0.1], walk: [-0.4, 1.05, 0.22, 0.1, 0.62, 0, -0.08, 0.05], pump: [0.03, 0.05, 0.24, 0.12, 0.3] },
+    hatchet: { cad: 1.08, len: 1.04, crouch: 0.12, lean: 0.2, sway: 0.03, twist: 0.3, bob: 0.95, arm: 1.35, run: [-0.36, 1.2, 0.3, 0.08, 0.85, 0, -0.04, 0.1], walk: [-0.33, 1.24, 0.4, 0.12, 0.78, 0, -0.04, 0.08], pump: [0.02, 0.035, 0.13, 0.06, 0.16] },
     // the gun across the chest, short even steps, the body quiet
     musket: { cad: 1.08, len: 0.93, crouch: 0.1, lean: 0.1, sway: 0.02, twist: 0.12, bob: 0.7, pump: [0.014, 0.022, 0.012, 0.05, 0.04] },
     // the staff swings along at the side
@@ -84,7 +84,7 @@ const Gait = (() => {
     hammer: { feet: [0.19, -0.27], low: 0.065, wide: 0.14, hold: [-0.14, 1.3, 0.38, 0.3, 2.2, 0, -0.18, 0.06] },
     spear: { feet: [0.22, -0.3], low: 0.075, turn: -0.34, hold: [-0.24, 1.1, 0.16, 0.5, 0.1, 0, -0.24, 0.07] },
     sns: { feet: [0.2, -0.24], low: 0.055, turn: -0.4, hold: [-0.42, 1.08, 0.04, 0.16, 0.6, 0, -0.14, 0.05], left: [0.31, 1.17, 0.36, 0.58, 0.05] }, // (the shield on the forearm before the left shoulder, facing the enemy: user, 2026-12-25)
-    hatchet: { feet: [0.2, -0.28], low: 0.07, wide: 0.12, turn: -0.36, hold: [-0.38, 1.28, 0.18, 0.42, 0.98, 0, -0.14, 0.1], left: [0.2, 1.24, 0.36] },
+    hatchet: { feet: [0.2, -0.28], low: 0.07, wide: 0.12, turn: -0.36, hold: [-0.25, 1.44, 0.6, 0.1, 0.82, 0, 0.16, 0.14], left: [0.2, 1.22, 0.24] },
     musket: { feet: [0.18, -0.25], low: 0.045, turn: -0.34, gun: [-0.16, 1.17, 0.24, -0.12, 0.62] },
     fire: { turn: -0.24, staff: [-0.16, 1.17, 0.34, -0.42, 0.3, 0.12] },
     ice: { turn: -0.3, arms: [-0.75, -0.2, -0.95, -0.35, 0.3, -0.85] },

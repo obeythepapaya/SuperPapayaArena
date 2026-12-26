@@ -246,12 +246,13 @@ class Fighter {
   settleArms(dt) {
     if (!this.skel || !this.alive) return; const S = Fighter._st || (Fighter._st = { p: new V3(), q: new THREE.Quaternion(), i: new THREE.Quaternion() }), n = this.upper.quaternion, U = clamp(dt * 60, 0.2, 3);
     for (const arm of [this.armR, this.armL]) {
-      const D = arm.userData, low = D.low, h = D.hand, s = D.st || (D.st = { on: 0, t: -9, last: 0, p: new V3(), e: 0, a: new THREE.Quaternion(), h: new THREE.Quaternion(), da: new THREE.Quaternion(), dh: new THREE.Quaternion(), de: 0 });
+      const D = arm.userData, low = D.low, h = D.hand, s = D.st || (D.st = { on: 0, t: -9, last: 0, p: new V3(), r: new V3(), e: 0, a: new THREE.Quaternion(), h: new THREE.Quaternion(), da: new THREE.Quaternion(), dh: new THREE.Quaternion(), de: 0 });
       const at = (o) => { o.set(0, -this.armLen[1], 0).applyQuaternion(low.quaternion); o.y -= this.armLen[0]; return o.applyQuaternion(arm.quaternion).add(arm.position); }; // where the hand is, as seen from the chest
-      const now = at(S.p), step = s.t === G.time ? 0 : now.distanceTo(s.p), fresh = G.time - s.t > 0.2;
+      const now = at(S.p), step = s.t === G.time ? 0 : now.distanceTo(s.r), fresh = G.time - s.t > 0.2;
       if (!fresh && !(this.act && this.act.anim === 'palm') && step > Math.max(0.085 * U, s.last * 3) && !(this._blow && this._sw && this._sw.t > swingWindow(this._sw.at)[0])) { s.on = 1; s.da.copy(arm.quaternion).invert().premultiply(s.a); s.dh.copy(h.quaternion).invert().premultiply(s.h); s.de = s.e - low.rotation.x; s.c = 0; }
+      s.r.copy(now); s.last = fresh ? 0 : s.on && !s.c ? Math.min(step, s.last) : step; // (measured on where the arm is meant to be, not on where it is shown: else it starts over in every picture and trails behind, the longer the faster the screen)
       if (s.on) { s.c += dt * 30; const k = (1 + s.c) * Math.exp(-s.c); if (k < 0.01) s.on = 0; else { arm.quaternion.premultiply(S.q.identity().slerp(s.da, k)); h.quaternion.premultiply(S.q.identity().slerp(s.dh, k)); low.rotation.x += s.de * k; at(S.p); } }
-      s.last = fresh ? 0 : S.p.distanceTo(s.p); s.p.copy(S.p); s.a.copy(arm.quaternion); s.h.copy(h.quaternion); s.e = low.rotation.x; s.t = G.time; s.w = this.wid;
+      s.p.copy(S.p); s.a.copy(arm.quaternion); s.h.copy(h.quaternion); s.e = low.rotation.x; s.t = G.time; s.w = this.wid;
     }
   }
 
@@ -787,7 +788,7 @@ class Fighter {
     const sa = sw * GS.arm, back1 = (s) => Math.max(0, s) * 0.25; aR.set(sa * 0.85, 0, -0.08); aL.set(-sa * 0.85, 0, 0.08); eR.x = -0.35 - amp * (0.5 + 0.75 * run) + back1(sa); eL.x = -0.35 - amp * (0.5 + 0.75 * run) + back1(-sa); { const k = SL.n * SL.q; eR.x -= k * 1.5; eL.x -= k * 1.5; aR.z -= k * 0.6; aL.z += k * 0.6; } // (each arm goes with the leg of the other side)
     H.position.set(-0.08, 1.2, 0.32); H.rotation.set(this.holdTilt || 0, 0, 0); H.position.y -= SL.n * 0.3 * SL.q;
     // on the move the weapon goes where it is carried; it comes up again for a blow, a block or a charge, and stays up for a moment after
-    const busy = a || this.blocking || this.charging || this.prep || this.aiming || this.channeling || this.has('axegrip'); this._calm = busy ? 0 : Math.min(2, (this._calm || 0) + dt);
+    const busy = a || this.blocking || this.charging || this.prep || this.aiming || this.channeling; this._calm = busy ? 0 : Math.min(2, (this._calm || 0) + dt);
     this._carry = lerp(this._carry || 0, busy || this._calm < 0.35 || (V.bt = V.back ? (V.bt || 0) + dt : 0) > 0.3 ? 0 : go, 1 - Math.exp(-dt * (busy ? 30 : 6))); this._one = GS.one && this.twohand ? sm(this._carry, 0.25, 0.9) : 0; // (walking too: the staff is out at the right side then, too far for the left hand)
     if (GS.one && this.twohand && !M && !a && !this.gun) { const c = GS.hold, q = GS.pump, k = this._carry, s2 = Math.cos(this.walk * 2); H.position.set(lerp(-0.08, c[0], k) + cs * amp * q[0], lerp(1.2, c[1], k) + s2 * amp * q[1], lerp(0.32, c[2], k) + sn * amp * q[2]); H.rotation.set(lerp(H.rotation.x, c[3], k) + sn * amp * q[4], 0, lerp(0, c[4], k)); } // the staff, in one hand
     else if (this.twohand && !M && !a && !this.gun && GS.pump) { const q = GS.pump, s2 = Math.cos(this.walk * 2), k = go * (this.blocking || this.charging || this.aiming ? 0 : 1); H.position.x += -0.2 * k * (0.5 + 0.5 * run) + cs * amp * q[0]; H.position.y += -0.02 * k * run + s2 * amp * q[1]; H.position.z += -0.06 * k * run + sn * amp * q[2]; H.rotation.x += 0.3 * k * run + s2 * amp * q[4]; H.rotation.z += 0.2 * k * run + sn * amp * q[3]; } // the staff
@@ -903,7 +904,7 @@ class Fighter {
             snap = true; stance = k < 1 ? k : 1 - p; break;
           }
           case 'thAxe': case 'thHurl': case 'thSpin': case 'thUnder': {
-            const k = throwPose(THROWS[anim], this._from, M.rest, sg.t, sg.at, sg.dur, poseMix, P); left(0.3, 1.42, 0.5 * Math.min(1, k * 2)); snap = true; stance = k < 1 ? k : 1 - p; break;
+            const k = throwPose(THROWS[anim], this._from, this.aiming && this.wid === 'hatchet' ? AXE_BELT : M.rest, sg.t, sg.at, sg.dur, poseMix, P); left(0.3, 1.42, 0.5 * Math.min(1, k * 2)); snap = true; stance = k < 1 ? k : 1 - p; break;
           }
           case 'dash': setP(-0.4, 1.0, -0.02, -2.0, 0.1, 0, -0.5, 0.25); break;
           case 'roll': setP(-0.2, 1.12, 0.24, 0.5, 0.7, 0, 0, 0.2); break;
@@ -1023,10 +1024,10 @@ class Fighter {
       if (RD.arms && !this.has('voidblade') && !this.flo) { const r = RD.arms, w = br * 0.05; aR.x = lerp(aR.x, r[0] - w, rk); aR.z = lerp(aR.z, r[1], rk); eR.x = lerp(eR.x, r[2], rk); aL.x = lerp(aL.x, r[3] - w, rk); aL.z = lerp(aL.z, r[4], rk); eL.x = lerp(eL.x, r[5], rk); }
     }
     // button held: the weapon is already going back while it isn't decided yet whether this is a light or a heavy
-    if (M && !a && this.wid === 'hatchet' && this.has('axegrip')) { // ready to throw: axe up by the ear, off hand pointing at the target
-      const k = this.charging ? 1 : this.prep ? 0.8 : this.aiming ? 0.7 : 0.35, W0 = [-0.38, 1.86, -0.18, -0.1, 2.1, 0, -0.6, -0.1];
-      for (let i = 0; i < 8; i++) P[i] = lerp(P[i], W0[i], k);
-      if (k > 0.5) { left(0.14, 1.52, 0.5); this._point = 1; stance = Math.max(stance, 0.7); }
+    if (M && !a && this.aiming && this.wid === 'hatchet') { // ready to throw: the axe behind the head, off hand pointing at the target. Without right mouse it is held out in front like any other axe
+      const k = this._axL = lerp(this._axL || 0, this.charging ? 1 : this.prep ? 0.4 : 0, 1 - Math.exp(-dt * 9));
+      if (this.axeCd > AXE_NEXT) for (let i = 0; i < 8; i++) P[i] = AXE_BELT[i]; else for (let i = 0; i < 8; i++) P[i] = lerp(AXE_AIM[i], AXE_LOAD[i], k);
+      left(0.14, 1.52, 0.5); this._point = 1; stance = Math.max(stance, 0.7);
     } else if (M && !a && !this.blocking && (this.charging || this.prep)) {
       const W0 = SWINGS[swingName(this.wid, this.charging ? M.charge : this.combo % 2 && G.time - this.lastLight < 1 ? (M.two ? 'sweep2' : 'slash2') : M.charge)].w;
       const k = this.charging ? 1 : 0.6; for (let i = 0; i < 8; i++) P[i] = lerp(P[i], W0[i], k);
@@ -1141,7 +1142,7 @@ class Fighter {
     if (this._lo > 1 && !(this._prone > 0)) this._prone = 0.001; pronePose(this, dt, { b, H, speed, along, M }); Moves.arm(this, speed);
     this.flowBody(dt); pointGun(this, dt); this.reachGrips(); Guard.hands(this, dt); tossHeld(this); this.settleArms(dt); this.flowHand(); Guard.eyes(this, this._eyes * (1 - (this._prone || 0)), this._eyeT || 0); Guard.neck(this); this.moveSkirt(dt, speed);
     // a thrown weapon is gone from the hand for a moment, then the next one is drawn
-    const gone = (up && a.anim === 'climb' && !this.twohand) || !!(a && isThrow(a.anim) && (this.wid === 'hatchet' || this.wid === 'spear') && a.events.length && a.t > a.events[0].at && a.t < a.events[0].at + 0.22) || (this.wid === 'hatchet' && this.axeCd > 0.12 && this.aiming && !(a && (a.kind === 'ability' || (a.events.length && a.t <= a.events[0].at)))); // (the hand is empty until the next axe is ready)
+    const gone = (up && a.anim === 'climb' && !this.twohand) || !!(a && isThrow(a.anim) && (this.wid === 'hatchet' || this.wid === 'spear') && a.events.length && a.t > a.events[0].at && a.t < a.events[0].at + 0.22) || (this.wid === 'hatchet' && this.axeCd > AXE_NEXT - 0.02 && this.aiming && !(a && (a.kind === 'ability' || (a.events.length && a.t <= a.events[0].at)))); // (the hand is empty until the next axe is ready)
     if (M) for (const r of this.wsets[this.wid].roots) if (r.parent !== this.armL.userData.anchor) r.visible = !gone;
     this.group.updateMatrixWorld(true);
     this.updateTrail();

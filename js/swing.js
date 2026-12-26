@@ -44,7 +44,7 @@ const MELEE = {
   spear: { reach: 2.52, two: true, rest: [-0.25, 1.1, 0.12, 0.28, 0.2, 0, -0.28, 0.05], guard: [-0.2, 1.14, 0.34, 0.95, 0.5, 0, -0.12, 0.05], grip: [[-0.1, 0.34], [-0.1, 0.4], [-0.1, 0.3], [-0.08, 0.14]], charge: 'sweep' },
   sns: { reach: 1.75, rest: [-0.4, 1.12, 0.26, 0.2, 0.62, 0, -0.18, 0.03], charge: 'thrust' },
   rapier: { reach: 2, rest: [-0.38, 1.18, 0.32, 0.12, 0.2, 0, -0.35, 0.02], charge: 'thrust' },
-  hatchet: { reach: 1.32, rest: [-0.4, 1.12, 0.28, 0.15, 1.0, 0, -0.12, 0.06], charge: 'slash' },
+  hatchet: { reach: 1.32, rest: [-0.3, 1.34, 0.48, 0.12, 0.85, 0, -0.02, 0.1], charge: 'slash' },
   flail: { reach: 1.75, rest: [-0.4, 1.1, 0.26, 0.15, 0.8, 0, -0.12, 0.03], charge: 'slash' }
 };
 const bladeR = (f, more = 0) => ((MELEE[f.wid] ? MELEE[f.wid].reach : 1.8) + more) / MELEE_REACH; // the same reach for G.melee and fx.slash (which add the bonus themselves)

@@ -8,18 +8,24 @@
 // Hand poses as in Fighter.animate: [x, y, z, yaw, pitch (0 = blade forward, half a turn = back), roll, twist, bend].
 // wu = wound up, rel = the moment it leaves the hand, fin = where the arm ends up
 const THROWS = {
-  thAxe: { wu: [-0.38, 1.86, -0.18, -0.1, 2.1, 0, -0.6, -0.1], rel: [-0.2, 1.42, 0.6, 0.05, 0.1, 0, 0.5, 0.22], fin: [-0.04, 0.98, 0.5, 0.15, -0.8, 0, 0.6, 0.4] },
+  thAxe: { wu: [-0.27, 1.84, -0.27, -0.06, 2.75, 0, -0.62, -0.17], rel: [-0.2, 1.42, 0.6, 0.05, 0.1, 0, 0.5, 0.22], fin: [-0.04, 0.98, 0.5, 0.15, -0.8, 0, 0.6, 0.4] },
   thHurl: { wu: [-0.14, 2.02, -0.34, 0, 2.7, 0, -0.3, -0.34], rel: [-0.16, 1.34, 0.68, 0, 0, 0, 0.25, 0.42], fin: [0.02, 0.86, 0.5, 0.15, -1.0, 0, 0.4, 0.62] },
   thSpin: { wu: [-0.4, 1.9, -0.2, -0.2, 2.3, 0, -0.5, -0.12], rel: [-0.2, 1.4, 0.64, 0, 0, 0, 0.45, 0.3], fin: [0.2, 0.95, 0.45, 0.6, -0.8, 0, 0.7, 0.45], turn: 1 },
   thUnder: { wu: [-0.5, 0.8, -0.42, -0.1, -2.2, 0, -0.55, 0.32], rel: [-0.3, 1.28, 0.62, 0, 0.3, 0, 0.35, -0.05], fin: [-0.1, 1.8, 0.42, 0, 1.5, 0, 0.5, -0.2] }
 };
 // The axe leaves in the middle of the arm's way forward (while the hand is fastest), not once the arm is stretched out: the arm swings on without it.
 const LET_GO = 0.6; for (const q of Object.values(THROWS)) q.rel = q.wu.map((v, i) => v + (q.rel[i] - v) * LET_GO);
+// right mouse held with Throwing Grip: the arm is back, the axe hangs behind the head (user, 2026-12-26); a hard throw being charged goes further back still
+const AXE_AIM = [-0.27, 1.82, -0.2, -0.06, 2.55, 0, -0.48, -0.1], AXE_LOAD = [-0.26, 1.83, -0.31, -0.06, 2.95, 0, -0.72, -0.22];
+// after a throw the hand goes down to the belt for the next axe and comes up with it (AXE_NEXT = seconds before it can fly)
+const AXE_BELT = [-0.27, 1.02, 0.16, 0.1, 0.35, 0, 0.12, 0.14], AXE_NEXT = 0.3;
 const isThrow = (anim) => anim === 'throw' || anim in THROWS;
 // k0 = 0..1 up to the release, t after it in seconds
+// (the further the arm still is from being wound up, the more of the time goes into that; held behind the head already, it all goes into the throw)
 function throwPose(q, from, rest, t, at, dur, mix, P) {
+  const far = clamp((Math.hypot(from[0] - q.wu[0], from[1] - q.wu[1], from[2] - q.wu[2]) + 0.25 * Math.abs(from[4] - q.wu[4])) / 0.7, 0, 1), W = 0.02 + 0.56 * far;
   const k = clamp(t / Math.max(0.05, at), 0, 1), ez = (x) => x * x * (3 - 2 * x);
-  if (k < 0.62) mix(from, q.wu, ez(k / 0.62), P); else if (k < 1) mix(q.wu, q.rel, Math.pow((k - 0.62) / 0.38, 1.5), P);
+  if (k < W) mix(from, q.wu, ez(k / W), P); else if (k < 1) mix(q.wu, q.rel, Math.pow((k - W) / (1 - W), 1.4), P);
   else { const f = t - at, back = Math.max(0.08, dur - at - 0.16); if (f < 0.12) mix(q.rel, q.fin, 1 - Math.pow(1 - f / 0.12, 2), P); else mix(q.fin, rest, ez(clamp((f - 0.16) / back, 0, 1)), P); }
   return k;
 }
