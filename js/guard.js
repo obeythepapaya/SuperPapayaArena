@@ -8,7 +8,7 @@ const Guard = (() => {
   // feet, low, wide, turn, lean, chest: the stance (gait.js)
   const G0 = { feet: [0.33, -0.41], low: 0.19, wide: 0.17, turn: -0.3, lean: 0.14, chest: 0.09, nod: 0 }; // (clearly on your feet: a guard is not a crouch)
   const LOOK = {
-    sns: { hold: [-0.42, 1.6, 0.02, 0.22, 0.06, 0, -0.16, 0.05], left: [0.14, 1.5, 0.52, 0.08, 0], low: 0.22, turn: -0.42 },
+    sns: { feet: [0.3, -0.33], hold: [-0.44, 1.14, -0.04, 0.2, 0.5, 0, -0.18, 0.06], left: [0.1, 1.48, 0.52, 0.12, 0.06], low: 0.15, turn: -0.44 }, // (the shield is what you see; the sword waits at the hip)
     gsword: { pace: 36, hold: [-0.34, 1.76, 0.42, 1.5, -0.14, 0, 0.1, 0.02], grip: [0.02, 0.68] },
     gaxe: { pace: 29, hold: [0.02, 1.76, 0.48, -1.5, 0.1, 0, 0.08, 0.04], grip: [0.36, -0.36] },
     hammer: { pace: 27, hold: [0.02, 1.62, 0.5, -1.46, 0.3, 0, 0.08, 0.05], grip: [0.34, -0.32] },
@@ -77,6 +77,6 @@ void main() {
     if (!show) { if (v) v.visible = false; return; } if (!v) v = make(f); const u = v.material.uniforms, c = RGB[k];
     v.visible = true; u.uK.value = k; u.uUp.value = S.up; u.uIn.value = S.t * 60; u.uHit.value = S.hit; u.uT.value = G.time % 500; u.uC.value.set(c[0], c[1], c[2]); const s = 1 - 0.06 * Math.exp(-S.hit * 12); v.scale.set(s, 1, s);
   }
-  return { of, pose, hands, fx, eyes, neck, LOOK };
+  return { make, of, pose, hands, fx, eyes, neck, LOOK };
 })();
 for (const w in Guard.LOOK) if (MELEE[w] && Guard.LOOK[w].hold) { MELEE[w].guard = Guard.LOOK[w].hold; if (MELEE[w].grip && Guard.LOOK[w].grip) MELEE[w].grip[1] = Guard.LOOK[w].grip; }

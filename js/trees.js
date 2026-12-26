@@ -89,7 +89,7 @@ const NEW = {
       } }
   ],
   spear: [
-    { name: 'Spear Wheel', cd: 12, icon: '☸️', desc: 'Spin the spear around you, hitting everyone within 3 m and slowing them by 30% for 3 s.', ai: { min: 0, max: 2.9 },
+    { name: 'Spear Wheel', cd: 12, icon: '☸️', desc: 'Spin the spear around you, hitting everyone within 3 m and slowing them by 30% for 3 s.', ai: { min: 0, max: 2.5 },
       use: (f) => abNova(f, { r: 3.1, dmg: 150, at: 0.22, dur: 0.52, color: 0xffe0a0, sound: 'heavySwing', opts: { slow: { mul: 0.7, t: 3 } } }) }
   ],
   sns: [

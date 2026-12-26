@@ -49,13 +49,13 @@ function abNova(f, o) {
     } }] });
   return true;
 }
-// The second half of Low Spin: the spear goes down into whoever lies in front (up to about 3.4 m)
+// The second half of Low Spin: the spear goes down into whoever lies in front (up to about 3 m)
 function groundStab(f, still) { // (still: without the step forward)
   const sk = f.act && f.act.sk;
   f.startAct({ kind: 'ability', grit: true, dur: 0.56, anim: 'gstab', still, moveMul: still ? 0 : 0.15, lockFace: true, range: 3.4, dash: still ? undefined : { dist: 0.7, from: 0, to: 0.2 }, snds: [swingSnd(0.22, 'stab', 1)], events: [{ at: 0.22, fn: () => {
-    const p = ahead(f, 1.9);
-    G.fx.ring(p, 1.5, 0xffe0a0); G.fx.dust(p); G.fx.burst(new V3(p.x, p.y + 0.25, p.z), 0xd8c8a8, 9, 4); Sfx3(f, 'slam', 0.7); G.shakeAt(f, 0.18);
-    G.aoe(f, p, 1.6, 130, { kind: 'melee', heavy: true });
+    const p = ahead(f, 1.7);
+    G.fx.ring(p, 1, 0xffe0a0); G.fx.dust(p); G.fx.burst(new V3(p.x, p.y + 0.25, p.z), 0xd8c8a8, 9, 4); Sfx3(f, 'slam', 0.7); G.shakeAt(f, 0.18);
+    G.aoe(f, p, 1, 130, { kind: 'melee', heavy: true });
   } }] });
   if (f.act) f.act.sk = sk;
 }
@@ -63,7 +63,7 @@ const cleanse = (f, list) => { for (const k of list || ['burn', 'bleed', 'poison
 
 const EXTRA = {
   sns: [
-    { name: 'Rimstrike', cd: 12, icon: '🔘', desc: 'Slam the rim of your shield into the enemy in front: stunned for 1.2 s.', ai: { min: 0, max: 2.6 },
+    { name: 'Rimstrike', cd: 12, icon: '🔘', desc: 'Slam the rim of your shield into the enemy in front: stunned for 1.2 s.', ai: { min: 0, max: 2.3 },
       use: (f) => abSwing(f, { anim: 'bash', range: 2.4, arc: 80, dmg: 110, sound: 'block', opts: { stun: 1.2 } }) },
     { name: 'Rallying Banner', cd: 20, icon: '🚩', desc: 'You and allies within 8 m take 30% less damage for 4 s and heal 90.', ai: { min: 0, max: 99, noLos: true, cond: allyHurt(0.7) },
       use: (f) => { G.fx.ring(f.pos, 8, 0xffd36b); Sfx3(f, 'ironwill'); for (const a of G.alliesOf(f, 8)) { a.addStatus('fortify', 4); G.heal(f, a, 90); sparkle(a.pos, [0xffd36b], 6); } return true; } },
@@ -121,7 +121,7 @@ const EXTRA = {
       } }
   ],
   spear: [
-    { name: 'Low Spin', cd: 15, icon: '🌀', desc: 'Sweep the spear low in a full circle, knocking down everyone within 3 m, then drive it into the ground in front of you (130 damage).', ai: { min: 0, max: 2.8 },
+    { name: 'Low Spin', cd: 15, icon: '🌀', desc: 'Sweep the spear low in a full circle, knocking down everyone within 3 m, then drive it into the ground in front of you (130 damage).', ai: { min: 0, max: 2.6 },
       use: (f) => {
         abNova(f, { r: 3, dmg: 90, at: 0.17, dur: 0.44, color: 0xe0c080, opts: { stun: 1.1, knockdown: true } });
         f.act.then = { at: 0.36, fn: () => groundStab(f) }; return true;
@@ -140,8 +140,8 @@ const EXTRA = {
       use: (f) => { f.addStatus('defiant', 3); G.heal(f, f, 120); G.fx.ring(f.pos, 1.6, 0xffd36b); Sfx3(f, 'ironwill'); return true; } }
   ],
   gaxe: [
-    { name: 'Twin Spin', cd: 13, icon: '🔄', desc: 'Keep spinning with the axe swinging wildly for 1.5 s while you steer where you go: five turns, each one hits everyone within 3 m. You can roll out of it.', ai: { min: 0, max: 3.2 },
-      use: (f) => { G.fx.whirl(f, 3.4, 0.1, 1.2, 5, 0xff7a50); return abSwing(f, { anim: 'axSpin', hits: [0.24, 0.46, 0.68, 0.9, 1.12], dur: 1.34, moveMul: 1, free: true, range: 3, arc: 360, dmg: 58, grit: true, sound: 'heavySwing' }); } },
+    { name: 'Twin Spin', cd: 13, icon: '🔄', desc: 'Keep spinning with the axe swinging wildly for 1.5 s while you steer where you go: five turns, each one hits everyone within 3 m. You can roll out of it.', ai: { min: 0, max: 2.6 },
+      use: (f) => { G.fx.whirl(f, 2.3, 0.1, 1.2, 5, 0xff7a50); return abSwing(f, { anim: 'axSpin', hits: [0.24, 0.46, 0.68, 0.9, 1.12], dur: 1.34, moveMul: 1, free: true, range: 1.92, arc: 360, dmg: 58, grit: true, sound: 'heavySwing' }); } },
     { name: 'Blood Frenzy', cd: 20, icon: '😡', desc: 'For 6 s: +20% damage and +20% speed.', ai: { min: 0, max: 7 },
       use: (f) => { f.addStatus('berserk', 6); haste(f, 1.2, 6); G.fx.ring(f.pos, 1.6, 0xff4030); Sfx3(f, 'ironwill'); return true; } },
     { name: "Executioner's Chop", cd: 12, icon: '⚰️', desc: 'Jump high into the air, up to 3.5 m forward, and slam the axe down on everyone within 2.2 m of where it lands. Against a target below 40% health it deals +50%.', ai: { min: 0, max: 4.5 },

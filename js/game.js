@@ -258,8 +258,8 @@ G.segCapsule = (p0, p1, c, pr) => {
 // Did something thrown (an axe, a javelin, later an arrow; never magic or a bomb) hit the head? Where its path comes closest to the body decides.
 function headHit(from, p, e) {
   if (!p.o.opts || p.o.opts.kind !== 'ranged' || p.o.explode || p.o.trap || p.o.stick || e.pylon || e.has('down')) return false;
-  const c = G.capsule(e), at = c.head || e.pos, x = p.pos.x - from.x, z = p.pos.z - from.z, k = clamp(((at.x - from.x) * x + (at.z - from.z) * z) / Math.max(1e-6, x * x + z * z), 0, 1);
-  return c.head ? Math.hypot(from.x + x * k - at.x, from.z + z * k - at.z) < 0.36 : lerp(from.y, p.pos.y, k) > c.y1 - 0.34;
+  const h = G.capsule(e).head; if (!h) return false; const x = p.pos.x - from.x, y = p.pos.y - from.y, z = p.pos.z - from.z, k = clamp(((h.x - from.x) * x + (h.y - from.y) * y + (h.z - from.z) * z) / Math.max(1e-6, x * x + y * y + z * z), 0, 1);
+  return Math.hypot(from.x + x * k - h.x, from.y + y * k - h.y, from.z + z * k - h.z) < h.r + Math.min(0.1, p.o.radius * 0.3);
 }
 // Does a swing (sector of radius `range`, total angle `arc`) reach this fighter's body?
 G.inSwing = (f, e, range, arc) => {
@@ -334,7 +334,7 @@ G.hitscan = (f, dmg, range, o) => {
   if (hit) {
     if (o.falloff && tEnd > 20) dmg *= lerp(1, 0.7, clamp((tEnd - 20) / 25, 0, 1)); // long shots lose punch
     const cap = G.capsule(hit);
-    if (o.kind === 'ranged' && !hit.pylon && !hit.has('down') && (cap.head ? Math.hypot(end.x - cap.head.x, end.z - cap.head.z) < 0.36 : end.y > cap.y1 - 0.34)) { o.head = true; dmg *= 1.3; G.float(hit, 'HEADSHOT', 'crit', f); }
+    if (o.kind === 'ranged' && !hit.pylon && !hit.has('down') && G.rayHead(o0, dir, cap, 0.04)) { o.head = true; dmg *= 1.3; G.float(hit, 'HEADSHOT', 'crit', f); }
     G.damage(f, hit, Math.round(dmg), o);
   }
 };
@@ -1161,7 +1161,7 @@ const WeaponPics = (() => {
         const bb = new THREE.Box3().setFromObject(c), sz = bb.getSize(new V3()); if (sz.lengthSq() < 1e-6) continue;
         const ax = sz.x >= sz.y && sz.x >= sz.z ? new V3(1, 0, 0) : sz.y >= sz.z ? new V3(0, 1, 0) : new V3(0, 0, 1);
         const piv = new THREE.Group(); piv.add(c); c.position.copy(bb.getCenter(new V3()).negate());
-        piv.quaternion.setFromUnitVectors(ax, new V3(1, 1, 0.2).normalize());
+        piv.quaternion.setFromUnitVectors(ax, new V3(1, 1, 0.2).normalize().multiplyScalar(w === 'hatchet' ? -1 : 1)); if (w === 'hatchet') piv.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(ax, Math.PI / 2)); // (its blade to the side, not edge-on)
         piv.position.set(-n * 0.26, n * 0.26, 0); outer.add(piv); n++;
       }
       sc.add(outer); outer.updateMatrixWorld(true);

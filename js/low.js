@@ -27,7 +27,7 @@ Object.assign(Fighter.prototype, {
   dive() {
     const d = this.moveDir.clone().setY(0).normalize(), to = Math.atan2(d.x, d.z); this.payRoll(DIVE.cost); this.faceYaw = to;
     this.startAct({ kind: 'dodge', dur: DIVE.dur, anim: 'dive', moveMul: 0, f: this, update(dt) { const f = this.f; f.faceYaw = to; f.yaw += wrapAngle(to - f.yaw) * (1 - Math.exp(-dt * 16)); if (!this.down && this.t > 0.2 && f.yOff <= 0.01) { this.down = true; Sfx3(f, 'bodyFall', 0.7); G.fx.dust(f.pos); } }, dash: { dist: DIVE.dist, from: 0, to: DIVE.to, dirVec: d, ease: true } });
-    this.low = 2; this._lo = Math.max(this._lo, 0.35); this.vy = DIVE.up; this.yOff = 0.01; Sfx3(this, 'jump', 0.8); if (this.mvV) this.mvV.set(0, 0, 0); return true;
+    this.low = 2; this.vy = DIVE.up; this.yOff = 0.01; Sfx3(this, 'jump', 0.8); if (this.mvV) this.mvV.set(0, 0, 0); return true;
   },
   flatDodge(dir) { // -> true = it was one. Left and right are meant as you look, whichever way the body lies just now
     if (this.low !== 2 || this._lo < 1.6) return false; const look = Math.atan2(this.aimDir.x, this.aimDir.z), way = Math.atan2(dir.x, dir.z), off = wrapAngle(way - look); if (dir.lengthSq() < 0.01 || Math.abs(Math.sin(off)) < 0.6) return false;
@@ -42,26 +42,12 @@ Object.assign(Fighter.prototype, {
     if (!this.alive || G.state !== 'fight' && G.state !== 'roundEnd' || (this.yOff > 0.25 && !isDive(a)) || this.rmb || this.blocking || this.aiming || this.charging || this.prep || this.channeling || (a && !['drink', 'swap'].includes(a.kind) && !flatRoll(a) && !isDive(a)) || ['stun', 'stagger', 'down', 'stance', 'tomb'].some(k => this.has(k)) || this.knock.lengthSq() > 9) this.low = 0;
   }
 });
-// ---- what can be hit
-{
-  const cap = G.capsule, ray = G.rayCapsule;
-  G.capsule = (e) => {
-    const c = cap(e); if (!e.low || e.cap || e.has('down')) return c;
-    c.y1 = e.pos.y + DUCK.top[e.low] * MODEL_S; c.my1 = e.pos.y + DUCK.melee[e.low]; if (e.low === 1) return c;
-    // lying: long and flat, legs behind, the head in front
-    c.y0 = e.pos.y + 0.12; const s = Math.sin(e.yaw), k = Math.cos(e.yaw);
-    c.parts = [-0.75, -0.3, 0.15, 0.6].map(d => ({ x: c.x + s * d, z: c.z + k * d, y0: c.y0, y1: c.y1, r: 0.3 })); c.head = c.parts[3]; return c;
-  };
-  G.rayCapsule = (o, dir, c, pad) => {
-    if (!c.parts) return ray(o, dir, c, pad); let best = -1;
-    for (const q of c.parts) { const t = ray(o, dir, q, pad); if (t >= 0 && (best < 0 || t < best)) best = t; } return best;
-  };
-}
+// (what can be hit: bodyshape.js)
 // ---- how it looks. First half (before the joints are smoothed): the crouch
 function crouchPose(f, dt, J) {
   const to = f.low, v = f._lo, hit = f.act && !['drink', 'swap'].includes(f.act.kind) || f.blocking || f.aiming || f.charging || f.has('stagger');
   if (v !== to) { const half = Math.max(v, to) > 1 + 1e-6 ? 1 : 0, sec = to > v ? (isDive(f.act) ? 0.15 : DUCK.down[half]) : hit ? DUCK.snap : DUCK.up[half], n = v + Math.sign(to - v) * dt / sec; f._lo = to > v ? Math.min(to, n) : Math.max(to, n); }
-  const c = f._crouch = lowSm(f._lo, 0, 1) * (1 - 0.6 * lowSm(f._lo, 1, 1.6)); if (c < 0.002) return;
+  const c = f._crouch = (isDive(f.act) ? 0 : 1 - clamp((1 - (f._pf ?? 1)) / 0.9, 0, 1)) * lowSm(f._lo, 0, 1) * (1 - 0.6 * lowSm(f._lo, 1.6, 2)); if (c < 0.002) return; // (a dive goes straight out of the run, not through a crouch)
   const { b, U, LL, LR, KL, KR, go, cs, amp } = J, still = 1 - go;
   // moving: the same stride, but out of bent knees, long and close to the ground; still: the left foot in front, the right knee almost down
   const mL = LL.x * 1.05 - 0.92, mR = LR.x * 1.05 - 0.92, nL = KL.x * 0.85 + 1.42, nR = KR.x * 0.85 + 1.42;
@@ -69,21 +55,24 @@ function crouchPose(f, dt, J) {
   LL.z += 0.1 * c; LR.z -= 0.1 * c;
   b.position.y = lerp(b.position.y, Gait.stand(LL, LR, KL, KR) - 0.01, c); b.rotation.x += 0.1 * c; b.rotation.y -= 0.2 * c * still;
   U.x += (0.3 + 0.04 * cs * amp) * c; U.y += (-0.3 - 0.1 * J.sn * amp) * c; // (the head: Guard.eyes)
-  if (f.shield && f._lt && !hit) { const L = f._lt, S = [0.46, 0.98, 0.2, 0.85, 0.12]; for (let i = 0; i < 5; i++) L[i] = lerp(L[i], S[i], c); } // (the shield hangs low at the side: nobody blocks in a crouch, and it shows)
+  if (f.shield && f._lt && !hit) { const L = f._lt, S = [0.24, 1.14, 0.44, 0.42, 0.04]; for (let i = 0; i < 5; i++) L[i] = lerp(L[i], S[i], c); } // (the shield before the left shoulder and the knee, you peer out beside it; a guard is higher and square to the front)
 }
 // Second half (after it): the whole body goes down on its belly. Its own clock is smooth already, so it is laid over whatever the joints do
 const LOWQ = { b: new THREE.Quaternion(), l: new THREE.Quaternion(), t: new THREE.Quaternion(), e: new THREE.Euler(), p: new V3(), q: new V3(), x: new V3(1, 0, 0), y: new V3(0, 1, 0), z: new V3(0, 0, 1) };
 function pronePose(f, dt, J) {
-  const p = f._prone = lowSm(f._lo, 1, 2); if (p < 0.002) { f._crawl = f._dv = 0; f._elb = null; return; }
+  // down over all fours: the back tips forward out of the crouch while the knees stay bent and take the weight, then the hands, and only then the legs go long. Up the same way back, so the head sinks and rises in one go
+  f._pf = isDive(f.act) ? 0.1 : lerp(f._pf ?? 1, 1, 1 - Math.exp(-dt * 8)); const p = f._prone = lowSm(f._lo, f._pf, 2), dk = clamp((1 - f._pf) / 0.9, 0, 1), pl = lerp(lowSm(p, 0.4, 1), p, dk); if (p < 0.002) { f._crawl = f._dv = f._dp = f._dpv = 0; f._elb = null; return; }
   const ra = flatRoll(f.act) && f.act.t < FLAT.to ? f.act : null; f._flat = ra ? Math.min(1, (f._flat || 0) + dt * 9) : Math.max(0, (f._flat || 0) - dt * 6);
   const dive = isDive(f.act), Q = LOWQ, { b, H, speed, M } = J, go = f._crawl = lerp(f._crawl || 0, ra || dive ? 0 : clamp(speed / 0.9, 0, 1), 1 - Math.exp(-dt * 7)), fw = J.along < -0.1 ? -1 : 1;
   // the stride: 0.85 m for a full turn. For a bit more than half of it an arm lies still on the ground and goes back under the body, then it lifts and reaches ahead (1 = far ahead, -1 = pulled through)
   f._crT = (f._crT || 0) + dt * speed * 7.4 * fw; const air = f._dv = dive ? Math.min(1, (f._dv || 0) + dt * 10) : Math.max(0, (f._dv || 0) - dt * 5), arm = (o) => { let u = (f._crT / TAU + o) % 1; if (u < 0) u += 1; if (u < 0.55) return [1 - 2 * u / 0.55, 0]; const q = (u - 0.55) / 0.45; return [2 * lowSm(q, 0, 1) - 1, Math.sin(q * Math.PI)]; };
   const [gR, hR] = arm(0), [gL, hL] = arm(0.5), s = Math.cos(f._crT) * go, br = Math.sin(G.time * 1.7 + f.id) * (1 - go);
+  // in the air the body tips with the flight, and swings level again over the landing (its own spring: the fall stops from one frame to the next, the body does not)
+  { const to = dive ? clamp(-0.075 * (f.vy || 0), -0.4, 0.22) : 0, w9 = 15, x = (f._dp || 0) - to, q = ((f._dpv || 0) + w9 * x) * dt, e = Math.exp(-w9 * dt); f._dp = to + (x + q) * e; f._dpv = ((f._dpv || 0) - w9 * q) * e; }
   // the ground under chest and feet
   const y = f.yaw, sx = Math.sin(y) * 0.8, sz = Math.cos(y) * 0.8, h0 = groundH(f.pos.x, f.pos.z), flat = Math.abs(f.pos.y - h0) > 0.12, hf = flat ? 0 : clamp(groundH(f.pos.x + sx, f.pos.z + sz) - h0, -0.6, 0.6), hb = flat ? 0 : clamp(groundH(f.pos.x - sx, f.pos.z - sz) - h0, -0.6, 0.6), tilt = Math.atan2(hf - hb, 1.6);
-  const fl = lowSm(f._flat, 0, 1); Q.b.setFromEuler(Q.e.set(lerp(1.5, 1.58, fl) - tilt + air * clamp(-0.075 * (f.vy || 0), -0.4, 0.22), 0, 0)).multiply(Q.t.setFromAxisAngle(Q.y, 0.2 * s)).multiply(Q.t.setFromAxisAngle(Q.z, 0.1 * s)); // (hips roll and swing from side to side)
-  const drop = lowSm(p, 0, 0.85); b.quaternion.slerp(Q.b, drop); Q.p.set(0, 0.1 + (hf + hb) / 2 / MODEL_S, -0.98); b.position.lerp(Q.p, drop);
+  const fl = lowSm(f._flat, 0, 1); Q.b.setFromEuler(Q.e.set(lerp(1.5, 1.58, fl) - tilt + f._dp, 0, 0)).multiply(Q.t.setFromAxisAngle(Q.y, 0.2 * s)).multiply(Q.t.setFromAxisAngle(Q.z, 0.1 * s)); // (hips roll and swing from side to side)
+  const drop = lerp(p, lowSm(p, 0, 0.85), dk); b.quaternion.slerp(Q.b, drop); Q.p.set(0, 0.1 + (hf + hb) / 2 / MODEL_S, -0.98); b.position.lerp(Q.p, drop);
   const ay = Q.q.set(0, 1, 0).applyQuaternion(Q.b).y, ayz = Q.q.z, az = Q.q.set(0, 0, 1).applyQuaternion(Q.b).y, ax = Q.q.set(1, 0, 0).applyQuaternion(Q.b).y, by = Q.p.y, mid = (hf + hb) / 2 / MODEL_S, rise = Math.tan(tilt);
   const gz = (x, Y, c) => (c + mid + rise * (Y * ayz - 0.98) - by - Y * ay - x * ax) / (Math.abs(az) < 0.3 ? -0.3 : az); // (how far down from the body the ground is at this place, c above it)
   const up = f.upper, lift = lerp(-0.3 + 0.03 * br - 0.05 * Math.abs(Math.sin(f._crT)) * go, 0.03, fl); Q.t.setFromEuler(Q.e.set(lift, -0.16 * s, -0.16 * s)); up.quaternion.slerp(Q.t, p);
@@ -91,8 +80,8 @@ function pronePose(f, dt, J) {
   // a knee is drawn up out to the side, then the leg pushes long; one a little drawn up while lying still
   for (const [leg, side, u] of [[f.legL, 1, 0.5 + 0.5 * gR], [f.legR, -1, 0.5 + 0.5 * gL]]) {
     const w = lerp(side < 0 ? 0.55 : 0.06, u, go) * (1 - 0.9 * f._flat) * (1 - 0.95 * air), out = 0.14 + 0.85 * w; // Rz(out) after a turn about its own length, so that the knee folds along the ground and not up into the air
-    Q.l.setFromAxisAngle(Q.z, side * out).multiply(Q.t.setFromAxisAngle(Q.y, side * lerp(0.35, 1.5, lowSm(w, 0, 0.45)))).premultiply(Q.t.setFromAxisAngle(Q.x, -0.04)); leg.quaternion.slerp(Q.l, p);
-    const lo = leg.userData.low.rotation; lo.x = lerp(lo.x, 0.04 + 1.4 * w, p);
+    Q.l.setFromAxisAngle(Q.z, side * out).multiply(Q.t.setFromAxisAngle(Q.y, side * lerp(0.35, 1.5, lowSm(w, 0, 0.45)))).premultiply(Q.t.setFromAxisAngle(Q.x, -0.04)); leg.quaternion.slerp(Q.l, pl);
+    const lo = leg.userData.low.rotation; lo.x = lerp(lo.x, 0.04 + 1.4 * w, pl);
   }
   // on the way down (and up) whatever is lowest touches the ground: first the knee, then the hands, then the chest; nobody hangs in the air
   if (p < 0.999) {
@@ -100,7 +89,7 @@ function pronePose(f, dt, J) {
     m = Math.min(m, b.localToWorld(Q.q.set(0, 0.98, 0)).y - 0.14 * S, up.localToWorld(Q.q.set(0, 0.42, 0)).y - 0.17 * S) - y0; const w = lowSm(p, 0, 0.12) * (1 - lowSm(p, 0.88, 1)); b.position.y -= clamp(m / S, -0.4, 0.5) * w;
   }
   // hands and elbows lie on the ground: one arm reaches ahead while the other, planted, pulls the body past it (user, 2026-12-25: "that needs work, how the weapons are being held")
-  const dn = 0.55 * Math.sin(Math.PI * clamp(p, 0, 1)), hp = lowSm(p, 0, 0.95), sh = (arm) => { Q.q.copy(arm.position); Q.q.y -= WAIST; Q.q.applyQuaternion(up.quaternion); return [Q.q.x, Q.q.y + WAIST, Q.q.z]; };
+  const dn = 0.55 * Math.sin(Math.PI * clamp(p, 0, 1)), hp = p, sh = (arm) => { Q.q.copy(arm.position); Q.q.y -= WAIST; Q.q.applyQuaternion(up.quaternion); return [Q.q.x, Q.q.y + WAIST, Q.q.z]; };
   const hand = (sd, arm, g, h, rest) => { const o = sh(arm), Y = o[1] + lerp(rest, 0.3 + 0.2 * g, go), x = sd * lerp(0.2, 0.25, go), P = [x, Y, gz(x, Y, 0.06 + 0.09 * h * go)], ex = sd * 0.5, eY = o[1] + 0.45 * (Y - o[1]);
     const A = [sd * 0.17, o[1] + 0.5, o[2] + 0.06], T = P.map((v, n) => lerp(v, A[n], air)); T[1] -= dn * 0.45; T[2] += dn; return { hand: T, elbow: [ex, eY, gz(ex, eY, 0.05)] }; };
   const aR = hand(-1, f.armR, gR, hR, 0.34), aL = hand(1, f.armL, gL, hL, 0.26), R = aR.hand, Lh = aL.hand, mix = (a, c) => a.map((v, n) => lerp(v, c[n], hp)); f._elb = { R: aR.elbow, L: aL.elbow };

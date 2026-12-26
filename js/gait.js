@@ -34,7 +34,7 @@ const Gait = (() => {
     // the gun across the chest, short even steps, the body quiet
     musket: { cad: 1.08, len: 0.93, crouch: 0.1, lean: 0.1, sway: 0.02, twist: 0.12, bob: 0.7, pump: [0.014, 0.022, 0.012, 0.05, 0.04] },
     // the staff swings along at the side
-    fire: { cad: 0.98, len: 1, crouch: 0.05, lean: 0.09, sway: 0.03, twist: 0.2, bob: 0.9, one: 1, hold: [-0.43, 1.24, 0.2, -1.05, 0.1], pump: [0.01, 0.02, 0.1, 0.04, 0.12] },
+    fire: { cad: 0.98, len: 1, crouch: 0.05, lean: 0.09, sway: 0.03, twist: 0.2, bob: 0.9, one: 1, hold: [-0.4, 1.17, 0.36, -0.64, 0.1], pump: [0.01, 0.02, 0.07, 0.03, 0.05] }, // (in front of the hip, elbow bent, the flame ahead: user, 2026-12-25)
     // upright and gliding, the arms trailing behind
     ice: { cad: 0.96, len: 1.05, crouch: 0.05, lean: 0.13, sway: 0.022, twist: 0.14, bob: 0.6, arm: 0.45, glide: 1 },
     // hunched and stalking, the claw held ready
@@ -60,7 +60,7 @@ const Gait = (() => {
   //   m: sn, cs = where the stride is, go, run, idle, landed = a foot has just come down, busy = fighting or aiming (then the body holds itself), hip = the way the feet point
   const near0 = (t, i) => Math.sin(t * 1.31 + i) * 0.5 + Math.sin(t * 2.17 + i * 2.3) * 0.3 + Math.sin(t * 3.7 + i * 4.1) * 0.2;
   function loose(f, dt, m, b, U, LL, LR, KL, KR) {
-    const S = of(f), B = f._loose || (f._loose = { q: 1, v: 1, vt: 1, k: 0, kv: 0, s: 0, sv: 0, n: 0, l: 0, z: 0, zv: 0 }), h = Math.min(dt, 0.034), A = m.go * (0.62 + 0.38 * m.run), w = clamp(0.75 + S.sway * 8.3, 0.9, 1.4), t = G.time, id = f.id * 1.7;
+    const S = of(f), B = f._loose || (f._loose = { q: 1, v: 1, vt: 1, k: 0, kv: 0, s: 0, sv: 0, n: 0, l: 0, z: 0, zv: 0 }), h = Math.min(dt, 0.034), A = m.go * (0.62 + 0.38 * m.run) * (1 - 0.8 * (f._mvk || 0)), w = clamp(0.75 + S.sway * 8.3, 0.9, 1.4), t = G.time, id = f.id * 1.7;
     B.q = lerp(B.q, m.busy ? 0.3 : 1, 1 - Math.exp(-dt * 9)); const q = B.q; if (m.landed) { B.vt = rand(0.82, 1.18); B.kv += A * (0.5 + 0.95 * m.run) * w * rand(0.75, 1.25) * S.bob; B.sv += (m.sn > 0 ? 1 : -1) * A * (0.35 + 0.5 * m.run) * rand(0.6, 1.4); } B.v = lerp(B.v, B.vt, 1 - Math.exp(-dt * 8));
     B.kv += (-404 * B.k - 12.5 * B.kv) * h; B.k += B.kv * h; B.sv += (-250 * B.s - 9.5 * B.sv) * h; B.s += B.sv * h; B.n = lerp(B.n, B.k, 1 - Math.exp(-dt * 32)); // (springs: the shock goes through the body and dies away)
     // standing: the weight rests on one leg, then on the other
@@ -83,7 +83,7 @@ const Gait = (() => {
     gaxe: { feet: [0.2, -0.27], low: 0.07, wide: 0.13, hold: [0.0, 1.14, 0.36, -0.5, 0.42, 0, -0.1, 0.08] },
     hammer: { feet: [0.19, -0.27], low: 0.065, wide: 0.14, hold: [-0.14, 1.3, 0.38, 0.3, 2.2, 0, -0.18, 0.06] },
     spear: { feet: [0.22, -0.3], low: 0.075, turn: -0.34, hold: [-0.24, 1.1, 0.16, 0.5, 0.1, 0, -0.24, 0.07] },
-    sns: { feet: [0.2, -0.27], low: 0.06, turn: -0.34, hold: [-0.42, 1.16, 0.1, 0.4, 0.5, 0, -0.14, 0.05], left: [0.36, 0.98, 0.24, 0.95, 0.08] },
+    sns: { feet: [0.2, -0.24], low: 0.055, turn: -0.4, hold: [-0.42, 1.08, 0.04, 0.16, 0.6, 0, -0.14, 0.05], left: [0.31, 1.17, 0.36, 0.58, 0.05] }, // (the shield on the forearm before the left shoulder, facing the enemy: user, 2026-12-25)
     hatchet: { feet: [0.2, -0.28], low: 0.07, wide: 0.12, turn: -0.36, hold: [-0.38, 1.28, 0.18, 0.42, 0.98, 0, -0.14, 0.1], left: [0.2, 1.24, 0.36] },
     musket: { feet: [0.18, -0.25], low: 0.045, turn: -0.34, gun: [-0.16, 1.17, 0.24, -0.12, 0.62] },
     fire: { turn: -0.24, staff: [-0.16, 1.17, 0.34, -0.42, 0.3, 0.12] },
@@ -91,7 +91,7 @@ const Gait = (() => {
     void: { feet: [0.2, -0.27], low: 0.075, wide: 0.12, turn: -0.3, chest: 0.1, arms: [-0.8, -0.35, -1.0, -0.2, 0.42, -0.9] }
   };
   for (const k in READY) READY[k] = { ...STAND, ...READY[k] };
-  const GUARD = { ...STAND, feet: [0.24, -0.33], low: 0.1, wide: 0.12, turn: -0.12, lean: 0.1, chest: 0.05 }, GUARDS = { sns: { ...GUARD, feet: [0.27, -0.36], low: 0.13, turn: -0.42, lean: 0.13, chest: 0.12 } };
+  const GUARD = { ...STAND, feet: [0.24, -0.33], low: 0.1, wide: 0.12, turn: -0.12, lean: 0.1, chest: 0.05 }, GUARDS = { sns: { ...GUARD, feet: [0.27, -0.31], low: 0.11, turn: -0.42, lean: 0.13, chest: 0.12 } };
   // ---- weight: a stop takes a braking step (front foot out, hips down, body back), a start pushes off low, turning right round sinks onto the foot (as studied, 2026-12-24; looks only)
   const env = (t, a, b, c) => smooth(t / a) * (1 - smooth((t - b) / (c - b))), smooth = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
   function weight(f, V, dt) {

@@ -14,6 +14,7 @@ class Effects {
   }
   mat(color, op, additive) {
     const m = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: op ?? 1, depthWrite: false, side: THREE.DoubleSide });
+    m.forceSinglePass = true; // (light has no back and front: once is enough, it used to be drawn twice)
     if (additive === false) { m.onBeforeCompile = PLAIN; m.customProgramCacheKey = PLAINKEY; return m; }
     // a glow that keeps its color on a bright floor: it adds light, but also covers most of what is behind it (plain adding turned every spell white)
     m.color.convertSRGBToLinear(); // (so orange stays orange on screen)

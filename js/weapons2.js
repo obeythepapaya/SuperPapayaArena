@@ -61,6 +61,7 @@ function jumpSlam(f, o) {
     events: [{ at: o.at, fn: o.hit }] });
   return true;
 }
+const VOID_EDGE = 1.6; // how far the blade of the void gauntlet cuts (times MELEE_REACH), a little past its drawn point
 function shot(f, o) { G.projectile(f, Object.assign({ radius: 0.36, life: 1.1, model: 'fireball', opts: { kind: 'magic' } }, o)); }
 
 // ============================== GREAT HAMMER ==============================
@@ -76,7 +77,7 @@ function dragTo(p, e, stop) {
 // Everybody within r who can be seen comes in to arm's length
 const reelIn = (f, r, stop) => { for (const e of G.enemiesOf(f)) if (d2(e.pos, f.pos) < r && Phys.los(f.pos, e.pos)) dragTo(f.pos, e, stop); };
 WEAPONS.hammer = {
-  id: 'hammer', name: 'War Hammer', role: 'Juggernaut', pref: 2.2, atk: 3.0, rmb: 'block', hpMul: 1.32, speed: 0.98, icon: '🔨', color: '#c8b08a',
+  id: 'hammer', name: 'War Hammer', role: 'Juggernaut', pref: 1.8, atk: 2.4, rmb: 'block', hpMul: 1.32, speed: 0.98, icon: '🔨', color: '#c8b08a',
   desc: 'Slow, crushing blows. Earthshaker jumps and stuns everyone around you, Fault Line blows up the ground further and further out, Rampage flattens whoever is in front.',
   rmbText: 'Block',
   light(f) {
@@ -154,7 +155,7 @@ function reapPull(f) {
 // how far the axe can slide before a wall stops it
 function reapRoom(f, d) { const far = reapFar(f); for (let l = 0.8; l <= far; l += 0.3) if (!Phys.los(f.pos, new V3(f.pos.x + d.x * l, groundH(f.pos.x + d.x * l, f.pos.z + d.z * l), f.pos.z + d.z * l))) return l; return far; }
 WEAPONS.gaxe = {
-  id: 'gaxe', name: 'Great Axe', role: 'Reaver', pref: 2.2, atk: 3.1, rmb: 'block', hpMul: 1.22, speed: 1.03, icon: '🪓', color: '#d0a070',
+  id: 'gaxe', name: 'Great Axe', role: 'Reaver', pref: 1.9, atk: 2.5, rmb: 'block', hpMul: 1.22, speed: 1.03, icon: '🪓', color: '#d0a070',
   desc: 'Wide sweeps that hit groups. Lunging Cleave closes the gap, Vortex holds enemies in a ball in the air and Reaping Hook rakes them back to you.',
   rmbText: 'Block',
   light(f) {
@@ -166,7 +167,7 @@ WEAPONS.gaxe = {
     q: { name: 'Lunging Cleave', cd: 13, icon: '➤', desc: 'Run up to 8 m with the axe trailing behind you, then chop down diagonally through everyone in front, slowing them by 40%.', ai: { min: 3, max: 9 },
       use(f) {
         let t0 = false; const p0 = f.pos.clone(), go = () => { if (t0 || !f.act) return; t0 = true; f._ran = d2(p0, f.pos); if (f.act.dash) f.act.dash.stopped = true; f.act.then = { at: 0, fn: () => cleave(f) }; };
-        f.startAct({ kind: 'ability', grit: true, dur: 0.6, anim: 'dash', moveMul: 0, lockFace: true, range: 9, dash: { dist: 8, from: 0, to: 0.46 }, update() { if (f.act.t > 0.03 && G.firstEnemyNear(f, 2.2, 130)) go(); }, events: [{ at: 0.47, fn: go }] });
+        f.startAct({ kind: 'ability', grit: true, dur: 0.6, anim: 'dash', moveMul: 0, lockFace: true, range: 9, dash: { dist: 8, from: 0, to: 0.46 }, update() { if (f.act.t > 0.03 && G.firstEnemyNear(f, 1.9, 130)) go(); }, events: [{ at: 0.47, fn: go }] });
         Sfx3(f, 'charge'); return true;
       } },
     r: { name: 'Vortex', cd: 18, icon: '🌀', desc: 'A black hole forms at your feet and you slap it off the ground with the axe to where you aim, up to 16 m away. It stays in the air where you threw it, never lower than chest height. It slows whoever is inside (3.5 m) by 45%; once somebody has been in it for 3.6 s it bursts and pulls everyone inside together. Without anybody in it, it bursts after 7 s. Its hum climbs and gets louder just before.', ai: { min: 3, max: 14 },
@@ -184,7 +185,7 @@ WEAPONS.gaxe = {
 
 // ============================== GREATSWORD ==============================
 WEAPONS.gsword = {
-  id: 'gsword', name: 'Greatsword', role: 'Blademaster', pref: 2.3, atk: 3.2, rmb: 'block', hpMul: 1.17, speed: 1.03, icon: '⚜️', color: '#cfd6e6',
+  id: 'gsword', name: 'Greatsword', role: 'Blademaster', pref: 2, atk: 2.6, rmb: 'block', hpMul: 1.17, speed: 1.03, icon: '⚜️', color: '#cfd6e6',
   desc: 'A long two-handed blade. Rising Crash crashes down from a leap, Steadfast Guard absorbs hits then counters, Driving Cuts chains three cuts.',
   rmbText: 'Block',
   light(f) {
@@ -230,7 +231,7 @@ function axeThrow(f, c) {
   } }] });
 }
 WEAPONS.hatchet = {
-  id: 'hatchet', name: 'Hatchet', role: 'Berserker', pref: 1.7, atk: 2.4, rmb: 'block', hpMul: 1.08, speed: 1.1, icon: '⚒️', color: '#e08a6a',
+  id: 'hatchet', name: 'Hatchet', role: 'Berserker', pref: 1.35, atk: 1.7, rmb: 'block', hpMul: 1.08, speed: 1.1, icon: '⚒️', color: '#e08a6a',
   desc: 'Fast and relentless. Bloodrage makes you stronger, faster and heals you, Savage Leap pounces and Hurl Axe breaks armor from range.',
   rmbText: 'Block',
   light(f) {
@@ -490,8 +491,8 @@ WEAPONS.void = {
     if (f.has('voidblade')) {
       const i = f.nextCombo(2);
       f.startAct({ kind: 'light', dur: 0.42, anim: i ? 'slash2' : 'slash', moveMul: 0.4, lockFace: true, range: 3.1, dash: { dist: 1.1, from: 0, to: 0.18 }, events: [{ at: 0.14, fn: () => {
-        G.fx.slash(f, 3.1, 100, 0xb080ff); Sfx3(f, 'riftCut');
-        G.melee(f, 3.1, 100, 105, { kind: 'melee' }, () => G.heal(f, f, 21));
+        G.fx.slash(f, VOID_EDGE, 100, 0xb080ff); Sfx3(f, 'riftCut');
+        G.melee(f, VOID_EDGE, 100, 105, { kind: 'melee' }, () => G.heal(f, f, 21));
       } }] });
       return;
     }
@@ -503,8 +504,8 @@ WEAPONS.void = {
   heavy(f, c) {
     if (f.has('voidblade')) {
       f.startAct({ kind: 'heavy', dur: 0.65, anim: 'thrust', moveMul: 0.3, lockFace: true, range: 3.3, dash: { dist: 2.4, from: 0, to: 0.28 }, events: [{ at: 0.24, fn: () => {
-        G.fx.slash(f, 3.3, 70, 0xb080ff); Sfx3(f, 'riftThrust');
-        G.melee(f, 3.3, 70, 131 + 44 * c, { kind: 'melee', heavy: true }, () => G.heal(f, f, 35));
+        G.fx.slash(f, VOID_EDGE, 70, 0xb080ff); Sfx3(f, 'riftThrust');
+        G.melee(f, VOID_EDGE, 70, 131 + 44 * c, { kind: 'melee', heavy: true }, () => G.heal(f, f, 35));
       } }] });
       return;
     }

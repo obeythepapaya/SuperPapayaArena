@@ -94,8 +94,8 @@ class Bot {
     to.normalize();
     const side = new V3(to.z, 0, -to.x);
     const mv = new V3();
-    const blade = f.has('voidblade'); const axes = f.wid === 'hatchet' && f.has('axegrip') && d > 3.6; const ranged = (W.atk > 10 || axes) && !blade; const atkR = blade ? 3 : MELEE[f.wid] ? MELEE[f.wid].reach - 0.35 : W.atk; // close enough that the blade itself reaches, also when the target steps back
-    const pref = blade ? 2 : axes ? 8 : W.pref;
+    const blade = f.has('voidblade'); const axes = f.wid === 'hatchet' && f.has('axegrip') && d > 3.6; const ranged = (W.atk > 10 || axes) && !blade; const atkR = blade ? VOID_EDGE * MELEE_REACH - 0.1 : MELEE[f.wid] ? MELEE[f.wid].reach - 0.2 + 0.5 * (STEP_IN[f.wid] || 1) : W.atk; // close enough that the blade itself reaches, also when the target steps back
+    const pref = blade ? 1.7 : axes ? 8 : W.pref;
     const hurt = f.hp < f.maxHp * 0.3 && f.potionCd > 3;
     if (hurt && ranged) { mv.sub(to); }
     else if (!los || d > pref + 0.6) mv.add(to);

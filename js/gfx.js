@@ -126,5 +126,7 @@ const Gfx = (() => {
     if (typeof renderer === 'undefined' || !renderer || !real) return null; const s = new THREE.Scene(), par = root.parent, p0 = root.position.clone(), vis = root.visible, tm = renderer.toneMapping, l0 = LIN.value; s.add(root); root.visible = true; root.position.set(-at[0], -at[1], -at[2]); root.updateMatrixWorld(true); LIN.value = 0.62; renderer.shadowMap.needsUpdate = true;
     const pm = new THREE.PMREMGenerator(renderer), t = pm.fromScene(s, blur ?? 0.02, 0.2, 1000).texture; pm.dispose(); LIN.value = l0; renderer.toneMapping = tm; root.position.copy(p0); root.visible = vis; if (par) par.add(root); else s.remove(root); root.updateMatrixWorld(true); renderer.shadowMap.needsUpdate = true; return t;
   }
-  return { init, render, free, grains, mirrorOf, meadow, real, GLOWK, get on() { return on; }, get targets() { return S; } };
+  // does something as if the picture were being drawn right now (warm.js builds looks ahead: they depend on where they are drawn to)
+  function ready(fn) { if (!tried) init(renderer); if (!on || !S) { fn(); return; } const tm = R.toneMapping, t = R.getRenderTarget(); R.toneMapping = THREE.NoToneMapping; R.setRenderTarget(S.main); try { fn(); } finally { R.setRenderTarget(t); R.toneMapping = tm; } }
+  return { init, render, ready, free, grains, mirrorOf, meadow, real, GLOWK, get on() { return on; }, get targets() { return S; } };
 })();

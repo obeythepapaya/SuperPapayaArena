@@ -23,6 +23,9 @@ const Real = (() => {
     const p = g.attributes.position, n = g.attributes.normal; for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i); if (z < 1.88 || (z < 1.9 && x < 0.012)) continue; const u = clamp(x / 0.17, 0, 1), k = 0.32 * (1 - u); p.setXYZ(i, -(z - 1.915 - 0.025 * u) * k, p.getY(i) * (1 - u), 1.888 + 0.02 * u); if (n) n.setXYZ(i, -n.getZ(i), n.getY(i), n.getX(i)); }
     p.needsUpdate = true; if (n) n.needsUpdate = true; g.computeBoundingBox(); g.computeBoundingSphere();
   }
+  // heads and stocks came out far too heavy: [from here on along the shaft, how wide, how tall]
+  const SLIM = { w_hammer: [1.08, 0.8, 0.62], w_gaxeH: [1.0, 0.85, 0.8], w_musket: [-9, 0.8, 0.76] };
+  function slim(g, [z0, kx, ky]) { const p = g.attributes.position, n = g.attributes.normal; for (let i = 0; i < p.count; i++) { if (p.getZ(i) < z0) continue; p.setX(i, p.getX(i) * kx); p.setY(i, p.getY(i) * ky); if (n) { const x = n.getX(i) / kx, y = n.getY(i) / ky, z = n.getZ(i), l = Math.hypot(x, y, z) || 1; n.setXYZ(i, x / l, y / l, z / l); } } g.computeBoundingBox(); g.computeBoundingSphere(); }
   // the skin of the neck runs out in loose flaps over the armor: what lies under or outside the collar (below) is taken off; braids and helmets stay
   const skinAt = (k) => { const c = document.createElement('canvas'), w = c.width = c.height = 256, x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(k.image, 0, 0, w, w); const d = x.getImageData(0, 0, w, w).data; return (u, v) => d[(Math.min(255, Math.max(0, v * w | 0)) * w + Math.min(255, Math.max(0, u * w | 0))) * 4 + 1] > 60; };
   function neck(g, name, skin) {
@@ -32,10 +35,27 @@ const Real = (() => {
       const mine = bare ? r < 0.14 && z < 0.07 : skin(u.getX(i), u.getY(i)); off[i] = !mine ? 0 : (y < 1.688 && r > 0.086) || (y < 1.75 && z < 0.045 && r > 0.094) ? 2 : y < 1.688 ? 1 : 0; }
     const J = []; for (let i = 0; i < I.length; i += 3) { const a = off[I[i]], b = off[I[i + 1]], c = off[I[i + 2]]; if ((a && b && c) || a === 2 || b === 2 || c === 2) continue; J.push(I[i], I[i + 1], I[i + 2]); } g.setIndex(new THREE.BufferAttribute(new I.constructor(J), 1));
   }
+  // the coat hangs right beside the hand, and some of its edge was tied to the forearm: a raised arm drew it out into long black strips. What lies away from the arm belongs to the hips and thighs again;
+  // a triangle still stretched between the two is taken off
+  const HANG = [[0.45, 1.04, 0.08], [0.35, 1.29, 0], [0.53, 0.89, 0.13]]; // hand, elbow, fingertips as the model is made
+  function sleeve(g) {
+    const p = g.attributes.position, S = g.attributes.skinIndex.array, W = g.attributes.skinWeight.array, D = Human.D.bones, I = g.index.array, arm = D.map(n => /farm|hand|uarm/.test(n)), leg = D.map(n => /hips|thigh|shin/.test(n)), hips = D.indexOf('hips'), side = [D.indexOf('thighL'), D.indexOf('thighR')], A = new Float32Array(p.count), L = new Float32Array(p.count);
+    const far = (x, y, z, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], t = clamp(((x - a[0]) * dx + (y - a[1]) * dy + (z - a[2]) * dz) / (dx * dx + dy * dy + dz * dz), 0, 1); return Math.hypot(x - a[0] - dx * t, y - a[1] - dy * t, z - a[2] - dz * t); };
+    for (let i = 0; i < p.count; i++) {
+      const y = p.getY(i); if (y > 1.2) continue; let a = 0, l = 0; for (let k = i * 4; k < i * 4 + 4; k++) { if (arm[S[k]]) a += W[k]; else if (leg[S[k]]) l += W[k]; }
+      if (a > 0) { const x = p.getX(i), z = p.getZ(i), d = Math.min(far(Math.abs(x), y, z, HANG[0], HANG[1]), far(Math.abs(x), y, z, HANG[0], HANG[2])); // (the glove's own cuff is up to 9 cm out)
+        if (d > (l > 25 ? 0.075 : 0.1)) { let best = -1; for (let k = i * 4; k < i * 4 + 4; k++) if (arm[S[k]]) { if (best < 0) best = k; else W[k] = 0; } W[best] = a; S[best] = y < 0.98 ? side[x > 0 ? 0 : 1] : hips; l += a; a = 0; } }
+      A[i] = a / 255; L[i] = l / 255;
+    }
+    const J = []; for (let i = 0; i < I.length; i += 3) { const a = I[i], b = I[i + 1], c = I[i + 2]; if (Math.max(A[a], A[b], A[c]) > 0.35 && Math.max(L[a], L[b], L[c]) > 0.35) continue; J.push(a, b, c); }
+    g.setIndex(new THREE.BufferAttribute(new I.constructor(J), 1));
+  }
   // -> { geo: [near, far], c, n, m, k } once it is there; asked for twice, loaded once
   function load(name) {
     if (files[name]) return files[name].wait; const e = files[name] = { ready: null }, get = (tries) => Promise.all([fetch(`models/${name}.bin?v=${V}`).then(r => { if (!r.ok) throw new Error(name); return r.arrayBuffer(); }), ...['c', 'n', 'm', 'k'].map((s, i) => tex(`models/${name}_${s}.webp?v=${V}`, i === 0))]).catch(x => { if (tries > 0) return new Promise(r => setTimeout(r, 900)).then(() => get(tries - 1)); throw x; });
-    return (e.wait = get(3).then(([b, c, n, m, k]) => { const dv = new DataView(b), raw = new Uint8Array(b), [g, q] = mesh(dv, raw, 8), [g2] = mesh(dv, raw, q); if (name === 'w_gsword') { point(g); point(g2); } if (/^(h|b_mage)/.test(name)) { const sk = skinAt(k); neck(g, name, sk); neck(g2, name, sk); } return (e.ready = { geo: [g, g2], c, n, m, k }); }));
+    // (one that comes while people are fighting is made ready in small bites, a picture apart, so nobody feels it: warm.js)
+    const rest = () => (G.state === 'fight' && typeof Warm !== 'undefined' ? Warm.soon() : null);
+    return (e.wait = get(3).then(async ([b, c, n, m, k]) => { for (const t of [c, n, m, k]) if (rest()) await Warm.soon(t); const dv = new DataView(b), raw = new Uint8Array(b), [g, q] = mesh(dv, raw, 8); await rest(); const [g2] = mesh(dv, raw, q); await rest(); if (name === 'w_gsword') { point(g); point(g2); } if (SLIM[name]) { slim(g, SLIM[name]); slim(g2, SLIM[name]); } if (/^(h|b_mage)/.test(name)) { const sk = skinAt(k); neck(g, name, sk); await rest(); neck(g2, name, sk); } if (/^[bs]_/.test(name)) { await rest(); sleeve(g); await rest(); sleeve(g2); } return (e.ready = { geo: [g, g2], c, n, m, k }); }));
   }
   // ---- the material: color, normals, shade, smoothness, metal; the marked places take their dye ----
   const WHITE = (() => { const t = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); t.needsUpdate = true; return t; })(), BLACK = (() => { const t = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); t.needsUpdate = true; return t; })(), FLAT = (() => { const t = new THREE.DataTexture(new Uint8Array([128, 128, 255, 255]), 1, 1); t.needsUpdate = true; return t; })();

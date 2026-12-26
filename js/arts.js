@@ -38,8 +38,8 @@ function ringHit(f, o) {
 
 // ================================================ Sword and shield
 const realT = (f, s) => s * pace({ kind: 'ability', slow: slowOf(f.wid, 'ability') }); // seconds you really wait -> the move's own clock
-art('sns:Steel Cyclone', { cd: 15, desc: 'One full spin with the blade out: 145% damage to everyone within 3 m.',
-  use: (f) => ringHit(f, { r: 3.1, dmg: pc('sns', 145), at: 0.22, dur: 0.66, anim: 'spin', moveMul: 0.5, color: 0xd8e4ff, sound: 'cyclone' }) });
+art('sns:Steel Cyclone', { cd: 15, desc: 'One full spin with the blade out: 145% damage to everyone within 2 m.',
+  use: (f) => ringHit(f, { r: 2, dmg: pc('sns', 145), at: 0.22, dur: 0.66, anim: 'spin', moveMul: 0.5, color: 0xd8e4ff, sound: 'cyclone' }) });
 ups('sns:Steel Cyclone',
   ['sn_tac', 'Loose Plates', '💔', 'Enemies hit take 5% more damage for 10 s.', { hit: (f, e) => rend(e, 5, 10) }],
   ['sn_tac2', 'Again', '♻️', 'Every enemy hit takes 10% off its cooldown.', { hit: (f, e, o, c) => cutOne(f, c.sk, c.sk.cd * 0.1) }]);
@@ -54,7 +54,7 @@ ups('sns:Leaping Cut',
   ['sn_cow', 'Last Breath', '💀', '+50% damage to enemies below 30% health.', { mul: (f, e) => (e.hp < e.maxHp * 0.3 ? 1.5 : 1) }],
   ['sn_cow2', 'No Way Out', '🐌', 'Slows by 25% for 3 s. From behind: by 50% for 8 s.', { hit: (f, e, o, c) => (behind(c) ? slowed(e, 50, 8) : slowed(e, 25, 3)) }]);
 art('sns:Rimstrike', { cd: 25, desc: 'Swing the shield across the enemy in front: 50% damage and a 2 s stun.',
-  use: (f) => abSwing(f, { anim: 'shswipe', wind: 0.25, dur: 0.7, range: 2.5, arc: 80, lunge: 0.8, dmg: pc('sns', 50), color: 0xffe0a0, sound: 'block', opts: { stun: 2 } }) });
+  use: (f) => abSwing(f, { anim: 'shswipe', wind: 0.25, dur: 0.7, range: 1.2, arc: 80, lunge: 0.8, dmg: pc('sns', 50), color: 0xffe0a0, sound: 'block', opts: { stun: 2 } }) });
 ups('sns:Rimstrike',
   ['sn_conc', 'Ringing Ears', '💫', 'The stun lasts half a second longer.', { hit: (f, e) => { const s = e.st.stun; if (s && s.t > 0.9) { s.t += 0.5; s.max = s.t; } } }],
   ['sn_conc2', 'Follow Me', '💪', 'For 4 s after it lands you deal 15% more damage, and you get 20 stamina back.', { hit: (f) => { might(f, 1.15, 4); stamina(f, 20); } }]);
@@ -63,7 +63,7 @@ art('sns:Bulwark Charge', { cd: 20, desc: 'Brace behind the shield for half a se
     let hit = false; const R = realT(f, 0.5); Sfx3(f, 'grit', 0.7); // (R: the moment you let go, on the move's own clock)
     f.startAct({ kind: 'ability', grit: true, dur: R + 0.58, anim: 'shcharge', moveMul: 0, lockFace: true, range: 8, dash: { dist: 7, from: R, to: R + 0.4 }, events: [{ at: R, fn: () => { Sfx3(f, 'charge'); G.fx.dust(f.pos); G.shakeAt(f, 0.12); } }], update(dt) {
       const a = f.act; if (!a) return; if (a.t < R) { f.yaw += turnStep(wrapAngle((f.isPlayer || f.human ? f.aimYaw ?? f.faceYaw : f.faceYaw) - f.yaw), dt, f.isPlayer || f.human ? 20 : 3); a.dash.dir = fwd(f.yaw); return; }
-      if (hit || a.t > a.dash.to + 0.05) return; const e = G.firstEnemyNear(f, 1.4, 100);
+      if (hit || a.t > a.dash.to + 0.05) return; const e = G.firstEnemyNear(f, 0.8, 100);
       if (e) { hit = true; f.act.dash.stopped = true; G.damage(f, e, pc('sns', 125), { knock: 5, stagger: true, kind: 'melee' }); G.fx.burst(e.chest(), 0xfff2c0, 12, 5); G.shakeAt(f, 0.3); }
     } });
     return true;
@@ -106,16 +106,16 @@ art('spear:Hurl Spear', { cd: 15, holdAim: true, desc: 'Throw a spear: 125% dama
 ups('spear:Hurl Spear',
   ['sp_far', 'Off Their Feet', '🌪️', 'The spear knocks the enemy down for 1.2 s.', {}],
   ['sp_far2', 'Long Flight', '📏', '+2.5% damage for every meter it flies (up to +50%), and a throw from 12 m or more takes 30% off its cooldown.', { mul: (f, e, o, c) => 1 + Math.min(0.5, c.dist * 0.025), hit: (f, e, o, c) => { if (c.dist >= 12) cutOne(f, c.sk, c.sk.cd * 0.3); } }]);
-art('spear:Low Spin', { cd: 10, desc: 'Crouch and sweep the shaft across the ground: 75% damage to everyone within 3 m, and they are knocked down for 1 s.',
+art('spear:Low Spin', { cd: 10, desc: 'Crouch and sweep the shaft across the ground: 75% damage to everyone within 2.4 m, and they are knocked down for 1 s.',
   use: (f) => {
-    ringHit(f, { r: 3, dmg: pc('spear', 75), at: 0.24, dur: 0.66, anim: 'lowspin', color: 0xe0c080, grit: up(f, 'sp_fin2'), opts: { stun: 1, knockdown: true } });
+    ringHit(f, { r: 2.4, dmg: pc('spear', 75), at: 0.24, dur: 0.66, anim: 'lowspin', color: 0xe0c080, grit: up(f, 'sp_fin2'), opts: { stun: 1, knockdown: true } });
     f.act.still = true; if (up(f, 'sp_fin')) f.act.then = { at: 0.44, fn: () => groundStab(f, true) }; return true; // (you stand still for all of it, the stab too: user, 2026-12-25)
   } });
 ups('spear:Low Spin',
   ['sp_fin', 'Pin Them', '🗡️', 'Drive the spear into the ground in front of you right after it: 130 damage.', {}],
   ['sp_fin2', 'Rooted Feet', '🗿', 'Nothing can interrupt the sweep.', {}]);
-art('spear:Spear Wheel', { cd: 12, desc: 'Whirl the spear overhead: 120% damage to everyone within 3 m. They are pushed 3 m away and slowed by 50% for 3 s.',
-  use: (f) => ringHit(f, { r: 3.1, dmg: pc('spear', 120), at: 0.24, dur: 0.7, anim: 'wheel', color: 0xffe0a0, sound: 'heavySwing', grit: up(f, 'sp_mom2'), opts: { knock: 4, slow: { mul: 0.5, t: 3 } } }) });
+art('spear:Spear Wheel', { cd: 12, desc: 'Whirl the spear overhead: 120% damage to everyone within 2.2 m. They are pushed 3 m away and slowed by 50% for 3 s.',
+  use: (f) => ringHit(f, { r: 2.2, dmg: pc('spear', 120), at: 0.24, dur: 0.7, anim: 'wheel', color: 0xffe0a0, sound: 'heavySwing', grit: up(f, 'sp_mom2'), opts: { knock: 4, slow: { mul: 0.5, t: 3 } } }) });
 ups('spear:Spear Wheel',
   ['sp_mom', 'Fresh Wind', '🌬️', 'Every enemy hit gives you 25 stamina.', { hit: (f) => stamina(f, 25) }],
   ['sp_mom2', 'Unstopped', '🗿', 'Nothing can interrupt the whirl.', {}]);
@@ -125,7 +125,7 @@ art('spear:Spear Rush', { cd: 15, desc: 'Leap low and flat, 7.5 m far, behind th
     f.startAct({ kind: 'ability', grit: true, dur: T1 + 0.2, anim: 'splunge', moveMul: 0, lockFace: true, range: 8.5, dash: { dist: 7.5, from: T0, to: T1 }, update() {
       const a = f.act; if (!a || a.t < T0) return; if (!off) { off = true; Sfx3(f, 'charge'); Sfx3(f, 'jump', 0.8); G.fx.dust(f.pos); }
       if (hit || a.t > T1) return; f.vy = 0; f.yOff = Math.max(0.03, 0.5 * Math.sin(Math.PI * Math.pow(clamp((a.t - T0) / (T1 - T0), 0, 1), 0.85))); // (at most half a metre up)
-      const e = G.firstEnemyNear(f, 1.8, 80); if (!e) return; hit = true; a.dash.stopped = true; G.fx.thrust(f, 3, 0xffe0a0, true, 0); Sfx3(f, 'stab'); G.damage(f, e, pc('spear', 125), { kind: 'melee', knock: 1.5, bleed: { dps: pc('spear', 10), t: 10 } }); G.fx.burst(e.chest(), 0xfff2c0, 12, 5); G.shakeAt(f, 0.3);
+      const e = G.firstEnemyNear(f, 1.75, 80); if (!e) return; hit = true; a.dash.stopped = true; G.fx.thrust(f, 2.6, 0xffe0a0, true, 0); Sfx3(f, 'stab'); G.damage(f, e, pc('spear', 125), { kind: 'melee', knock: 1.5, bleed: { dps: pc('spear', 10), t: 10 } }); G.fx.burst(e.chest(), 0xfff2c0, 12, 5); G.shakeAt(f, 0.3);
     } }); return true; } });
 ups('spear:Spear Rush',
   ['sp_deep', 'Open Vein', '🩸', 'The bleeding is 60% stronger.', { hit: (f, e) => e.addStatus('bleed', 10, { dps: pc('spear', 16), src: f, acc: 0 }) }],
@@ -134,8 +134,8 @@ art('spear:Rending Flurry', { cd: 14, desc: 'Three fast stabs, 70% damage each. 
   use(f) {
     const n = up(f, 'sp_rup2') ? 4 : 3, ev = [];
     for (let i = 0; i < n; i++) ev.push({ at: 0.18 + i * 0.17, fn: () => {
-      G.fx.slash(f, 3.7, 26, 0xffd0d0); Sfx3(f, 'stab', 0.8);
-      G.melee(f, 3.8, 35, pc('spear', 70), { kind: 'melee', rend: 10, rendBy: 5 * (Math.min(i, 2) + 1) });
+      G.fx.slash(f, bladeR(f), 26, 0xffd0d0); Sfx3(f, 'stab', 0.8);
+      G.melee(f, bladeR(f), 35, pc('spear', 70), { kind: 'melee', rend: 10, rendBy: 5 * (Math.min(i, 2) + 1) });
     } });
     f.startAct({ kind: 'ability', dur: 0.18 + n * 0.17 + 0.26, anim: 'pokes', moveMul: 0.25, lockFace: true, range: 3.8, events: ev, update(dt) { // (a step into every stab, toward where you look right then)
       const a = f.act, own = f.isPlayer || f.human; if (!a || a.t > ev[n - 1].at + 0.02) return; f.yaw += turnStep(wrapAngle((own ? f.aimYaw ?? f.faceYaw : f.faceYaw) - f.yaw), dt, own ? 20 : 3);
@@ -150,7 +150,7 @@ art('spear:Pole Vault', { cd: 15, desc: 'Vault up to 6.5 m on the spear and kick
   use(f) {
     let hit = false; // (only the one the kick meets, no blow on the ground: user, 2026-12-25)
     f.startAct({ kind: 'ability', grit: true, dur: 0.8, anim: 'vault', moveMul: 0, lockFace: true, range: 7, dash: { dist: leapTo(f, 6.5), from: 0.05, to: 0.56 }, events: [{ at: 0.06, fn: () => { f.vy = 7.5; } }, { at: 0.58, fn: () => {} }], update() {
-      const a = f.act; if (hit || !a || a.t < 0.26 || a.t > 0.66) return; const e = G.firstEnemyNear(f, 1.75, 90); if (!e) return; hit = true; a.dash.stopped = true;
+      const a = f.act; if (hit || !a || a.t < 0.26 || a.t > 0.66) return; const e = G.firstEnemyNear(f, 1, 90); if (!e) return; hit = true; a.dash.stopped = true;
       G.damage(f, e, pc('spear', 75), { stun: 1.5, kind: 'melee' }); Sfx3(f, 'kick'); G.fx.burst(e.chest(), 0xfff2c0, 10, 5); G.shakeAt(f, 0.25);
     } });
     return true;
@@ -213,7 +213,7 @@ art('gaxe:Lunging Cleave', { cd: 20, desc: 'Run up to 8 m with the axe trailing 
 ups('gaxe:Lunging Cleave',
   ['ax_trail', 'Run-up', '🏃', 'The farther you ran, the harder it hits: up to +40%.', { mul: (f) => 1 + 0.4 * clamp((f._ran || 0) / 7, 0, 1) }],
   ['ax_trail2', 'Hobble', '🐌', 'It slows by 40% for 3 s and makes enemies bleed for 15 a second (4 s).', { hit: (f, e) => { slowed(e, 40, 3); e.addStatus('bleed', 4, { dps: 15, src: f, acc: 0 }); } }]);
-art('gaxe:Twin Spin', { cd: 28, desc: 'Keep spinning with the axe swinging wildly for 1.5 s while you steer where you go: five turns, each hits everyone within 3 m for 55% damage. You can roll out of it.' });
+art('gaxe:Twin Spin', { cd: 28, desc: 'Keep spinning with the axe swinging wildly for 1.5 s while you steer where you go: five turns, each hits everyone within 2.3 m for 55% damage. You can roll out of it.' });
 ups('gaxe:Twin Spin', null, ['ax_turn2', 'Feed It', '♻️', 'Every hit takes 1 s off its cooldown.', { hit: (f, e, o, c) => cutOne(f, c.sk, 1) }]);
 art("gaxe:Executioner's Chop", { cd: 25, desc: 'Jump high, up to 3.5 m forward, and slam the axe down on everyone within 2.2 m of where it lands: 200% damage.',
   use: (f) => jumpSlam(f, { dur: 0.98, up: [0.1, 9.2], fall: 0.48, at: 0.55, dist: 3.5, range: 5, grit: up(f, 'ax_mercy2'), hit: () => {
@@ -228,8 +228,8 @@ ups('gaxe:Reaping Hook',
   ['ax_barb2', 'Taste', '❤️', 'It heals you for 30% of its damage, and enemies hit take 10% more damage for 5 s.', { hit: (f, e, o, c) => { G.heal(f, f, c.dmg * 0.3); rend(e, 10, 5); } }]);
 ups('gaxe:Vortex', null, ['ax_crush2', 'Heavy Air', '🥀', 'Whoever is caught in the burst deals 10% less damage and takes 10% more for 5 s.', { hit: (f, e) => { e.addStatus('weaken', 5); rend(e, 10, 5); } }]);
 SK['gaxe:Vortex'].cd = 22;
-art('gaxe:Undertow', { cd: 20, desc: 'One quick, low spin that drags everyone within 3.2 m in to your feet: 110% damage.',
-  use: (f) => { G.fx.whirl(f, 3.2, 0.06, 0.34, 1, 0x7fd0ff, true); return abNova(f, { r: 3.2, dmg: pc('gaxe', 110), at: 0.22, dur: 0.6, anim: 'axSpin', color: 0x7fd0ff, sound: 'heavySwing', opts: { slow: { mul: 0.7, t: 2 } }, after: () => reelIn(f, 3.7, 1.5) }); } });
+art('gaxe:Undertow', { cd: 20, desc: 'One quick, low spin that drags everyone within 2.4 m in to your feet: 110% damage.',
+  use: (f) => { G.fx.whirl(f, 2.4, 0.06, 0.34, 1, 0x7fd0ff, true); return abNova(f, { r: 2.4, dmg: pc('gaxe', 110), at: 0.22, dur: 0.6, anim: 'axSpin', color: 0x7fd0ff, sound: 'heavySwing', opts: { slow: { mul: 0.7, t: 2 } }, after: () => reelIn(f, 3, 1.5) }); } });
 ups('gaxe:Undertow', null, ['ax_deep2', 'Drink', '❤️', 'You heal 50 for every enemy it drags in.', { hit: (f) => G.heal(f, f, 50) }]);
 
 // ================================================ War hammer

@@ -32,20 +32,22 @@ const SWINGS = {
 };
 const SWING_ALT = { sweep: 'sweep2', sweep2: 'sweep', slash: 'slash2', slash2: 'slash', stabR: 'stabL', stabL: 'stabR' };
 const SWING_MULTI_SKIP = ['spin', 'shoot', 'cast', 'throw', 'dash', 'roll', 'wheel', 'lowspin', 'axSpin', 'dashspin', 'plant'];
-// How far from the middle of the body the end of the swing reaches (m): a little past the metal, and the trail is drawn to it.
+// How far from the middle of the body the end of the swing reaches (m): 10 to 20 cm past the metal as it is drawn (measured, dev/reach.js; user, 2026-12-25: hits have to fit the size of the weapon), and the trail is drawn to it.
+// Every skill that strikes with the blade itself reaches exactly as far (addSweeps, bladeR). Changing WEAPON_SIZE means measuring these again.
 // two = both hands on it. rest = how it is held between attacks. charge = the swing a charged heavy starts from.
 const MELEE = {
   // guard = how it blocks. grip = where the hands are along it [right, left]: at rest, blocking, swinging. As people really hold them (user, 2026-12-23): the right
   // hand up by the cross guard or toward the head, the left one down at the pommel or the butt; wide apart to block, closer together to swing. On a spear the left leads.
-  gsword: { reach: 3.05, two: true, rest: [-0.03, 1.17, 0.32, 0, 0.9, 0, -0.1, 0.03], guard: [0.02, 1.24, 0.43, -0.95, 0.72, 0, 0.06, 0.05], grip: [[0.15, -0.09], [0.15, -0.09], [0.15, -0.09]], charge: 'chop' },
-  gaxe: { reach: 2.95, two: true, rest: [0.02, 1.2, 0.32, -0.6, 0.72, 0, -0.06, 0.04], guard: [0.02, 1.3, 0.45, -1.25, 0.32, 0, 0.04, 0.05], grip: [[0.24, -0.22], [0.33, -0.28], [0.12, -0.18]], charge: 'sweep' },
-  hammer: { reach: 2.9, two: true, rest: [0.02, 1.2, 0.32, -0.45, 0.82, 0, -0.06, 0.03], guard: [0.02, 1.32, 0.45, -1.2, 0.42, 0, 0.04, 0.05], grip: [[0.22, -0.2], [0.33, -0.28], [0.12, -0.18]], charge: 'chop' },
-  spear: { reach: 3.6, two: true, rest: [-0.25, 1.1, 0.12, 0.28, 0.2, 0, -0.28, 0.05], guard: [-0.2, 1.14, 0.34, 0.95, 0.5, 0, -0.12, 0.05], grip: [[-0.1, 0.34], [-0.1, 0.4], [-0.1, 0.3], [-0.08, 0.14]], charge: 'sweep' },
-  sns: { reach: 2.5, rest: [-0.4, 1.12, 0.26, 0.2, 0.62, 0, -0.18, 0.03], charge: 'thrust' },
-  rapier: { reach: 2.75, rest: [-0.38, 1.18, 0.32, 0.12, 0.2, 0, -0.35, 0.02], charge: 'thrust' },
-  hatchet: { reach: 2.3, rest: [-0.4, 1.12, 0.28, 0.15, 1.0, 0, -0.12, 0.06], charge: 'slash' },
-  flail: { reach: 2.5, rest: [-0.4, 1.1, 0.26, 0.15, 0.8, 0, -0.12, 0.03], charge: 'slash' }
+  gsword: { reach: 2.22, two: true, rest: [-0.03, 1.17, 0.32, 0, 0.9, 0, -0.1, 0.03], guard: [0.02, 1.24, 0.43, -0.95, 0.72, 0, 0.06, 0.05], grip: [[0.15, -0.09], [0.15, -0.09], [0.15, -0.09]], charge: 'chop' },
+  gaxe: { reach: 2.18, two: true, rest: [0.02, 1.2, 0.32, -0.6, 0.72, 0, -0.06, 0.04], guard: [0.02, 1.3, 0.45, -1.25, 0.32, 0, 0.04, 0.05], grip: [[0.24, -0.22], [0.33, -0.28], [0.12, -0.18]], charge: 'sweep' },
+  hammer: { reach: 2.05, two: true, rest: [0.02, 1.2, 0.32, -0.45, 0.82, 0, -0.06, 0.03], guard: [0.02, 1.32, 0.45, -1.2, 0.42, 0, 0.04, 0.05], grip: [[0.22, -0.2], [0.33, -0.28], [0.12, -0.18]], charge: 'chop' },
+  spear: { reach: 2.52, two: true, rest: [-0.25, 1.1, 0.12, 0.28, 0.2, 0, -0.28, 0.05], guard: [-0.2, 1.14, 0.34, 0.95, 0.5, 0, -0.12, 0.05], grip: [[-0.1, 0.34], [-0.1, 0.4], [-0.1, 0.3], [-0.08, 0.14]], charge: 'sweep' },
+  sns: { reach: 1.75, rest: [-0.4, 1.12, 0.26, 0.2, 0.62, 0, -0.18, 0.03], charge: 'thrust' },
+  rapier: { reach: 2, rest: [-0.38, 1.18, 0.32, 0.12, 0.2, 0, -0.35, 0.02], charge: 'thrust' },
+  hatchet: { reach: 1.32, rest: [-0.4, 1.12, 0.28, 0.15, 1.0, 0, -0.12, 0.06], charge: 'slash' },
+  flail: { reach: 1.75, rest: [-0.4, 1.1, 0.26, 0.15, 0.8, 0, -0.12, 0.03], charge: 'slash' }
 };
+const bladeR = (f, more = 0) => ((MELEE[f.wid] ? MELEE[f.wid].reach : 1.8) + more) / MELEE_REACH; // the same reach for G.melee and fx.slash (which add the bonus themselves)
 // The path a move uses with this weapon, or null (a move with its own old-style animation: casts, shots, dagger stabs)
 const SWING_SEQ = { lungeswipe: ['poke', 'sweep'] }; // (moves made of different swings)
 function swingName(wid, anim) {
@@ -98,8 +100,8 @@ function swingPose(name, t, at, dur, from, rest, out, hard) {
 }
 // The Guard Spin: the body turns once all the way round while the blade itself sweeps from right to left, so its point travels more than a full circle.
 // One clock (act.t) for the body, the blade, the blue streak behind it and who is hit when.
-const DASH_SPIN = { to: 0.62, r: 2.9 }; // Reaping Dash: how long the blade turns (and cuts), and how far it reaches
-const WHIRL = { from: 0.07, to: 0.38, dur: 0.44, r: 3.6, a0: -2.1 };
+const DASH_SPIN = { to: 0.62, r: 2.3 }; // Reaping Dash: how long the blade turns (and cuts), and how far it reaches
+const WHIRL = { from: 0.07, to: 0.38, dur: 0.44, r: 2.25, a0: -2.1 };
 const whirlK = (t) => clamp((t - WHIRL.from) / (WHIRL.to - WHIRL.from), 0, 1);
 const whirlTurn = (t) => { const k = whirlK(t); return 0.55 * k + 0.45 * k * k * (3 - 2 * k); };
 const _wp = [0, 0, 0, 0, 0, 0, 0, 0];
@@ -140,7 +142,7 @@ function trackAct(f, a) {
 }
 function trackStep(f, a, dt) {
   const T = a.track; if (!T || a.t > T.to || f.has('stun')) return; const own = f.isPlayer || f.human, look = own ? f.aimYaw ?? f.faceYaw : f.yaw;
-  const fits = (e) => e.alive && !e.pylon && !e.has('vanish') && !(e.act && e.act.kind === 'dodge') && d2(f.pos, e.pos) < a.range * MELEE_REACH + TRACK.far && Math.abs(wrapAngle(yawTo(f.pos, e.pos) - look)) < TRACK.cone;
+  const fits = (e) => e.alive && !e.pylon && !e.has('vanish') && !(e.act && e.act.kind === 'dodge') && d2(f.pos, e.pos) < (MELEE[f.wid] ? MELEE[f.wid].reach + 0.45 : a.range * MELEE_REACH) + TRACK.far && Math.abs(wrapAngle(yawTo(f.pos, e.pos) - look)) < TRACK.cone;
   if (T.e && !fits(T.e)) { T.to = -1; return; } // (shaken off: this blow goes straight on)
   if (!T.e) { let b = TRACK.cone; for (const e of G.targets(f)) { if (!fits(e)) continue; const w = Math.abs(wrapAngle(yawTo(f.pos, e.pos) - f.yaw)); if (w < b && Phys.los(f.pos, e.pos)) { b = w; T.e = e; } } if (!T.e) return; }
   if (d2(f.pos, T.e.pos) < 0.5) return; const r = TRACK.rate * (a.kind === 'ability' ? TRACK.skill : 1) * (own ? 1 : TRACK.bot) * dt;
@@ -155,7 +157,7 @@ function sweepSwing(f, a, t0, t1) {
 }
 // Adds the blade as the thing that hits for each event of a skill (a skill that strikes several times has one entry each)
 function addSweeps(f, a, o) {
-  a.reach = Math.max(MELEE[f.wid].reach, o.reach || 0);
+  a.reach = MELEE[f.wid].reach;
   a.sweeps = a.events.map((e, i) => {
     const g = swingSeg(a, e.at - 0.0005), dmg = Array.isArray(o.dmg) ? o.dmg[i] : o.dmg;
     return { at: g.at, off: e.at - g.at, name: swingName(f.wid, g.anim), reach: a.reach, dmg, arc: Array.isArray(o.arc) ? o.arc[i] : o.arc, opts: o.opts(i), onHit: o.onHit, hit: new Set() };
@@ -167,7 +169,7 @@ function sweepOne(f, a, sw, t0, t1) {
   const [s0, s1] = swingWindow(sw.at), from = Math.max(t0, s0), to = Math.min(t1, s1);
   if (to < from || t0 > s1 || t1 < s0) return;
   const n = Math.max(1, Math.ceil((to - from) / 0.004)), reach = sw.reach || MELEE[f.wid].reach;
-  const pad = name === 'sweep' || name === 'sweep2' || name === 'slash' || name === 'slash2' ? 0.1 : 0.2; // narrow moves get a bit more
+  const pad = name === 'sweep' || name === 'sweep2' || name === 'slash' || name === 'slash2' ? 0.08 : 0.15; // narrow moves get a bit more
   const near = G.targets(f).filter(e => !sw.hit.has(e) && d2(e.pos, f.pos) < reach + 1.6);
   for (let i = 0; i <= n && near.length; i++) {
     const t = from + (to - from) * i / n, k = t1 > t0 ? clamp((t - t0) / (t1 - t0), 0, 1) : 1;
@@ -175,7 +177,7 @@ function sweepOne(f, a, sw, t0, t1) {
     bladeLine(_sp, lerp(f.prevPos.x, f.pos.x, k), f.pos.y, lerp(f.prevPos.z, f.pos.z, k), f.yaw, reach, _ba, _bb);
     for (let j = near.length - 1; j >= 0; j--) {
       const e = near[j], c = G.capsule(e);
-      let gap = segToAxis(_ba, _bb, c.x, c.z, c.y0, c.my1 ?? c.y1, _bc) - c.r - pad;
+      let gap = G.bladeGap(_ba, _bb, c, _bc) - pad;
       if (gap > 0 && a.wide) { // (a narrow blow that forgives a little on either side: how far off to the right of the blow is the body?)
         const off = (c.z - f.pos.z) * Math.sin(f.yaw) - (c.x - f.pos.x) * Math.cos(f.yaw); gap -= a.wide[off > 0 ? 1 : 0]; }
       if (gap > 0) continue;

@@ -130,12 +130,12 @@ const waitFor = (f, k) => { const ab = f.kit[f.wid][k]; return Math.max(0, f.cds
 
 // ================= the gun at the shoulder =================
 // Butt in the shoulder, cheek on the stock, eyes along the barrel. The gun turns about the butt, so it stays in the shoulder looking up and down.
-const BUTT = [-0.135, 1.742, 0.035], STOCK = 0.47;
+const BUTT = [-0.15, 1.655, 0.05], STOCK = 0.47;
 function shoulderPose(f, a, pitch, kick, kt, U) {
   f._gunUp = { kick, big: a && a.anim === 'brace', wind: a && a.anim === 'brace' && kt < 0 ? clamp(a.t / a.events[0].at, 0, 1) : 0, now: a && a.anim === 'shoot' && a.events.length ? clamp((a.t + 1 / 60) / Math.max(a.events[0].at, 1 / 60), 0, 1) : 0 }; // (pointGun in handcast.js lines it up with the crosshair)
   const H = f.hold, big = a && a.anim === 'brace', w = big ? clamp(a.t / a.events[0].at, 0, 1) : 0, c = Math.cos(pitch), s = Math.sin(pitch), back = kick * (big ? 0.26 : 0.15), l = STOCK - back - (big && kt < 0 ? 0.05 * w : 0);
   H.position.set(BUTT[0], BUTT[1] + s * l + kick * 0.03 - (big && kt < 0 ? 0.03 * w : 0), BUTT[2] + c * l); H.rotation.set(-pitch - kick * (big ? 0.6 : 0.3), 0.015, 0); f.gripL = 0.3; f.gripAt = -0.06;
-  U.y = -0.5 - kick * 0.14; U.x = 0.1 - kick * (big ? 0.42 : 0.2) - pitch * 0.25 + (big && kt < 0 ? 0.12 * w : 0); f.head.rotation.x = 0.06 - pitch * 0.55; f._cheek = 0.2; // (cheek to the stock)
+  U.y = -0.5 - kick * 0.14; U.x = 0.1 - kick * (big ? 0.42 : 0.2) - pitch * 0.25 + (big && kt < 0 ? 0.12 * w : 0); f.head.rotation.x = 0.2 - pitch * 0.55; f._cheek = 0.34; // (cheek to the stock)
 }
 // Stopping Shot: feet wide apart, weight low, then the blast shoves the whole body back a step
 const BRACE = { at: 0.25, dur: 0.72 };

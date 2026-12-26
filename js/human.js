@@ -275,7 +275,7 @@ const Human = (() => {
     { const d = K.h1.copy(this.hold.position).sub(P0), e = this._ms || (this._ms = d.clone()); const held = this._palm > 0.02; if ((this.act && !held) || this.gun) e.copy(d); else { e.lerp(d, held ? mk * 0.22 : mk); if (K.h2.copy(d).sub(e).lengthSq() > 2.5e-7) { this.hold.position.copy(P0).add(e); reach.call(this); } } }
     this._shaft = null;
     // feet stay level on the ground as far as an ankle allows
-    const air = this._roll || this.has('down') || this.yOff > 0.1; const tp = this._toe; for (const l of [this.legL, this.legR]) { const t = l.rotation.x + l.userData.low.rotation.x; l.userData.foot.rotation.x = air ? 0.35 : clamp(-(t + this.body.rotation.x * 0.8) * 0.85 + (tp && !this.act ? tp[l === this.legL ? 0 : 1] : 0), -0.75, 0.85); }
+    const air = this._roll || this.has('down') || this.yOff > 0.1; const tp = this._toe; for (const l of [this.legL, this.legR]) { const t = l.rotation.x + l.userData.low.rotation.x; l.userData.foot.rotation.x = air ? 0.35 : clamp(-(t + this.body.rotation.x * 0.8) * (this.act ? 0.85 : 0.96) + (tp && !this.act ? tp[l === this.legL ? 0 : 1] : 0), this.act ? -0.75 : -0.92, 0.85); }
   };
 }
 

@@ -7,7 +7,7 @@
 const SWING_LEAD = { heavySwing: 0.1, slash: 0.06, stab: 0.045, dagger: 0.03, rapier: 0.04 };
 const swingSnd = (at, name, vol) => ({ at: Math.max(0, at - (SWING_LEAD[name] || 0)), hit: at, lead: SWING_LEAD[name] || 0, name, vol: vol ?? 1 });
 // The slow two-handers (and the spear) step further into their swing: the whole body goes with the weight, and somebody backing off is still in reach (2026-12-24)
-const STEP_IN = { gsword: 1.35, gaxe: 1.35, hammer: 1.55, sns: 1.15, spear: 1.4 };
+const STEP_IN = { gsword: 1.6, gaxe: 1.55, hammer: 1.85, sns: 1.35, spear: 1.7, hatchet: 1.2 }; // (longer since the reach fits the weapons: you step in instead of hitting past the metal)
 function meleeAct(f, o) {
   const at = o.wind || 0.14, path = swingName(f.wid, o.anim || 'slash'), opts = Object.assign({ kind: 'melee', heavy: o.kind === 'heavy' }, o.opts || {});
   const act = {
@@ -30,7 +30,7 @@ const FOCUS_SHOTS = 5; // Shooter's Focus: rounds you get while kneeling
 const SWING_SOUND = { sns: 'slash', spear: 'stab', daggers: 'dagger', rapier: 'rapier' };
 
 WEAPONS.sns = {
-  id: 'sns', name: 'Sword & Shield', role: 'Tank / Bruiser', pref: 1.9, atk: 2.5, rmb: 'block', strongBlock: true, hpMul: 1.2, speed: 1.07, icon: '🛡️', color: '#9fb6e0',
+  id: 'sns', name: 'Sword & Shield', role: 'Tank / Bruiser', pref: 1.6, atk: 2.1, rmb: 'block', strongBlock: true, hpMul: 1.2, speed: 1.07, icon: '🛡️', color: '#9fb6e0',
   desc: 'A sturdy frontliner. The shield blocks almost everything from the front, Bulwark Charge stuns and Steel Cyclone punishes crowds.',
   rmbText: 'Block (strong)',
   light(f) {
@@ -55,7 +55,7 @@ WEAPONS.sns = {
           } });
         Sfx3(f, 'charge'); return true;
       } },
-    r: { name: 'Steel Cyclone', cd: 10, icon: '🌀', desc: 'Spin with your blade, hitting everyone around you twice. The second hit knocks back.', ai: { min: 0, max: 2.9 },
+    r: { name: 'Steel Cyclone', cd: 10, icon: '🌀', desc: 'Spin with your blade, hitting everyone around you twice. The second hit knocks back.', ai: { min: 0, max: 2.3 },
       use(f) {
         f.startAct({ kind: 'ability', grit: true, dur: 0.55, anim: 'spin', moveMul: 0.5, lockFace: true, range: 3, events: [0.16, 0.36].map((at, i) => ({ at, fn: () => {
           G.fx.ring(f.pos, 3.1, 0xd8e4ff); Sfx3(f, 'cyclone'); G.aoe(f, f.pos, 3.1, 95, i ? { knock: 3, kind: 'melee' } : { kind: 'melee' });
@@ -68,7 +68,7 @@ WEAPONS.sns = {
 };
 
 WEAPONS.spear = {
-  id: 'spear', name: 'Spear', role: 'Skirmisher', pref: 3.0, atk: 3.6, rmb: 'block', hpMul: 1.15, speed: 1.08, icon: '🔱', color: '#d8c38a',
+  id: 'spear', name: 'Spear', role: 'Skirmisher', pref: 2.35, atk: 2.9, rmb: 'block', hpMul: 1.15, speed: 1.08, icon: '🔱', color: '#d8c38a',
   desc: 'Long reach. Poke from a safe distance, throw a spear to knock targets down and vault in for a stunning kick.',
   rmbText: 'Block',
   light(f) {

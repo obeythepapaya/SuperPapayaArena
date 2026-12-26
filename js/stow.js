@@ -10,7 +10,7 @@ const Stow = (() => {
     sns: [{ at: [0.235, 0.88, -0.17], tip: [0.12, -0.62, -0.78], out: [1, 0, 0.1], hip: true, sheath: true }, { at: [0, 1.32, -0.175], tip: [0, 1, 0.05], out: [0, 0, -1], shield: true }],
     hatchet: [{ at: [0.225, 0.86, -0.1], tip: [0.06, 0.93, 0.34], out: [1, 0, 0], hip: true }]
   };
-  const SMALL = { sns: 0.94, gsword: 0.93, gaxe: 0.9, hammer: 0.86, spear: 0.88, fire: 0.88 }; // a touch smaller than in the hand, so that they clear the heels and the ground
+  const SMALL = { sns: 1, gsword: 1, gaxe: 0.98, hammer: 0.98, spear: 0.96, fire: 0.88 }; // a touch smaller than in the hand, so that they clear the heels and the ground
   const M = new THREE.Matrix4(), S = new THREE.Matrix4(), v = new V3(), basis = (a, t) => { const m = new THREE.Matrix4(); return m.makeBasis(a, t, new V3().crossVectors(a, t)); };
   function shapeOf(root) { // the outline of a piece in its own space
     const P = []; root.updateMatrixWorld(true); root.traverse(o => { if (!o.isMesh) return; const p = o.geometry.attributes.position, k = Math.max(1, Math.floor(p.count / 700)); for (let i = 0; i < p.count; i += k) P.push(new V3().fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld)); }); return P;
@@ -69,5 +69,7 @@ const Stow = (() => {
   // lying down the scabbard turns down along the leg instead of standing up in the air
   const lie = (f, on) => { const c = on.lie, p = Math.max(f._prone || 0, f._fall ? clamp((f._fall.t - 0.3) * 2.5, 0, 1) : 0); if (!c || (p < 0.002 && !c.rotation.x)) return; const [a, y, z] = c.userData.turn, r = a * p, C = Math.cos(r), S1 = Math.sin(r); c.rotation.x = p < 0.002 ? 0 : -r; c.position.set(0, y - (y * C + z * S1), z - (-y * S1 + z * C)); };
   { const old = Fighter.prototype.moveSkirt; Fighter.prototype.moveSkirt = function (dt, speed) { tick(this); const w = this.wids && this.wids.length > 1 && this._stow && this._stow[this.wids[1 - this.wi]]; if (w) lie(this, w); return old.call(this, dt, speed); }; }
-  return { tick, PLACE, build };
+  // the weapon in the hand is made ready for the back too, before the first swap (warm.js)
+  const ahead = (f) => { const w = f.wids && f.wids.length > 1 && f.wids[f.wi], all = f._stow || (f._stow = {}); if (!w || !f.wsets || !f.wsets[w] || all[w]) return; const on = all[w] = build(f, w); for (const p of on.parts) p.visible = false; };
+  return { tick, PLACE, build, ahead };
 })();
