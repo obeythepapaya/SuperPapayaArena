@@ -6,7 +6,7 @@ const Stow = (() => {
   // where = the middle of the piece on the body, tip = which way its point or head looks, out = which way its flat side looks, gap = air to the body; hip = moves with the hips
   const B = (at, tip, gap) => [{ at, tip, out: [0, 0, -1], gap: gap || 0 }];
   const PLACE = {
-    gsword: B([0.02, 1.3, -0.165], [0.68, -0.73, 0.1]), gaxe: B([-0.03, 1.14, -0.165], [-0.58, 0.81, 0.1]), hammer: B([-0.02, 1.08, -0.165], [-0.6, 0.8, 0.1]), spear: B([0.0, 1.24, -0.165], [-0.55, 0.83, 0.1]), fire: B([0.0, 1.18, -0.165], [-0.55, 0.83, 0.1]), musket: B([0.02, 1.27, -0.165], [0.6, 0.8, 0.06]),
+    /* (all of it comes up over the LEFT shoulder: the camera looks past the right one, and whatever stands up there is in the way of your aim. user, 2026-12-26) */ gsword: B([-0.02, 1.3, -0.165], [-0.68, -0.73, 0.1], 0.03) /* (room for the crossguard) */, gaxe: B([-0.02, 1.0, -0.165], [-0.4, -0.91, -0.06], 0.01), hammer: B([-0.02, 1.0, -0.165], [-0.4, -0.91, -0.06]) /* the heavy head hangs low behind the legs, the handle comes up over the shoulder where the hand can take it, and nothing is in the way of your view (user, 2026-12-26) */, spear: B([0.0, 1.24, -0.165], [0.55, 0.83, 0.1]), fire: B([0.0, 1.18, -0.165], [0.55, 0.83, 0.1]), musket: B([0.02, 1.27, -0.165], [0.6, 0.8, 0.06]),
     sns: [{ at: [0.235, 0.88, -0.17], tip: [0.12, -0.62, -0.78], out: [1, 0, 0.1], hip: true, sheath: true }, { at: [0, 1.32, -0.175], tip: [0, 1, 0.05], out: [0, 0, -1], shield: true }],
     hatchet: [{ at: [0.225, 0.86, -0.1], tip: [0.06, 0.93, 0.34], out: [1, 0, 0], hip: true }]
   };
@@ -16,10 +16,18 @@ const Stow = (() => {
     const P = []; root.updateMatrixWorld(true); root.traverse(o => { if (!o.isMesh) return; const p = o.geometry.attributes.position, k = Math.max(1, Math.floor(p.count / 700)); for (let i = 0; i < p.count; i += k) P.push(new V3().fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld)); }); return P;
   }
   const ext = (P, a) => { let lo = 1e9, hi = -1e9; for (const p of P) { const d = p.dot(a); if (d < lo) lo = d; if (d > hi) hi = d; } return [lo, hi]; };
+  // The back it really lies on (user, 2026-12-26: "closer to the body, not floating"). body() = the suit as it is made; rest() = the line that touches it from behind along the way the weapon hangs: [z where the weapon's middle is, how much it leans in or out]
+  const body = (f) => { let b = null, n = 0; for (const m of (f.skins && f.skins[0]) || []) { const g = m.geometry, p = g && g.attributes.position; if (!p || !m.isSkinnedMesh || m === f.cape || p.count <= n) continue; if (!g.boundingBox) g.computeBoundingBox(); if (g.boundingBox.min.y < 0.6 && g.boundingBox.max.y > 1.3) { b = m; n = p.count; } } return b; };
+  function rest(f, at, D, L, wide) {
+    const b = body(f); if (!b) return null; const p = b.geometry.attributes.position, l = Math.hypot(D.x, D.y), dx = D.x / l, dy = D.y / l, N = 14, Z = new Array(N).fill(0), y0 = 0.98, y1 = 1.58, sOf = (y) => (y - at[1]) / dy, s0 = Math.max(-L / 2, Math.min(sOf(y0), sOf(y1))), s1 = Math.min(L / 2, Math.max(sOf(y0), sOf(y1))); if (s1 - s0 < 0.15) return null;
+    for (let i = 0; i < p.count; i++) { const z = p.getZ(i); if (z > -0.02) continue; const ex = p.getX(i) - at[0], ey = p.getY(i) - at[1], s = ex * dx + ey * dy; if (Math.abs(ex * dy - ey * dx) > wide || s < s0 || s > s1) continue; const k = Math.min(N - 1, Math.floor((s - s0) / (s1 - s0) * N)); if (z < Z[k]) Z[k] = z; }
+    const Q = []; for (let i = 0; i < N; i++) if (Z[i] < 0) Q.push([s0 + (i + 0.5) / N * (s1 - s0), Z[i]]); if (Q.length < 4) return null; let best = null;
+    for (let k = -0.22; k <= 0.221; k += 0.02) { let z = 0; for (const q of Q) z = Math.min(z, q[1] - k * q[0]); let gap = 0; for (const q of Q) gap += q[1] - (z + k * q[0]); gap += Math.abs(k) * 0.15; if (!best || gap < best[2]) best = [z, k, gap]; } return best; // (of all lines that do not cut into the back the one that lies closest)
+  }
   function build(f, w) {
     const ws = f.wsets[w], spec = PLACE[w], out = { w, ws, parts: [], press: null }; if (!spec || ws.roots.some(r => r.userData.skin)) return out;
     const held = [ws.shield, ws.edge].filter(Boolean).map(o => [o, o.quaternion.clone()]); for (const [o] of held) o.quaternion.identity(); // (as they are made, not as the arm just held them)
-    const wasNear = f._near; Human.near(f, true); const back = f.capeC ? -Math.max(f.capeC.z, 0.145 + f.capeC.off) - 0.012 : -0.165; out.sig = sigOf(ws); // (behind the cape, if there is one)
+    const wasNear = f._near; Human.near(f, true); const back = f.capeC ? -Math.max(f.capeC.z, 0.145 + f.capeC.off) - 0.012 : -0.165; out.sig = sigOf(ws, f); // (behind the cape, if there is one)
     const roots = ws.twohand ? [ws.roots[2]] : ws.roots.filter(r => { let n = 0; r.traverse(o => { if (o.isMesh) n++; }); return n > 0; }); let axis = null;
     spec.forEach((s, i) => { const src = roots[i]; if (!src) return;
       const c = new THREE.Group(), was = src.visible; src.visible = true; const cl = src.clone(true); src.visible = was; cl.position.set(0, 0, 0); cl.quaternion.identity(); cl.scale.multiplyScalar(SMALL[w] || 1); const dead = []; cl.traverse(o => { if (o === cl) return; const m = o.material; if (o.isMesh && !o.layers.test(LAY)) { dead.push(o); return; } if (o.isLight || o.isSprite || o.isPoints || !o.visible || (m && (m === f.outlineMat || m.blending === THREE.AdditiveBlending))) dead.push(o); else if (o.isMesh) { o.castShadow = false; o.layers.mask = 1; o.userData = { stow: 1 }; } }); for (const o of dead) o.parent && o.parent.remove(o); // (every piece has a fine and a light model: the fine one)
@@ -28,18 +36,18 @@ const Stow = (() => {
       let a; if (s.shield) a = new V3(0, 1, 0); else if (axis) a = axis.clone(); else { const T = ws.tip && markIn(src, ws.tip), Q = ws.base && markIn(src, ws.base); a = T && Q ? T.sub(Q).normalize() : new V3(0, 0, 1); axis = a; }
       const x = Math.abs(a.x) > 0.8 ? new V3(0, 1, 0) : new V3(1, 0, 0), t1 = x.sub(a.clone().multiplyScalar(x.dot(a))).normalize(), t2 = new V3().crossVectors(a, t1), e1 = ext(P, t1), e2 = ext(P, t2), ea = ext(P, a), thin = e1[1] - e1[0] < e2[1] - e2[0], t = thin ? t1 : t2, et = thin ? e1 : e2, o2 = new V3().crossVectors(a, t), eo = ext(P, o2);
       if (s.shield) { t.copy(new V3(0, 0, 1)); o2.crossVectors(a, t); const q = ext(P, t); et[0] = q[0]; et[1] = q[1]; const r = ext(P, o2); eo[0] = r[0]; eo[1] = r[1]; }
-      const D = new V3(...s.tip).normalize(), N = new V3(...s.out); N.sub(D.clone().multiplyScalar(N.dot(D))).normalize();
+      const D = new V3(...s.tip).normalize(), lies = s.hip ? null : rest(f, s.at, D, ea[1] - ea[0], s.shield ? 0.16 : 0.06); if (lies) D.set(D.x, D.y, lies[1] * Math.hypot(D.x, D.y)).normalize(); const N = new V3(...s.out); N.sub(D.clone().multiplyScalar(N.dot(D))).normalize();
       const mid = a.clone().multiplyScalar((ea[0] + ea[1]) / 2).addScaledVector(t, (et[0] + et[1]) / 2).addScaledVector(o2, (eo[0] + eo[1]) / 2);
-      M.copy(basis(D, N)).multiply(S.copy(basis(a, t)).transpose()); g.quaternion.setFromRotationMatrix(M); const L2 = ea[1] - ea[0], mA = (ea[0] + ea[1]) / 2, em = s.hip || s.shield ? et : ext(P.filter(p => Math.abs(p.dot(a) - mA) < L2 * 0.2), t), side = N.dot(v.copy(t).applyQuaternion(g.quaternion)) > 0 ? 1 : -1, inner = side > 0 ? em[0] : em[1], c0 = (et[0] + et[1]) / 2, half = Math.abs(c0 - inner), at = new V3(s.at[0], s.at[1], s.hip ? s.at[2] : back).addScaledVector(N, half + (s.gap || 0)); // (what lies on the back is the shaft, not the head)
+      M.copy(basis(D, N)).multiply(S.copy(basis(a, t)).transpose()); g.quaternion.setFromRotationMatrix(M); const L2 = ea[1] - ea[0], mA = (ea[0] + ea[1]) / 2, em = s.hip || s.shield ? et : ext(P.filter(p => Math.abs(p.dot(a) - mA) < L2 * 0.2), t), side = N.dot(v.copy(t).applyQuaternion(g.quaternion)) > 0 ? 1 : -1, inner = side > 0 ? em[0] : em[1], c0 = (et[0] + et[1]) / 2, half = Math.abs(c0 - inner), at = new V3(s.at[0], s.at[1], s.hip ? s.at[2] : lies ? lies[0] - CLOTH : back).addScaledVector(N, half + (s.gap || 0)); // (what lies on the back is the shaft, not the head)
       if (s.sheath) sheath(f, ws, src, P, g, a, t, o2);
       g.position.copy(at).sub(v.copy(mid).applyQuaternion(g.quaternion)); c.add(g); if (!s.hip) c.position.y = -WAIST; (s.hip ? f.body : f.upper).add(c); out.parts.push(c); if (s.sheath) { c.userData.turn = [0.8, 1.04, 0.02]; out.lie = c; }
-      if (!s.hip) out.press = { x: at.x, y: at.y, dx: D.x / Math.hypot(D.x, D.y), dy: D.y / Math.hypot(D.x, D.y), half: (ea[1] - ea[0]) / 2, w: s.shield ? (eo[1] - eo[0]) / 2 : 0.05, z: back };
+      if (!s.hip) out.press = { x: at.x, y: at.y, dx: D.x / Math.hypot(D.x, D.y), dy: D.y / Math.hypot(D.x, D.y), half: (ea[1] - ea[0]) / 2, w: s.shield ? (eo[1] - eo[0]) / 2 : 0.05, z: lies ? lies[0] - CLOTH : back, k: lies ? lies[1] : 0 };
       out.len = ea[1] - ea[0]; out.thick = half * 2;
       if (!s.hip && !s.shield && f.skel && f.buildHuman) strap(f, D, at, out);
     });
     for (const [o, q] of held) o.quaternion.copy(q); if (wasNear === false) Human.near(f, false); return out;
   }
-  const LAY = new THREE.Layers(), sigOf = (ws) => { let s = ''; for (const r of ws.roots) r.traverse(o => { if (o.isMesh) s += o.geometry.id + ','; }); return s; }; // (the finished models arrive a moment later: then it is made again)
+  const LAY = new THREE.Layers(), CLOTH = 0.014, sigOf = (ws, f) => { const b = body(f); let s = b ? b.geometry.id + ':' : ''; for (const r of ws.roots) r.traverse(o => { if (o.isMesh) s += o.geometry.id + ','; }); return s; }; // (the finished models arrive a moment later: then it is made again)
   const markIn = (src, m) => { let o = m, ok = false; const q = new THREE.Matrix4(); while (o && o !== src) { o.updateMatrix(); q.premultiply(o.matrix); o = o.parent; ok = o === src; } return ok ? new V3().setFromMatrixPosition(q).multiply(src.scale) : null; };
   // the leather belt it hangs on: over the shoulder, across the chest and round the back, cut from the body like all clothes
   const OFF = { knight: 0.046, raider: 0.034, ranger: 0.036, mage: 0.03 };
@@ -62,7 +70,7 @@ const Stow = (() => {
   function drop(f, on) { for (const p of on.parts) { if (p.parent) p.parent.remove(p); if (f.skins) for (const L of f.skins) { const i = L.indexOf(p); if (i >= 0) L.splice(i, 1); } p.traverse(o => { if (o.geometry && !o.geometry.userData.keep) o.geometry.dispose(); }); } }
   function tick(f) {
     const w = f.wids && f.wids.length > 1 ? f.wids[1 - f.wi] : null, all = f._stow || (f._stow = {}); let on = null;
-    if (w && f.wsets && f.wsets[w]) { on = all[w]; if (!on || on.ws !== f.wsets[w] || (on.parts.length && (on.n = (on.n || 0) + 1) % 45 === 0 && on.sig !== sigOf(on.ws))) { if (on) drop(f, on); on = all[w] = build(f, w); } }
+    if (w && f.wsets && f.wsets[w]) { on = all[w]; if (!on || on.ws !== f.wsets[w] || (on.parts.length && (on.n = (on.n || 0) + 1) % 45 === 0 && on.sig !== sigOf(on.ws, f))) { if (on) drop(f, on); on = all[w] = build(f, w); } }
     const show = f._near !== false || f.isPlayer; for (const k in all) for (const p of all[k].parts) p.visible = all[k] === on && show; f._press = on && show ? on.press : null;
     const hip = !!(on && PLACE[w] && PLACE[w].some(s => s.hip)); if (f.hung && f._hipW !== hip) { f._hipW = hip; f.beltPots.forEach((o, i) => { const h = f.hung.find(x => x.o === o); if (h) { const t = (hip ? [0.46, 0.8, -1.83] : [1.13, 1.7, -1.83])[i]; h.sx = Math.sin(t); h.cz = Math.cos(t); } }); } // (the bottles make room)
   }

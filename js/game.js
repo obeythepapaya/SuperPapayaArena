@@ -69,8 +69,7 @@ function strike(src, tgt, amt, o) {
   if (tgt.safeT > G.time) { G.float(tgt, 'PROTECTED', 'dodge'); return false; }
   if (tgt.has('tomb') && tgt.st.tomb.hp > 0) return hurtShell(src, tgt, amt, o);
   if (tgt.has('tomb')) { G.float(tgt, 'IMMUNE', 'dodge'); return false; }
-  const a = tgt.act;
-  if (a && a.iframes && a.t >= a.iframes[0] && a.t <= a.iframes[1]) { G.float(tgt, 'DODGE', 'dodge'); return false; }
+  if (tgt.untouchable && tgt.untouchable()) { G.float(tgt, 'DODGE', 'dodge'); return false; }
   if (guarded(tgt, src)) {
     tgt.st.brace.n = (tgt.st.brace.n || 0) + 1; G.float(tgt, 'GUARDED', 'blocked'); if (!o.quiet) Sfx3(tgt, 'block'); G.fx.burst(tgt.chest().addScaledVector(fwd(tgt.yaw), 0.6), 0x8fd0ff, 6, 3);
     if (src.has('vanish')) delete src.st.vanish; return false;
@@ -176,7 +175,7 @@ function strike(src, tgt, amt, o) {
 }
 
 G.dot = (src, tgt, amt, kind) => { if (tgt.pylon) return;
-  if (!tgt.alive || G.state !== 'fight' || !src || tgt.has('tomb') || tgt.safeT > G.time || guarded(tgt, src)) return;
+  if (!tgt.alive || G.state !== 'fight' || !src || tgt.has('tomb') || tgt.safeT > G.time || (tgt.untouchable && tgt.untouchable()) || guarded(tgt, src)) return;
   const dmg = Math.max(1, Math.round(amt * (tgt.has('defiant') ? 0.5 : 1) * (src.dmgMul || 1)));
   tgt.hp -= dmg; if (!tgt.boss) src.stats.dmg += dmg; tgt.hurtBy[src.id] = G.time; tgt.lastDmgT ??= G.time;
   G.float(tgt, String(dmg), kind === 'burn' ? 'burn' : 'bleed', src);
@@ -419,7 +418,7 @@ function paintBlood() {
     g.restore();
   }
 }
-G.hurtFlash = () => { const h = $('hurt'); h.classList.remove('on'); void h.offsetWidth; h.classList.add('on'); };
+G.hurtFlash = () => { Again.go($('hurt'), 'on', 0.5); };
 G.feed = (src, tgt) => {
   Net.rec('feed', src || null, tgt);
   const el = document.createElement('div'); el.className = 'feedItem';
@@ -798,7 +797,7 @@ function showBoard(on) { const b = $('board'); if (on) b.innerHTML = `${G.world 
 
 // ================= input =================
 const HEAVY = { from: 0.22, full: 0.82 }; // how long the button is held (s): from here a light heavy attack, from there the full one, which comes by itself
-const keys = {}; const mouse = { l: false, r: false, lDown: 0 };
+const keys = {}; const mouse = { l: false, r: false, lDown: 0, lAt: 0, again: false };
 function lockPointer() { const c = renderer.domElement; if (c.requestPointerLock) { try { const r = c.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (e) { } } }
 function playing() { return G.state === 'fight' || G.state === 'countdown' || G.state === 'roundEnd'; }
 function pause() { if (!playing() || G.netPaused) return; mouse.r = false; if (Net.active || G.world) { G.netPaused = true; $('warGear').style.display = G.world ? '' : 'none'; $('giveUp').style.display = emptyWar() ? '' : 'none'; $('pause').classList.remove('hidden'); mouse.l = mouse.r = false; for (const k in keys) keys[k] = false; return; } G.prevState = G.state; G.state = 'paused'; $('warGear').style.display = 'none'; $('pause').classList.remove('hidden'); mouse.l = mouse.r = false; for (const k in keys) keys[k] = false; }
@@ -885,7 +884,7 @@ function setupInput() {
   c.addEventListener('mousedown', (e) => {
     GameChat.close();
     if (!document.pointerLockElement) { if (playing()) lockPointer(); return; }
-    if (e.button === 0) { mouse.l = true; mouse.lDown = G.time; if (G.player && G.player.alive && G.player.W.autoFire) G.player.tryLight(); }
+    if (e.button === 0) { mouse.l = true; mouse.lDown = mouse.lAt = G.time; mouse.again = false; if (G.player && G.player.alive && G.player.W.autoFire) G.player.tryLight(); }
     if (e.button === 2) { mouse.r = Opt.v.toggle ? !mouse.r : true; HoldCast.stop(); }
     if (G.player && !G.player.alive && e.button === 0) G.specIdx++;
   });
@@ -893,8 +892,8 @@ function setupInput() {
     if (e.button === 0 && mouse.l) {
       mouse.l = false; const f = G.player;
       if (f && f.alive && G.state === 'fight' && !f.W.autoFire) {
-        const held = G.time - mouse.lDown;
-        if (held < 0.22) f.tryLight(held); else f.press('heavy', (held - 0.22) / 0.6);
+        // a short click is a light one. Held longer it is a heavy: as strong as it was charged; let go while another blow is still going, a light heavy follows it
+        const held = G.time - mouse.lDown, busy = !!f.act; if (G.time - mouse.lAt < HEAVY.from && !mouse.again) f.tryLight(G.time - mouse.lAt); else if (!busy) { if (!mouse.again || f.charging) f.press('heavy', (held - HEAVY.from) / (HEAVY.full - HEAVY.from)); } else if (!mouse.again) f.press('heavy', 0);
       }
       if (f) f.charging = false;
     }
@@ -927,9 +926,10 @@ function playerControl(dt) {
   if (busy) f.faceYaw = G.camYaw; else if (mv.lengthSq() > 0.01) f.faceYaw = Math.atan2(mv.x, mv.z);
   computeAim(f);
   f.rmb = mouse.r; if (mouse.r && !G._mr) G._mrAt = G.time; G._mr = mouse.r;
-  if (!f.W.autoFire && mouse.l) { const held = G.time - mouse.lDown; if (f.charging && f.has('fury')) mouse.lDown -= dt; f.charging = held > 0.22 && !f.act && !f.has('stun') && !f.has('stagger'); if (f.has('stagger') || (f.axeCd > 0 && shotWaits(f))) { mouse.lDown = G.time; f.charging = false; } } // (a hit you have no grit for starts the charge over)
+  if (!f.W.autoFire && mouse.l) { // Held = always charging: whatever you are doing, the charge begins the moment you are free, and after a full heavy the next one is charged (user, 2026-12-26). Only time you really spend charging counts
+    if ((f.act || G.time < f._swEnd) && G.time - mouse.lAt > HEAVY.from) mouse.lDown = G.time - HEAVY.from - 0.001; const held = G.time - mouse.lDown; if (f.charging && f.has('fury')) mouse.lDown -= dt; f.charging = held > HEAVY.from && !f.act && !(G.time < f._swEnd) && !f.has('stun') && !f.has('stagger'); if (f.has('stagger') || (f.axeCd > 0 && shotWaits(f))) { mouse.lDown = G.time; f.charging = false; } } // (a hit you have no grit for starts the charge over)
   if (f.charging && mouse.l && mouse.r && G._mrAt >= mouse.lDown && f.canFeint()) { mouse.l = false; f.feint(); } // (block pressed while you charge: called off, the guard comes up)
-  if (f.charging && mouse.l && G.time - mouse.lDown >= HEAVY.full) { mouse.l = false; f.charging = false; f.press('heavy', 1); } // fully charged: it strikes by itself
+  if (f.charging && mouse.l && G.time - mouse.lDown >= HEAVY.full) { f.charging = false; f.press('heavy', 1); mouse.lDown = G.time; mouse.again = true; } // fully charged: it strikes by itself (and still held, the next one is charged after it)
   f.prep = mouse.l && !f.W.autoFire && !f.act; // the weapon goes back the moment the button is pressed
   if (Net.isClient) { Net.sendInput(f, mouse.l); return; } // a friend's screen: the host runs the fight
   if (f.W.autoFire && mouse.l) f.tryLight();
@@ -987,7 +987,6 @@ const CAM_ZOOM = [2.4, 9]; // (m behind you; the mouse wheel goes from one to th
 // How far from a the way is free in this direction: walls, crates and pillars, and the drawn things that are not in the list of obstacles
 function camFree(a, d, L) { return L < 1e-3 ? 0 : Math.max(0, Phys.ray3(a, d, L + 0.25).t - 0.25); }
 // The same for what is drawn but has no place in the list (tops of pillars, branches). The ground itself is left out: ray3 knows it.
-const camRay = new THREE.Raycaster();
 function camSeen(a, d, L) {
   const M = G.map; if (!M || L < 1e-3) return L;
   if (!M.camSolid) { // every piece once, with the ball it fits in, so only the few near you are looked at
@@ -995,13 +994,26 @@ function camSeen(a, d, L) {
     M.root.traverse(o => {
       if (!o.isMesh || !o.visible || o.userData.air || (o.material.transparent && o.material.opacity < 0.9) || o.material.isShaderMaterial || o.material.blending === THREE.AdditiveBlending) return;
       const g = o.geometry; if ((g.index ? g.index.count : g.attributes.position.count) / 3 >= 1500) return; if (!g.boundingSphere) g.computeBoundingSphere();
-      const add = (mw) => { const q = new THREE.Mesh(g, CAM_MAT); q.matrixWorld.copy(mw); const b = g.boundingSphere.clone().applyMatrix4(mw); list.push({ q, c: b.center, r: b.radius }); };
+      const add = (mw) => { const q = new THREE.Mesh(g, CAM_MAT); q.matrixWorld.copy(mw); const b = g.boundingSphere.clone().applyMatrix4(mw); list.push({ inv: q.matrixWorld.clone().invert().elements, p: g.attributes.position, ix: g.index ? g.index.array : null, n: g.index ? g.index.count : g.attributes.position.count, c: b.center, r: b.radius }); };
       if (o.isInstancedMesh) for (let k = 0; k < o.count; k++) { o.getMatrixAt(k, m4); add(m4.premultiply(o.matrixWorld)); } else add(o.matrixWorld);
     });
   }
-  camRay.set(a, d); camRay.near = 0; camRay.far = L + 0.25; let t = L; const l = [];
-  for (const o of M.camSolid) { const R = o.r + L + 0.3; if (o.c.distanceToSquared(a) > R * R) continue; l.length = 0; o.q.raycast(camRay, l); for (const h of l) t = Math.min(t, h.distance - 0.25); }
-  return Math.max(0, t);
+  let t = L + 0.25; for (const o of M.camSolid) { // (only who the way itself touches; three.js' own search left so much rubbish behind that clearing it away cost whole pictures)
+    const x = o.c.x - a.x, y = o.c.y - a.y, z = o.c.z - a.z, k = Math.max(0, Math.min(t, x * d.x + y * d.y + z * d.z)), u = x - d.x * k, v = y - d.y * k, w = z - d.z * k; if (u * u + v * v + w * w > o.r * o.r) continue; t = camTri(o, a, d, t); }
+  return Math.max(0, Math.min(L, t - 0.25));
+}
+// the nearest triangle (either side) of a piece on the way from a in direction d, if it is nearer than far
+function camTri(o, a, d, far) {
+  const m = o.inv, ox = m[0] * a.x + m[4] * a.y + m[8] * a.z + m[12], oy = m[1] * a.x + m[5] * a.y + m[9] * a.z + m[13], oz = m[2] * a.x + m[6] * a.y + m[10] * a.z + m[14], dx = m[0] * d.x + m[4] * d.y + m[8] * d.z, dy = m[1] * d.x + m[5] * d.y + m[9] * d.z, dz = m[2] * d.x + m[6] * d.y + m[10] * d.z, P = o.p, ix = o.ix;
+  const raw = !P.isInterleavedBufferAttribute && !P.normalized ? P.array : null, sz = P.itemSize;
+  for (let i = 0; i < o.n; i += 3) {
+    const i0 = ix ? ix[i] : i, i1 = ix ? ix[i + 1] : i + 1, i2 = ix ? ix[i + 2] : i + 2; let ax, ay, az, bx, by, bz, cx, cy, cz;
+    if (raw) { const p = i0 * sz, q = i1 * sz, r = i2 * sz; ax = raw[p]; ay = raw[p + 1]; az = raw[p + 2]; bx = raw[q]; by = raw[q + 1]; bz = raw[q + 2]; cx = raw[r]; cy = raw[r + 1]; cz = raw[r + 2]; } else { ax = P.getX(i0); ay = P.getY(i0); az = P.getZ(i0); bx = P.getX(i1); by = P.getY(i1); bz = P.getZ(i1); cx = P.getX(i2); cy = P.getY(i2); cz = P.getZ(i2); }
+    const ex = bx - ax, ey = by - ay, ez = bz - az, fx = cx - ax, fy = cy - ay, fz = cz - az, px = dy * fz - dz * fy, py = dz * fx - dx * fz, pz = dx * fy - dy * fx, det = ex * px + ey * py + ez * pz; if (det > -1e-14 && det < 1e-14) continue;
+    const s = 1 / det, tx = ox - ax, ty = oy - ay, tz = oz - az, u = (tx * px + ty * py + tz * pz) * s; if (u < 0 || u > 1) continue; const qx = ty * ez - tz * ey, qy = tz * ex - tx * ez, qz = tx * ey - ty * ex, v = (dx * qx + dy * qy + dz * qz) * s; if (v < 0 || u + v > 1) continue;
+    const t = (fx * qx + fy * qy + fz * qz) * s; if (t >= 0 && t < far) far = t;
+  }
+  return far;
 }
 const CAM_MAT = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }); // (both sides: from under a tree its branches count too)
 function updateCamera(dt) {
@@ -1027,7 +1039,8 @@ function updateCamera(dt) {
   const raw = new V3(f.pos.x, f.pos.y + (1.65 - DUCK.cam[f.alive ? f.low : 0]) * MODEL_S + 0.1, f.pos.z);
   // the camera eases after its subject (smooths knockbacks and dashes); snaps when it changes who it follows
   if (!G.camFollow || G.camSubject !== f || G.camFollow.distanceTo(raw) > 6) G.camFollow = raw.clone();
-  else { G.camK = lerp(G.camK || 20, f.act && f.act.dash || f._lo > 0 && !f.act ? 12 : 20, Math.min(1, dt * 9)); G.camFollow.lerp(raw, 1 - Math.exp(-dt * G.camK)); } // (looser during a roll: the camera glides with it)
+  else { G.camK = lerp(G.camK || 20, f.act && f.act.dash || f._lo > 0 && !f.act ? 12 : 20, Math.min(1, dt * 9)); // sideways it stays with you: you keep your place on the screen when you go left and right (user, 2026-12-26); forward, back and up it stays soft
+    const D = raw.clone().sub(G.camFollow), R = new V3(-Math.cos(G.camYaw), 0, Math.sin(G.camYaw)), s = D.dot(R), ks = G.camKS = lerp(G.camKS || 110, G.camK < 16 ? 60 : 110, Math.min(1, dt * 9)); G.camFollow.addScaledVector(D.addScaledVector(R, -s), 1 - Math.exp(-dt * G.camK)).addScaledVector(R, s * (1 - Math.exp(-dt * ks))); }
   G.camSubject = f;
   const target = G.camFollow.clone();
   const cp = Math.cos(G.camPitch), sp = Math.sin(G.camPitch);
@@ -1179,7 +1192,7 @@ function showSwapPop() {
   const f = G.player, el = $('swapPop'); if (!f || !el) return;
   const pic = WeaponPics.get(f);
   el.innerHTML = (pic ? `<img src="${pic}" alt="">` : `<span class="spIc">${f.W.icon}</span>`) + `<span class="spNm">${f.W.name}</span>`;
-  el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');
+  Again.go(el, 'on', 1.25);
   G.swapPopT = 1.2; placeSwapPop();
 }
 function placeSwapPop() {
@@ -1234,7 +1247,7 @@ addEventListener('blur', () => HoldCast.stop());
 const staminaSpent = (f) => { if (f.stamina <= 0.5) f._spent = true; else if (f.stamina >= 99.5) f._spent = false; };
 function updateHud(dt) {
   HoldCast.draw(); for (const q of G.fighters) staminaSpent(q); // (also those who are off the screen)
-  const f = G.player; if (!f) return;
+  Again.update(dt); const f = G.player; if (!f) return;
   if (!G.bloodDone) { G.bloodDone = true; paintBlood(); } $('blood').classList.toggle('on', f.alive && f.hp > 0 && f.hp < f.maxHp * LOW_HP);
   $('hpFill').style.width = (f.hp / f.maxHp * 100) + '%';
   $('hpChip').style.width = ((f.chip ?? f.hp) / f.maxHp * 100) + '%';
@@ -1263,7 +1276,7 @@ function updateHud(dt) {
   ps.classList.toggle('empty', f.potions <= 0); ps.classList.toggle('cool', f.potionCd > 0);
   // charge bar
   const ch = $('charge');
-  if (f.charging) { ch.style.display = 'block'; $('chargeFill').style.width = clamp((G.time - mouse.lDown - 0.22) / 0.6, 0, 1) * 100 + '%'; } else ch.style.display = 'none';
+  if (f.charging) { ch.style.display = 'block'; $('chargeFill').style.width = clamp((G.time - mouse.lDown - HEAVY.from) / (HEAVY.full - HEAVY.from), 0, 1) * 100 + '%'; } else ch.style.display = 'none';
   const axeWait = f.axeCd > 0 && shotWaits(f);
   $('reload').style.display = ((f.W.autoFire && f.reload > 0) || axeWait) && f.alive ? 'block' : 'none'; if (axeWait) $('reloadFill').style.width = clamp(1 - f.axeCd / (castMode(f) ? CAST_WAIT : AXE_WAIT).quick, 0, 1) * 100 + '%';
   if (f.W.autoFire) $('reloadFill').style.width = (1 - f.reload / (f.W.reloadTime || RELOAD)) * 100 + '%';
@@ -1367,7 +1380,7 @@ function update(dt) {
   Purse.tick(dt); Tex.tidy(performance.now());
   if (Net.isClient && G.state !== 'menu' && G.state !== 'matchEnd') { Net.clientUpdate(dt); return; }
   if (G.state === 'menu' || G.state === 'paused' || G.state === 'matchEnd') { G.fx.update(dt); updateCamera(dt); if (G.state !== 'menu') updateHud(0); return; }
-  G.stateT -= dt;
+  if (!(G.state === 'countdown' && typeof Warm !== 'undefined' && Warm.wait(dt))) G.stateT -= dt;
   if (G.state === 'countdown') {
     const n = Math.ceil(G.stateT);
     if (n < G.lastTick && n > 0 && n <= 3) { G.lastTick = n; Sfx.play('tick', 1); $('bigMsg').className = ''; G.msg(String(n), 'Get ready', 1); }

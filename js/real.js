@@ -3,7 +3,7 @@
 // One body and one head per fighter, each a single mesh on the same joints as always (human.js), so every move, weapon and effect works as before.
 // What is team cloth, skin or hair is marked in a small picture of its own (_k) and dyed here; skins color the metal and the leather.
 const Real = (() => {
-  const on = typeof Gfx !== 'undefined' && Gfx.real, V = 12, files = {}, WAIT = new Set();
+  const on = typeof Gfx !== 'undefined' && Gfx.real, V = 49, files = {}, WAIT = new Set();
   const TXT = new THREE.TextureLoader();
   // ---- files ----
   function mesh(dv, raw, o) { // -> geometry; o = where it starts
@@ -35,50 +35,57 @@ const Real = (() => {
       const mine = bare ? r < 0.14 && z < 0.07 : skin(u.getX(i), u.getY(i)); off[i] = !mine ? 0 : (y < 1.688 && r > 0.086) || (y < 1.75 && z < 0.045 && r > 0.094) ? 2 : y < 1.688 ? 1 : 0; }
     const J = []; for (let i = 0; i < I.length; i += 3) { const a = off[I[i]], b = off[I[i + 1]], c = off[I[i + 2]]; if ((a && b && c) || a === 2 || b === 2 || c === 2) continue; J.push(I[i], I[i + 1], I[i + 2]); } g.setIndex(new THREE.BufferAttribute(new I.constructor(J), 1));
   }
-  // the coat hangs right beside the hand, and some of its edge was tied to the forearm: a raised arm drew it out into long black strips. What lies away from the arm belongs to the hips and thighs again;
-  // a triangle still stretched between the two is taken off
-  const HANG = [[0.45, 1.04, 0.08], [0.35, 1.29, 0], [0.53, 0.89, 0.13]]; // hand, elbow, fingertips as the model is made
-  function sleeve(g) {
-    const p = g.attributes.position, S = g.attributes.skinIndex.array, W = g.attributes.skinWeight.array, D = Human.D.bones, I = g.index.array, arm = D.map(n => /farm|hand|uarm/.test(n)), leg = D.map(n => /hips|thigh|shin/.test(n)), hips = D.indexOf('hips'), side = [D.indexOf('thighL'), D.indexOf('thighR')], A = new Float32Array(p.count), L = new Float32Array(p.count);
-    const far = (x, y, z, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], t = clamp(((x - a[0]) * dx + (y - a[1]) * dy + (z - a[2]) * dz) / (dx * dx + dy * dy + dz * dz), 0, 1); return Math.hypot(x - a[0] - dx * t, y - a[1] - dy * t, z - a[2] - dz * t); };
-    for (let i = 0; i < p.count; i++) {
-      const y = p.getY(i); if (y > 1.2) continue; let a = 0, l = 0; for (let k = i * 4; k < i * 4 + 4; k++) { if (arm[S[k]]) a += W[k]; else if (leg[S[k]]) l += W[k]; }
-      if (a > 0) { const x = p.getX(i), z = p.getZ(i), d = Math.min(far(Math.abs(x), y, z, HANG[0], HANG[1]), far(Math.abs(x), y, z, HANG[0], HANG[2])); // (the glove's own cuff is up to 9 cm out)
-        if (d > (l > 25 ? 0.075 : 0.1)) { let best = -1; for (let k = i * 4; k < i * 4 + 4; k++) if (arm[S[k]]) { if (best < 0) best = k; else W[k] = 0; } W[best] = a; S[best] = y < 0.98 ? side[x > 0 ? 0 : 1] : hips; l += a; a = 0; } }
-      A[i] = a / 255; L[i] = l / 255;
-    }
-    const J = []; for (let i = 0; i < I.length; i += 3) { const a = I[i], b = I[i + 1], c = I[i + 2]; if (Math.max(A[a], A[b], A[c]) > 0.35 && Math.max(L[a], L[b], L[c]) > 0.35) continue; J.push(a, b, c); }
-    g.setIndex(new THREE.BufferAttribute(new I.constructor(J), 1));
-  }
   // -> { geo: [near, far], c, n, m, k } once it is there; asked for twice, loaded once
   function load(name) {
-    if (files[name]) return files[name].wait; const e = files[name] = { ready: null }, get = (tries) => Promise.all([fetch(`models/${name}.bin?v=${V}`).then(r => { if (!r.ok) throw new Error(name); return r.arrayBuffer(); }), ...['c', 'n', 'm', 'k'].map((s, i) => tex(`models/${name}_${s}.webp?v=${V}`, i === 0))]).catch(x => { if (tries > 0) return new Promise(r => setTimeout(r, 900)).then(() => get(tries - 1)); throw x; });
+    if (files[name]) return files[name].wait; const e = files[name] = { ready: null }, get = (tries) => Promise.all([fetch(`models/${name}.bin?v=${V}`).then(r => { if (!r.ok) throw new Error(name); return r.arrayBuffer(); }).then(b => { shape(b); return b; }), ...['c', 'n', 'm', 'k'].map((s, i) => tex(`models/${name}_${s}.webp?v=${V}`, i === 0))]).catch(x => { if (tries > 0) return new Promise(r => setTimeout(r, 900)).then(() => get(tries - 1)); throw x; });
+    // (the shape comes well before its pictures: until those are there it stands in plain dark steel)
+    let mk = null; const shape = (b) => { if (mk || name[0] === 'w') return; mk = true; if (G.state === 'fight') return; const dv = new DataView(b), raw = new Uint8Array(b), [g, q] = mesh(dv, raw, 8); mk = [g, mesh(dv, raw, q)[0]]; if (e.early) e.early.forEach(x => x(mk)); e.shape = mk; };
     // (one that comes while people are fighting is made ready in small bites, a picture apart, so nobody feels it: warm.js)
     const rest = () => (G.state === 'fight' && typeof Warm !== 'undefined' ? Warm.soon() : null);
-    return (e.wait = get(3).then(async ([b, c, n, m, k]) => { for (const t of [c, n, m, k]) if (rest()) await Warm.soon(t); const dv = new DataView(b), raw = new Uint8Array(b), [g, q] = mesh(dv, raw, 8); await rest(); const [g2] = mesh(dv, raw, q); await rest(); if (name === 'w_gsword') { point(g); point(g2); } if (SLIM[name]) { slim(g, SLIM[name]); slim(g2, SLIM[name]); } if (/^(h|b_mage)/.test(name)) { const sk = skinAt(k); neck(g, name, sk); await rest(); neck(g2, name, sk); } if (/^[bs]_/.test(name)) { await rest(); sleeve(g); await rest(); sleeve(g2); } return (e.ready = { geo: [g, g2], c, n, m, k }); }));
+    return (e.wait = get(3).then(async ([b, c, n, m, k]) => { for (const t of [c, n, m, k]) if (rest()) await Warm.soon(t); let g, g2; if (Array.isArray(mk)) [g, g2] = mk; else { const dv = new DataView(b), raw = new Uint8Array(b), r = mesh(dv, raw, 8); g = r[0]; await rest(); g2 = mesh(dv, raw, r[1])[0]; await rest(); } if (name === 'w_gsword') { point(g); point(g2); } if (SLIM[name]) { slim(g, SLIM[name]); slim(g2, SLIM[name]); } if (/^(h|b_mage)/.test(name) && !OPEN(name)) { const sk = skinAt(k); neck(g, name, sk); await rest(); neck(g2, name, sk); } return (e.ready = { geo: [g, g2], c, n, m, k }); }));
   }
   // ---- the material: color, normals, shade, smoothness, metal; the marked places take their dye ----
   const WHITE = (() => { const t = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); t.needsUpdate = true; return t; })(), BLACK = (() => { const t = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); t.needsUpdate = true; return t; })(), FLAT = (() => { const t = new THREE.DataTexture(new Uint8Array([128, 128, 255, 255]), 1, 1); t.needsUpdate = true; return t; })();
   const lin = (hex) => new THREE.Color(hex).convertSRGBToLinear();
+  const FILL = { value: 0.09 }; // (a soft light from where you look, so nobody is a dark shape in the shade)
+  const OPEN = (n) => /^h(sp|rd|rg|mg)_[mf]$/.test(n); // (heads with an open face: painted skin on a clean head, hair made of strips; Tools/ModelMaker/fmake.py)
   function material(f, d) { // d: { team, tone, hair, armor, leather: linear colors or null }
     const m = new THREE.MeshStandardMaterial({ map: WHITE, normalMap: FLAT, roughnessMap: WHITE, metalnessMap: WHITE, roughness: 1, metalness: 1, envMapIntensity: 1 }); m.normalScale.set(1, -1);
-    const U = m.userData.real = { uK: { value: BLACK }, uAO: { value: WHITE }, uTeam: { value: d.team }, uTone: { value: d.tone }, uHair: { value: d.hair }, uArm: { value: d.armor || new THREE.Color(1, 1, 1) }, uLea: { value: d.leather || new THREE.Color(1, 1, 1) }, uDye: { value: new THREE.Vector2(d.armor ? 1 : 0, d.leather ? 1 : 0) }, uGlow: { value: d.glow || new THREE.Color(0, 0, 0) }, uSet: { value: d.glow ? 1 : 0 } };
+    const U = m.userData.real = { uK: { value: BLACK }, uAO: { value: WHITE }, uTeam: { value: d.team }, uTone: { value: d.tone }, uHair: { value: d.hair }, uArm: { value: d.armor || new THREE.Color(1, 1, 1) }, uLea: { value: d.leather || new THREE.Color(1, 1, 1) }, uDye: { value: new THREE.Vector2(d.armor ? 1 : 0, d.leather ? 1 : 0) }, uGlow: { value: d.glow || new THREE.Color(0, 0, 0) }, uSet: { value: d.glow ? 1 : 0 }, uFill: FILL };
+    if (d.lite) for (const k in d.lite) U[k] = { value: d.lite[k] };
+    if (d.open) { m.side = THREE.DoubleSide; m.alphaToCoverage = true; }
     m.userData.paint = { v: new THREE.Vector4(0, 1, 1, 1) }; // (paint.js leaves it alone, poise.js puts its waves on top)
     m.onBeforeCompile = (s) => { Object.assign(s.uniforms, U);
-      s.fragmentShader = s.fragmentShader.replace('void main() {', 'uniform sampler2D uK, uAO; uniform vec3 uTeam, uTone, uHair, uArm, uLea; uniform vec2 uDye; uniform vec3 uGlow; uniform float uSet;\nvoid main() {')
+      s.fragmentShader = s.fragmentShader.replace('void main() {', 'uniform sampler2D uK, uAO; uniform vec3 uTeam, uTone, uHair, uArm, uLea; uniform vec2 uDye; uniform vec3 uGlow; uniform float uSet, uFill;\nvoid main() {')
         .replace('#include <map_fragment>', `#include <map_fragment>
  vec3 rk = texture2D(uK, vUv).rgb, ra = texture2D(uAO, vUv).rgb; vec3 rg = uGlow * rk.r * uSet; rk *= 1.0 - uSet; { vec3 c0 = diffuseColor.rgb; float l0 = dot(c0, vec3(0.3, 0.59, 0.11));
    vec3 c1 = mix(c0, mix(c0, uArm * min(l0 * 2.6, 1.3), 0.8), uDye.x * ra.b * (1.0 - rk.r)); float br = (1.0 - ra.b) * (1.0 - max(rk.r, max(rk.g, rk.b))) * smoothstep(0.10, 0.35, (c0.r - c0.b) / max(c0.r, 0.001)); c1 = mix(c1, uLea * min(l0 * 9.0, 1.6), uDye.y * br * 0.75);
-   c1 = mix(c1, uTeam * clamp(l0 * 9.0, 0.10, 1.7), rk.r); c1 *= 1.0 + ra.b * 1.1 * (1.0 - uDye.x); c1 = mix(c1, pow(c0, vec3(0.88)) * uTone * 1.22, rk.g); c1 = mix(c1, uHair * clamp(l0 * 9.0, 0.1, 3.0), rk.b); diffuseColor.rgb = c1; }`)
+   c1 = mix(c1, uTeam * clamp(l0 * 9.0, 0.10, 1.7), rk.r); c1 *= 1.0 + ra.b * 1.1 * (1.0 - uDye.x); c1 = mix(c1, pow(c0, vec3(0.88)) * uTone * 1.22, rk.g); c1 = mix(c1, uHair * clamp(l0 * 8.0, 0.22, 1.75), rk.b); diffuseColor.rgb = c1; }`)
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, max(roughnessFactor, 0.72), rk.b);') // (hair is not polished clay)
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += rg;') // (a skin's glowing seams and eyes)
         .replace('#include <aomap_fragment>', ` { float ao = mix(ra.r, 1.0, rk.g * 0.55); reflectedLight.indirectDiffuse *= 1.0 + rk.g * 0.7; reflectedLight.indirectDiffuse *= ao; reflectedLight.directDiffuse *= 0.55 + 0.45 * ao; float nv = saturate(dot(geometry.normal, geometry.viewDir)); reflectedLight.indirectSpecular *= saturate(pow(nv + ao, exp2(-16.0 * material.roughness - 1.0)) - 1.0 + ao) * ao; }`)
-        .replace('#include <output_fragment>', ` { float pr = 1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0); vec3 pu = inverseTransformDirection(normal, viewMatrix); outgoingLight += (diffuseColor.rgb * 0.5 + 0.04) * vec3(0.75, 0.84, 1.0) * (pr * pr * pr * pr * 0.40 * (0.5 + 0.5 * pu.y)); }\n#include <output_fragment>`); };
-    m.customProgramCacheKey = () => 'real4'; f.mats.push(m); if (f.fxMats && !f.fxMats.includes(m)) f.fxMats.push(m); return m;
+        .replace('#include <output_fragment>', ` { float pr = 1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0); vec3 pu = inverseTransformDirection(normal, viewMatrix); outgoingLight += diffuseColor.rgb * vec3(1.0, 0.97, 0.92) * (1.0 - pr) * (0.6 + 0.4 * pu.y) * uFill * (1.0 - 0.45 * ra.b) * (1.0 - 0.5 * rk.g); outgoingLight += (diffuseColor.rgb * 0.5 + 0.04) * vec3(0.75, 0.84, 1.0) * (pr * pr * pr * pr * 0.40 * (0.5 + 0.5 * pu.y)); }\n#include <output_fragment>`);
+      // a skin on an outfit of cloth and leather: jacket and sleeves in its first color, what is below the belt in its second, embroidery and buckles in its bright one, softly glowing; the team's cloth stays the team's
+      if (d.lite) { s.vertexShader = s.vertexShader.replace('void main() {', 'varying float vUp;\nvoid main() {\n vUp = max(smoothstep(0.96, 1.0, position.y), smoothstep(0.27, 0.31, abs(position.x)) * smoothstep(0.7, 0.75, position.y));'); s.fragmentShader = s.fragmentShader.replace('void main() {', 'varying float vUp; uniform vec3 uCoat, uLow, uEmb, uShine;\nvoid main() {')
+        .replace('diffuseColor.rgb = c1; }', 'float lk = (1.0 - rk.g) * (1.0 - rk.b) * (1.0 - rk.r); c1 = mix(c1, mix(uLow, uCoat, vUp) * clamp(sqrt(l0 * 22.0), 0.3, 1.5), lk * 0.88); c1 = mix(c1, uEmb * clamp(l0 * 5.0, 0.4, 1.4), ra.b * lk); rg = uShine * ra.b * lk * clamp(l0 * 4.0, 0.0, 1.0); diffuseColor.rgb = c1; }'); }
+      if (d.open) s.fragmentShader = s.fragmentShader
+        // hair strips: the strands' edges are soft (the smoothing of the picture does it), lit like one round head of hair, whichever side you see
+        .replace('#include <alphatest_fragment>', 'float hStrip = step(0.5, vUv.x) * step(0.7783, vUv.y), hA = clamp((diffuseColor.a - 0.34) / max(fwidth(diffuseColor.a), 0.02) + 0.5, 0.0, 1.0); hA = mix(1.0, hA, hStrip); if (hA < 0.06) discard;')
+        .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n if (hStrip > 0.5) normal = normalize(vNormal);')
+        .replace('#include <aomap_fragment>', `#include <aomap_fragment>
+ #if NUM_DIR_LIGHTS > 0
+ { vec3 L = directionalLights[0].direction, V = normalize(vViewPosition), lit = reflectedLight.directDiffuse / max(diffuseColor.rgb, vec3(0.02));
+   if (hStrip > 0.5) { vec3 dx = dFdx(-vViewPosition), dy = dFdy(-vViewPosition); vec2 ux = dFdx(vUv), uy = dFdy(vUv); vec3 T = normalize((dy * ux.x - dx * uy.x) * sign(ux.x * uy.y - ux.y * uy.x) + 1e-7), H = normalize(L + V); float g = dot(diffuseColor.rgb, vec3(0.4));
+     float a1 = dot(normalize(T + normal * (0.10 + g)), H), a2 = dot(normalize(T - normal * 0.12), H); reflectedLight.directSpecular = lit * (pow(sqrt(max(1.0 - a1 * a1, 0.0)), 90.0) * 0.035 + pow(sqrt(max(1.0 - a2 * a2, 0.0)), 26.0) * diffuseColor.rgb * 0.38) * (0.35 + 9.0 * g); reflectedLight.indirectSpecular *= 0.08; }
+   else if (rk.g > 0.3) { float w = dot(normal, L); reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.0, 0.30, 0.16) * directionalLights[0].color * exp(-w * w * 14.0) * 0.10 * rk.g; } }
+ #endif`)
+        .replace('#include <output_fragment>', '#include <output_fragment>\n gl_FragColor.a = hA;'); };
+    m.customProgramCacheKey = () => (d.open ? 'real9o' : d.lite ? 'real7l' : 'real7'); f.mats.push(m); if (f.fxMats && !f.fxMats.includes(m)) f.fxMats.push(m); return m;
   }
   function dress(m, e) { m.map = e.c; m.normalMap = e.n; m.roughnessMap = m.metalnessMap = e.m; m.userData.real.uK.value = e.k; m.userData.real.uAO.value = e.m; }
   // ---- one model onto a fighter's joints; it appears when it has come down the line ----
   const EMPTY = new THREE.BufferGeometry(); EMPTY.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0], 3)); EMPTY.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 2.4);
-  const STAND = new THREE.MeshStandardMaterial({ color: 0x08090c, roughness: 0.65, metalness: 0 }); STAND.envMapIntensity = 0.35;
+  const STAND = new THREE.MeshStandardMaterial({ color: 0x08090c, roughness: 0.65, metalness: 0 }); STAND.envMapIntensity = 0.35; const STEEL = new THREE.MeshStandardMaterial({ color: 0x2b2e34, roughness: 0.5, metalness: 0.7 }); STEEL.envMapIntensity = 0.7;
   function put(f, name, m) {
     f.skins = f.skins || [[], []]; const pair = [0, 1].map(i => { const q = new THREE.SkinnedMesh(EMPTY, m); q.castShadow = q.receiveShadow = true; q.bind(f.skel, new THREE.Matrix4()); q.layers.mask = i ? 0 : 1; q.visible = false; f.group.add(q); f.skins[i].push(q); return q; }); f._near = undefined;
     const go = (e) => { m.color.setHex(0xffffff); m.metalness = m.roughness = 1; dress(m, e); pair.forEach((q, i) => { q.material = m; q.geometry = e.geo[i]; q.visible = true; }); };
@@ -86,7 +93,7 @@ const Real = (() => {
     // (never invisible: until the files are there, an armor of the same sort that is already here stands in; with none, a plain dark figure)
     const like = Object.keys(files).find(n => files[n].ready && n[0] === name[0] && (name[0] === 'h' || n.slice(-1) === name.slice(-1))); if (like && 'bsh'.includes(name[0])) { go(files[like].ready); load(name).then(go, () => {}); return pair; }
     const part = name[0] === 'h' ? 'plainH' : 'plain'; pair.forEach((q, i) => { q.geometry = Human.piece(part + (f.look.body ? 'F' : ''), [[part === 'plainH' ? (v) => v.r[1] - 1.66 : () => 1, () => 0.012, Human.flat(1)]], f.look.body === 1)[i]; q.material = STAND; q.visible = true; });
-    load(name).then(go, () => {});
+    load(name).then(go, () => {}); const e = files[name], steel = (s) => { if (e.ready) return; pair.forEach((q, i) => { q.geometry = s[i]; q.material = STEEL; }); }; if (e.shape) steel(e.shape); else (e.early = e.early || []).push(steel);
     return pair;
   }
   // ---- fetched quietly ahead of time, one file after another, while nothing is being played (only into the browser's own store) ----
@@ -95,7 +102,7 @@ const Real = (() => {
     for (const n of names) for (const s of ['.bin', '_c.webp', '_n.webp', '_m.webp', '_k.webp']) { if (files[n]) break; while (G.state === 'fight') await new Promise(r => setTimeout(r, 4000)); try { await (await fetch(`models/${n}${s}?v=${V}`, { priority: 'low' })).arrayBuffer(); } catch (e) { busy = false; return; } }
     busy = false;
   }
-  return { on, V, load, ahead, material, dress, put, lin, files, has: (n) => !!(files[n] && files[n].ready) };
+  return { on, V, OPEN, FILL, load, ahead, material, dress, put, lin, files, has: (n) => !!(files[n] && files[n].ready) };
 })();
 
 // ---------- the weapons: real steel and wood in place of the painted pieces, in the same spot (Paint.part hangs them up) ----------
@@ -117,8 +124,10 @@ if (Real.on) {
   // the two team colors as dyed wool: deep, a little worn, still told apart at once
   const wool = Real.wool = (tc) => { const c = Real.lin(tc), h = {}; c.getHSL(h); return c.setHSL(h.h, Math.min(h.s, 0.72), Math.min(h.l, 0.27)); };
   // the shop's skins that are a whole armor of their own, helmet and all: skin -> which bodies there are (models/s_<skin>_<m|f>)
-  Real.sets = { ember: 'mf', night: 'mf', venom: 'mf', oath: 'mf', thorn: 'mf', rose: 'mf', papaya: 'mf', ghost: 'mf', frost: 'mf', tide: 'mf' }; Real.set = (f) => { const s = f.look.skin, h = Real.sets[s]; return h ? `s_${s}_${f.look.body === 1 && h.includes('f') ? 'f' : 'm'}` : null; };
-  Real.names = (f) => { const full = Real.set(f); if (full) return [full]; const w = f.wids[0], k = OUTFIT[w] || 'knight', fe = f.look.body === 1, h = HEAD[w] || HEAD[k]; return [`b_${k === 'rogue' ? 'ranger' : k}_${fe ? 'f' : 'm'}`, h[fe ? h.length - 1 : 0]]; };
+  Real.sets = { ember: 'mf', night: 'mf', venom: 'mf', oath: 'mf', thorn: 'mf', rose: 'mf', papaya: 'mf', ghost: 'mf', frost: 'mf', tide: 'mf' }; // (user 2026-12-26: armor belongs to the melee weapons. Magic and musket wear cloth and leather, also with a skin: the same outfit in the skin's colors)
+  const LIGHT = { ranger: 1, mage: 1, rogue: 1 }; Real.light = (f) => !!LIGHT[OUTFIT[f.wids[0]]];
+  Real.set = (f) => { const s = f.look.skin, h = !Real.light(f) && Real.sets[s]; return h ? `s_${s}_${f.look.body === 1 && h.includes('f') ? 'f' : 'm'}` : null; };
+  Real.names = (f) => { const full = Real.set(f); if (full) return [full]; const w = f.wids[0], k = OUTFIT[w] || 'knight', fe = f.look.body === 1, h = HEAD[w] || HEAD[k]; return [`b_${k === 'rogue' ? 'ranger' : w === 'void' ? 'void' : k}_${fe ? 'f' : 'm'}`, h[fe ? h.length - 1 : 0]]; };
   // ---- the cloak: thick wool with a woven border, in the team's color (models/cloak_*.webp); it hangs and swings as before (cloth.js) ----
   let cloakT = null; const cloakTex = () => cloakT || (cloakT = ['c', 'n'].map((k, i) => { const t = new THREE.TextureLoader().load(`models/cloak_${k}.webp?v=${Real.V}`); t.encoding = i ? THREE.LinearEncoding : THREE.sRGBEncoding; t.anisotropy = 4; return t; }));
   function cloak(f, up, w, h, off, o, team, trim) {
@@ -152,11 +161,12 @@ if (Real.on) {
     const team = wool(tc), tone = Real.lin(TONES[this.look.tone]); tone.r /= TONE0.r; tone.g /= TONE0.g; tone.b /= TONE0.b;
     const dye = { team, tone, hair: Real.lin(HAIRS[this.look.hair]), armor: sk && sk.armor != null ? Real.lin(sk.armor) : null, leather: sk && sk.leather != null ? Real.lin(sk.leather) : null };
     if (Real.set(this)) { const g = Real.lin(sk.fx).multiplyScalar(1.7); dye.armor = dye.leather = null; dye.glow = g; kind = 'knight'; }
-    Real.names(this).forEach((n) => Real.put(this, n, Real.material(this, dye)));
+    const lite = sk && Real.light(this) ? { uCoat: Real.lin(sk.coat ?? sk.armor).multiplyScalar(0.62), uLow: Real.lin(sk.leather).multiplyScalar(0.75), uEmb: Real.lin(sk.gold), uShine: Real.lin(sk.fx).multiplyScalar(0.9) } : null; if (lite) dye.armor = dye.leather = null;
+    Real.names(this).forEach((n) => Real.put(this, n, Real.material(this, Real.OPEN(n) ? { ...dye, open: true } : lite && n[0] === 'b' ? { ...dye, lite } : dye)));
     if (!Real.set(this)) collar(this, kind === 'ranger' || MG ? team.clone() : Real.lin(kind === 'raider' ? 0x5a4130 : 0x534b45));
     const [w, h, off, o] = CAPE[kind]; cloak(this, up, w, h, off, o, team, Real.lin(MG ? el : sk && sk.gold != null ? sk.gold : 0xa98444));
   };
   // what the menu fetches: first what you wear yourself, then what everybody else may come in
-  if (Real.on) addEventListener('load', () => setTimeout(() => { const l = Look.parse(Purse.look), me = []; try { me.push(...Real.names({ wids: G.playerWeapons || ['gsword', 'sns'], look: l })); } catch (e) { } const arms = ['gsword', 'sns', 'shield', 'spear', 'hatchet', 'hatchetH', 'gaxe', 'gaxeH', 'hammer', 'musket', 'fire', 'pot'].map(n => 'w_' + n), all = ['knight', 'raider', 'ranger', 'mage'].flatMap(k => ['m', 'f'].map(x => `b_${k}_${x}`)), heads = Object.values(HEAD).flat().filter(n => !n.startsWith('hro')); Real.ahead([...new Set([...me, ...arms, ...all, ...heads])]); }, 2500));
+  if (Real.on) addEventListener('load', () => setTimeout(() => { const l = Look.parse(Purse.look), me = []; try { me.push(...Real.names({ wids: G.playerWeapons || ['gsword', 'sns'], look: l })); } catch (e) { } const arms = ['gsword', 'sns', 'shield', 'spear', 'hatchet', 'hatchetH', 'gaxe', 'gaxeH', 'hammer', 'musket', 'fire', 'pot'].map(n => 'w_' + n), all = ['knight', 'raider', 'ranger', 'mage', 'void'].flatMap(k => ['m', 'f'].map(x => `b_${k}_${x}`)), heads = Object.values(HEAD).flat().filter(n => !n.startsWith('hro')); Real.ahead([...new Set([...me, ...arms, ...all, ...heads])]); }, 2500));
   const old = Fighter.prototype.buildOutfit; Fighter.prototype.buildOutfit = function (kit) { const k = OUTFIT[this.wids[0]] || 'knight'; if (!Real.on || !KIND[k] || this.beast) return old.call(this, kit); this.outfit = k; return this.buildReal(kit, k); };
 }

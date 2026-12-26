@@ -80,7 +80,7 @@ Object.assign(Effects.prototype, {
     let end = null;
     this.add(all, L, (e, u) => {
       const t = u * L; if (!my) my = f.act; if (end == null && (!f.alive || (!guest && f.act !== my && t < a1 - 0.05))) end = t; // (the move was broken off)
-      g.position.copy(f.pos); const x = clamp((t - a0) / (a1 - a0), 0, 1), s = x * x * (3 - 2 * x); g.rotation.y = f.yaw - 1 + s * TAU * n + 0.4; const o = end != null ? 0 : Math.min(1, Math.max(0, t - a0) / 0.06) * (t > a1 ? Math.max(0, 1 - (t - a1) / 0.2) : 1);
+      g.position.copy(f.pos); const x = clamp((t - a0) / (a1 - a0), 0, 1), s = spinK(x); g.rotation.y = f.yaw - 1 + s * TAU * n + 0.4; const o = end != null ? 0 : Math.min(1, Math.max(0, t - a0) / 0.06) * (t > a1 ? Math.max(0, 1 - (t - a1) / 0.2) : 1);
       for (const [m, q] of ms) m.opacity = q * o; em.opacity = 0.8 * o; edge.at(f.pos.x, f.pos.z);
       rings.forEach(([q, m], i) => { const c = (t * 2.6 + i / 3) % 1; q.at(f.pos.x, f.pos.z, Math.max(0.1, 1 - c)); m.opacity = 0.8 * o * Math.sin(c * Math.PI); });
     }, true);

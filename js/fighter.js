@@ -4,7 +4,7 @@ const TEAM_COLORS = [0x2f6fd6, 0xd23b2f, 0x3fa34d, 0xd9a520, 0x8a4fd0, 0xe0702a,
 const TEAM_CSS = ['#5aa2ff', '#ff6150', '#6fd47c', '#f2c94c', '#b788f0', '#ff9a52', '#4fd6cf', '#ff7fc4'];
 let FIGHTER_ID = 0;
 const BASE_SPEED = 5.6;
-// The roll: 0.72 s, nothing can hit you for the first 0.5 s, and from 0.54 s on you can attack, block or roll again.
+// The roll goes 0.72 s and is over after 0.86 s. Nothing at all can touch you from its first moment to its last (user, 2026-12-25): no hit, burn, bleed, push, pull, slow or root. From 0.65 s on you can attack, which ends it.
 // Its speed over time: off at running pace, fastest a third of the way in, and back at running pace as the feet land.
 // Movement is instant: full speed, a full stop or the other way in the same frame the key changes. Only the body takes a
 // moment to follow: it whips round to the way you run (a full about-turn in about 0.15 s) while the camera stays on your aim.
@@ -12,10 +12,12 @@ const TURN = 24, TURN_MAX = 27; // how eagerly (1/s) and at most how fast (rad/s
 const turnStep = (d, dt, k) => clamp(d * (1 - Math.exp(-(k || TURN) * dt)), -TURN_MAX * dt, TURN_MAX * dt);
 const LOW = { gaxe: 0.75, hammer: 0.7, hatchet: 0.65, gsword: 0.55, sns: 0.42, spear: 0.35 }; // (how low the body goes into a basic hit and stays there a moment: heavy axes pull you down)
 const CASTING = new Map(Object.entries({ cast2: 0.8, vOpen: 0.9, vScream: 0.7, vOrb: 0.8, vTether: 0.6, vClaw: 0.8, iWave: 0.5, iSky: 0.4, iFan: 0.7, iTotem: 0.2, iSlam: 0.2, iWind: 0.35, fUplift: 0.9, fSky: 0.3, fHurl: 0.9, fSlam: 0.2, fBolt: 0.8 })); // (casting poses, and how deep the hips drop)
+const SLAMS = new Set(['iSlam', 'fSlam']);
 const HEAD_POSES = new Set(['drink', 'roll', 'wheel', 'vScream', 'iSky', 'iShell', 'iMole', 'fSky']); // (these move the head themselves)
 const ease2 = (x) => 1 - Math.pow(1 - clamp(x * 1.5, 0, 1), 3);
 const TIRED = { t: 2.4, guard: 20 }; // out of stamina: seconds without a roll, and how much you need before the guard comes up again
-const ROLL = { cost: 45, dur: 0.86, safe: 0.58, free: 0.65, dist: 5.8, to: 0.72 }; // (8 m/s on average, running is 5.6: every roll gets you about one body length further than running)
+const HARM = new Set(['stun', 'down', 'stagger', 'root', 'slow', 'weaken', 'wither', 'rend', 'burn', 'bleed', 'poison', 'chill']); // (what a roll keeps off)
+const ROLL = { cost: 45, dur: 0.86, safe: 0.86, free: 0.65, dist: 5.8, to: 0.72 }; // (8 m/s on average, running is 5.6: every roll gets you about one body length further than running)
 // How much longer moves take than their written times: hit, blade path, sound, dash and pose all follow the move's own clock (act.t), so they stay together. Shots go off at once.
 const PACE = { light: 1.15, heavy: 1.18, ability: 1.2 };
 // ... and every weapon has its own weight on top (not for shots, a hold like Steadfast Guard, a roll or a swap). The greatsword (75 %) and the hatchet
@@ -43,7 +45,7 @@ function guideAct(f, a, dt) {
 const ROAMS = new Set(['gaxe_3', 'hatchet_3', 'musket_1', 'musket_8', 'void_2']);
 // a thrown hatchet: the next skill comes out the moment the axe has left the hand (user, 2026-12-25); a jump that is still going carries on under it
 const flung = (f, a) => f.wid === 'hatchet' && isThrow(a.anim) && a.events.length > 0 && a.events.every(e => e.done);
-const carryOn = (f, was, a) => { const d = was && was.dash; if (!d || !a || a === was || a.dash || was.t >= d.to || !flung(f, was)) return; const to = d.to - was.t; a.dash = { ...d, from: 0, to, dist: d.speed * to }; if (was.iframes && was.iframes[1] > was.t) a.iframes = [0, was.iframes[1] - was.t]; };
+const carryOn = (f, was, a) => { const d = was && was.dash; if (!d || !a || a === was || a.dash || was.t >= d.to || !flung(f, was)) return; const to = d.to - was.t; a.dash = { ...d, from: 0, to, dist: d.speed * to }; if (was.iframes && was.iframes[1] > was.t) a.iframes = [0, Math.min(to, was.iframes[1] - was.t)]; };
 const plantAct = (a, ab, f) => { if (!a || a.stuck || a.kind !== 'ability' || !a.events.length || a.free || a.up || a.jump || ROAMS.has(ab.id) || (a.moveMul ?? 0.35) >= 0.85) return; a.moveMul = 0; a.planted = true; if (a.sweep && !a.dash && a.sweep.arc <= 200) a.dash = { dist: 0.9, from: 0, to: a.sweep.at, near: 1.25, dir: fwd(f.yaw), speed: 0.9 / a.sweep.at }; }; // (a cut to the front takes one step into it)
 const followMove = (a) => {
   if (a.still) return 0; if (a.stuck) return a.moveMul;
@@ -63,6 +65,7 @@ const STEEL = new Set(['gsword', 'hatchet', 'spear', 'sns', 'gaxe', 'hammer', 'r
 const CASTERS = ['fire', 'life', 'ice', 'void'];
 // Character size: the whole model is drawn at this scale; hit capsule, chest point, camera and nameplates follow it.
 const MODEL_S = 0.85;
+const spinK = (x) => 0.45 * x + 0.55 * x * x * (3 - 2 * x), AX_TURNS = (hits) => (hits > 1 ? Math.round(hits * 0.6) : 1); // how a whole turn of the body goes: it swings in and out, quickest in the middle; and how many turns a spin with several hits has
 const WEAPON_SIZE = { gsword: 0.96, gaxe: 0.92, hammer: 0.92, spear: 0.91, sns: 0.98, hatchet: 0.7 }, SHIELD_SIZE = 0.9; // real sizes next to a person of 5'9": greatsword 5'9", great axe and hammer 5'5", spear 7'6", sword 3'4", hatchet 1'5" (how far a hit reaches is in swing.js and does not depend on it)
 const WAIST = 1.05, ARM_A = 0.32, ARM_B = 0.31; // the waist's height; shoulder to elbow, elbow to hand
 
@@ -95,7 +98,10 @@ class Fighter {
   }
   chest() { return new V3(this.pos.x, this.pos.y + DUCK.chest[this.low] * MODEL_S, this.pos.z); }
   has(k) { const s = this.st[k]; return !!(s && s.t > 0); }
+  // nothing can touch it right now: a roll, or a skill that says so
+  untouchable() { const a = this.act; return !!(a && a.iframes && a.t >= a.iframes[0] && a.t <= a.iframes[1]); }
   addStatus(k, t, data) {
+    if (HARM.has(k) && this.act && this.act.kind === 'dodge' && this.untouchable()) return;
     if (this.has('defiant') && (k === 'stun' || k === 'root' || k === 'slow')) return;
     const s = this.st[k];
     if (s && s.t > t && !data) return;
@@ -446,7 +452,7 @@ class Fighter {
     this._early = clamp(+held || 0, 0, 0.12);
     this.W.light(this); this._early = 0;
   }
-  tryHeavy(c) { if (this.clickFollow()) return true; if (!this.canAct() || this.channeling || (!this.act && G.time < this._swEnd)) return false; if (this.has('fury')) { this.stamina = Math.max(0, this.stamina - 10); } this._hc = clamp(c, 0, 1); this.W.heavy(this, this._hc); return true; }
+  tryHeavy(c) { if (this.clickFollow()) return true; if (!this.canAct() || this.channeling || (!this.act && G.time < this._swEnd) || (this.axeCd > 0 && shotWaits(this))) return false; if (this.has('fury')) { this.stamina = Math.max(0, this.stamina - 10); } this._hc = clamp(c, 0, 1); this.W.heavy(this, this._hc); return true; }
   // Player input with a short buffer: pressed a bit too early (still finishing a swing) = it goes off as soon as it can.
   press(type, arg) {
     if (type === 'swap') return this.pressSwap();
@@ -462,7 +468,7 @@ class Fighter {
     if (type === 'low') return this.goLow(arg);
     const ok = this.doInput(type, arg);
     if (!ok && ['light', 'heavy'].includes(type) && this.queued()) return ok; // (a click never goes before a waiting skill)
-    if (!ok && this.alive && G.state === 'fight' && (this.act || this.has('stagger') || G.time < this._swEnd)) this.ibuf = { type, arg, until: G.time + (type === 'dodge' ? 0.1 : Math.max(0.3, this.reeling() ? this.st.stagger.t + 0.12 : 0)) }; // (a roll does not wait in line: you mash it)
+    if (!ok && this.alive && G.state === 'fight' && (this.act || this.has('stagger') || G.time < this._swEnd)) this.ibuf = { type, arg, until: G.time + (type === 'dodge' ? 0.1 : Math.max(0.3, this.reeling() ? this.st.stagger.t + 0.12 : 0, type === 'heavy' && this.act ? Math.max((this.act.dur - this.act.t) / pace(this.act), shotWaits(this) ? this.axeCd : 0) + 0.15 : 0)) }; // (a heavy let go during another blow comes right after it, however long that one still takes) // (a roll does not wait in line: you mash it)
     return ok;
   }
   // Skills and weapon switches pressed too early wait in line (this.line) and go off in the order you pressed them, the moment they can:
@@ -807,7 +813,7 @@ class Fighter {
     if (this.shield) left(0.32, lerp(1.2, 1.27, go) + cs * cs * 0.03 * amp, lerp(0.3, 0.36, go), lerp(0.5, 0.3, go), 0.05 + sw * 0.06);
     // the melee weapon pose this frame, as in swing.js; `snap` = follow it exactly (no easing in between)
     const P = this._pose || (this._pose = new Array(8)); let snap = false; this._sw = null;
-    this.catchT = Math.max(0, (this.catchT || 0) - dt * 0.6);
+    { const g = Math.min(this._bite || 0, dt); this._bite = (this._bite || 0) - g; this.catchT = g > 0 ? Math.min(0.09, (this.catchT || 0) + g) : Math.max(0, (this.catchT || 0) - dt * 0.4); } // (while it bites the blade stands still, then it catches up little by little)
     if (M) {
       for (let i = 0; i < 8; i++) P[i] = M.rest[i];
       if (GS.run) { const k = this._carry, r = this._runP = lerp(this._runP || 0, run, 1 - Math.exp(-dt * 9)); for (let i = 0; i < 8; i++) P[i] = lerp(P[i], lerp(GS.walk[i], GS.run[i], r), k); } // (from the shoulder to the front and back takes a moment)
@@ -831,14 +837,16 @@ class Fighter {
       const w0 = w * 0.55, HIT_D = 0.55;
       let up = clamp(p / w0, 0, 1), down = p < w0 ? 0 : p < w ? HIT_D * (p - w0) / Math.max(0.01, w - w0) : HIT_D + (1 - HIT_D) * clamp((p - w) / Math.max(0.05, 1 - w), 0, 1);
       if (CASTING.has(anim) && ev.length) { // a spell: gathered low, thrown out in a tenth of a second right as it leaves, then held in the open pose (timing as studied, 2026-12-24)
-        const go = Math.min(0.1, sg.at * 0.45), s0 = sg.at - go; up = clamp(sg.t / Math.max(0.05, s0 * 0.8), 0, 1); up = up * up * (3 - 2 * up); down = sg.t < s0 ? 0 : sg.t < sg.at ? 0.62 * Math.pow((sg.t - s0) / go, 1.4) : 0.62 + 0.38 * clamp((sg.t - sg.at) / 0.14, 0, 1);
-        const out = sm(sg.t, s0, sg.at + 0.03), back = 1 - sm(sg.t, sg.at + 0.55 * (sg.dur - sg.at), sg.dur); deep = CASTING.get(anim) * (0.75 * sm(sg.t, 0, s0 * 0.7) * (1 - out) + 0.55 * out * back);
+        const go = Math.min(0.1, sg.at * 0.45), s0 = sg.at - go, T = sg.t + 0.045 * clamp(sg.t / Math.max(0.05, sg.at), 0, 1); /* (the body follows its pose about 0.045 s late: so the pose goes ahead by as much, and the hands are where they should be when the spell leaves) */ up = clamp(T / Math.max(0.05, s0 * 0.8), 0, 1); up = up * up * (3 - 2 * up); const full = SLAMS.has(anim) ? 1 : 0.62; /* (hands or staff on the ground: they are down when it breaks open, not a moment later) */ down = T < s0 ? 0 : T < sg.at ? full * Math.pow((T - s0) / go, 1.4) : full + (1 - full) * clamp((T - sg.at) / 0.14, 0, 1);
+        const out = sm(T, s0, sg.at + 0.03), back = 1 - sm(T, sg.at + 0.55 * (sg.dur - sg.at), sg.dur); deep = CASTING.get(anim) * (0.75 * sm(T, 0, s0 * 0.7) * (1 - out) + 0.55 * out * back);
       }
       const ease = (x) => 1 - Math.pow(1 - x, 3);
       const key = a.n + sg.i / 100;
       if (this._fromKey !== key) { this._fromKey = key; const hr = H.rotation, Q = this._prev; this._from = Q ? [Q[21], Q[22], Q[23], Q[16], -Q[15], Q[17], Q[29], Q[28]] : P.slice(); }
       let name = swingName(this.wid, anim), st = Math.max(0, sg.t - this.catchT), at = sg.at, dur = sg.dur;
+      const slam = a.kind === 'ability' && !a.sweep && ev.length ? 0.55 : 0; // (a slam: the head is on the ground at the moment the ground breaks, not after it)
       if (M && anim === 'leap') { name = M.two ? 'chop' : 'chop1'; const e = ev.find(x => x.at > 0.2) || { at: a.dur * 0.6 }; at = e.at; dur = a.dur; st = a.t; }
+      if (slam && (name === 'chop' || name === 'chop1')) st += (swingWindow(at)[1] - at) * slam * clamp(st / Math.max(0.05, at), 0, 1);
       if (M && anim === 'gspin') { name = 'sweep'; st = whirlTime(a.t); at = 0.21; dur = 0.5; }
       if (name) {
         swingPose(name, st, at, dur, this._from, M.rest, P, a.kind !== 'light'); slopeTilt(P, this, M.reach); snap = true;
@@ -899,7 +907,7 @@ class Fighter {
           }
           case 'dash': setP(-0.4, 1.0, -0.02, -2.0, 0.1, 0, -0.5, 0.25); break;
           case 'roll': setP(-0.2, 1.12, 0.24, 0.5, 0.7, 0, 0, 0.2); break;
-          case 'swap': poseMix([-0.26, 1.62, -0.16, 0, 2.4, 0, -0.35, 0], M.rest, ease(p), P); snap = true; break;
+          case 'swap': poseMix(this.wid === 'sns' || this.wid === 'hatchet' ? [0.08, 1.1, 0.18, 2.3, -0.25, 0, 0.45, 0.06] : [0.04, 1.6, 0.08, 0.45, 2.4, 0, 0.4, 0.02], M.rest, ease(p), P); snap = true; break; // (from where it hangs: over the left shoulder, or across from the left hip)
           case 'cast': case 'cast2': setP(-0.24, 1.4, 0.44, 0, 0.9, 0, 0.1, 0.05); break;
           case 'drop': setP(-0.3, 0.95, 0.3, 0.2, 0.2, 0, 0, 0.4); break;
         }
@@ -913,11 +921,12 @@ class Fighter {
         case 'stabX': aR.x = aL.x = lerp(lerp(0, -2.4, up), -1.5, ease(down)); aR.z = -0.4 * down; aL.z = 0.4 * down; eR.x = eL.x = -0.9 * (1 - down); U.x = lerp(-0.12 * up, 0.25, down); stance = 0.7; break;
         case 'chop': if (!M) { H.rotation.x = lerp(lerp(0, -1.5, ease(up)), 0.55, ease(down)); H.position.y = 1.2 + 0.35 * up * (1 - down); U.x = lerp(-0.15 * up, 0.3, down); } break;
         case 'sweep': if (!M) { H.rotation.y = lerp(lerp(0, 1.1, up), -1.3, ease(down)); U.y = lerp(lerp(0, 0.5, up), -0.7, ease(down)); } break;
-        case 'spin': b.rotation.y = ease(p) * TAU; if (!M) { aR.x = -1.5; aR.z = -0.4; eR.x = -0.1; } break;
-        // the greatsword's dash: two even turns, the blade cuts for exactly as long as it turns (DASH_SPIN)
-        case 'dashspin': b.rotation.y = clamp(a.t / DASH_SPIN.to, 0, 1) * TAU * 2; break;
-        case 'thSpin': { const k = clamp(sg.t / Math.max(0.05, sg.at * 0.92), 0, 1), s = k * k * (3 - 2 * k), tuck = Math.sin(k * Math.PI); b.rotation.y = s * TAU; KL.x = KR.x = 1.1 * tuck; LL.x = -0.7 * tuck; LR.x = -0.3 * tuck; break; }
-        case 'axSpin': { const n = ev.length || 1, t1 = (ev.length ? ev[n - 1].at : a.dur * 0.6) + 0.08, k = sm(a.t, 0.05, t1), low = sm(a.t, 0, 0.12) * (1 - sm(a.t, t1, a.dur)); b.rotation.y = k * TAU * n; b.position.y = -0.14 * low; b.rotation.x = 0.1 * low; if (n > 2) { b.rotation.x += 0.13 * low * Math.sin(a.t * 7.3); b.rotation.z = 0.17 * low * Math.sin(a.t * 5.1 + 1); P[1] += 0.2 * low * Math.sin(a.t * 8.7); P[4] += 0.24 * low * Math.sin(a.t * 8.7); } stance = Math.max(stance, low); break; } // (a long spin reels about, the axe going high and low)
+        case 'spin': b.rotation.y = spinK(clamp(p / 0.9, 0, 1)) * TAU; if (!M) { aR.x = -1.5; aR.z = -0.4; eR.x = -0.1; } break;
+        // (a full turn takes a person with a weapon about half a second: user, 2026-12-26)
+        // the greatsword's dash: one turn, the blade cuts for exactly as long as it turns (DASH_SPIN)
+        case 'dashspin': b.rotation.y = spinK(clamp(a.t / DASH_SPIN.to, 0, 1)) * TAU * DASH_SPIN.turns; break;
+        case 'thSpin': { const w = sm(sg.t, 0, sg.at * 0.6), o = sm(sg.t, sg.at * 0.55, sg.at + 0.06), back = 1 - sm(p, 0.55, 1); b.rotation.y = (0.75 * w * (1 - o) - 0.55 * o) * back; LL.x = -0.55 * w * back; KL.x = 0.5 * w * (1 - o) * back + 0.25 * o * back; LR.x = 0.35 * o * back; KR.x = 0.3 * o * back; break; } // (wound up from the hips, one step into it; it used to be a whole turn in an eighth of a second)
+        case 'axSpin': { const n = AX_TURNS(ev.length || 1), t1 = ev.length > 1 ? ev[ev.length - 1].at + 0.08 : (ev.length ? ev[0].at : a.dur * 0.5) + 0.3, k = spinK(clamp((a.t - 0.05) / (t1 - 0.05), 0, 1)), low = sm(a.t, 0, 0.12) * (1 - sm(a.t, t1, a.dur)); b.rotation.y = k * TAU * n; b.position.y = -0.14 * low; b.rotation.x = 0.1 * low; if (n > 2) { b.rotation.x += 0.13 * low * Math.sin(a.t * 7.3); b.rotation.z = 0.17 * low * Math.sin(a.t * 5.1 + 1); P[1] += 0.2 * low * Math.sin(a.t * 8.7); P[4] += 0.24 * low * Math.sin(a.t * 8.7); } stance = Math.max(stance, low); break; } // (a long spin reels about, the axe going high and low)
         case 'gspin': { const k = whirlK(a.t), low = sm(a.t, 0, 0.1) * (1 - sm(a.t, WHIRL.to, WHIRL.dur)); b.rotation.y = whirlTurn(a.t) * TAU; b.position.y = -0.16 * low; b.rotation.z = 0.1 * Math.sin(k * Math.PI); stance = Math.max(stance, low); break; }
         case 'lowspin': { const k = sm(p, 0.08, 0.72); b.rotation.y = k * TAU; b.position.y = -0.34 * sm(p, 0, 0.15) * (1 - sm(p, 0.75, 1)); LL.set(-1.35, 0, 0.3); LR.set(0.25, 0, -0.25); KL.x = 1.55; KR.x = 1.5; break; }
         // ---- mages with bare gauntlets (void, ice): the hands tell the spell
@@ -932,8 +941,8 @@ class Fighter {
         case 'iTotem': { const o = ease(down); aR.set(lerp(-0.75 * up, -2.5, o), 0, 0.12); aL.set(lerp(-0.75 * up, -2.5, o), 0, -0.12); eR.x = eL.x = lerp(-0.2, -0.5, o); U.x = lerp(0.85 * up, -0.1, o); b.position.y = -0.4 * up * (1 - o); LL.x = lerp(-1.2 * up, -0.2, o); KL.x = lerp(1.5 * up, 0.3, o); LR.x = 0.3; KR.x = lerp(1.6 * up, 0.3, o); break; } // kneels, lifts it out of the ground
         case 'iWind': { const k = sm(a.t, 0, 0.2), w = 0.03 * Math.sin(a.t * 31) * k; aR.set(lerp(-0.6, -1.5, k) + w, 0, lerp(0, 0.2, k)); aL.set(lerp(-0.6, -1.5, k) - w, 0, lerp(0, -0.2, k)); eR.x = eL.x = lerp(-1.2, -0.22, k); U.x = 0.16 * k; stance = 0.8 * k; break; } // both palms held out into the wind
         case 'iSlam': { const o = ease(down); aR.set(lerp(-2.9 * up, -0.75, o), 0, -0.2); aL.set(lerp(-2.9 * up, -0.75, o), 0, 0.2); eR.x = eL.x = -0.15; U.x = lerp(-0.25 * up, 0.9, o); b.position.y = lerp(0.12 * up, -0.38, o); LL.x = -1.2 * o; KL.x = 1.5 * o; LR.x = 0.3 * o; KR.x = 1.5 * o; break; } // both palms down on the ground
-        case 'iMole': { const o = sm(a.t, 0, 0.13), j = Math.sin(a.t * 46) * 0.03 * o; aR.set(-0.95 * o, 0, -0.12 + j); eR.x = -0.1; aL.set(0.35 * o, 0, 0.75 * o); eL.x = -1.2 * o; U.x = 0.82 * o; U.y = 0.42 * o + j; b.position.y = -0.42 * o; this.head.rotation.x = -0.6 * o; LL.x = -1.35 * o; KL.x = 1.6 * o; LR.x = 0.35 * o; KR.x = 1.55 * o; break; } // on one knee, the hand on the ground, eyes on where the ice goes
-        case 'iPull': { const o = sm(a.t, 0.02, 0.12), q = 1 - sm(a.t, 0.3, 0.5), k = 1 - o; aR.set(lerp(-0.95, -2.75, o) * q, 0, 0.12 * o); eR.x = lerp(-0.1, -0.5, o) * q; aL.set(0.4 * q, 0, 0.6 * q); eL.x = -1.1 * q; U.x = lerp(0.82, -0.2, o) * q; U.y = lerp(0.42, -0.25, o) * q; b.position.y = -0.42 * k; LL.x = -1.35 * k; KL.x = 1.6 * k; LR.x = 0.35 * k; KR.x = 1.55 * k; stance = o; break; } // tears it up out of the ground
+        case 'iMole': { const w = sm(a.t, 0, MOLE.touch * 0.42), o = sm(a.t, MOLE.touch * 0.3, MOLE.touch * 0.8), j = Math.sin(a.t * 46) * 0.03 * (a.t > MOLE.touch ? 1 : 0), k = Math.max(0.35 * w, o); aR.set(lerp(-2.5 * w, -0.95, o), 0, lerp(-0.3 * w, -0.12, o) + j); eR.x = lerp(-0.7 * w, -0.1, o); aL.set(lerp(-0.4 * w, 0.35, o), 0, lerp(0.35 * w, 0.75, o)); eL.x = lerp(-0.5 * w, -1.2, o); U.x = lerp(-0.16 * w, 0.98, o); U.y = lerp(-0.35 * w, 0.42, o) + j; b.position.y = -0.56 * k; this.head.rotation.x = -0.75 * o; LL.x = -1.72 * k; KL.x = 1.95 * k; LR.x = 0.12 * k; KR.x = 1.5 * k; break; } // the hand goes up, and down on one knee it strikes the ground: from there the ice goes; eyes on where
+        case 'iPull': { const o = sm(a.t, 0.02, 0.12), q = 1 - sm(a.t, 0.3, 0.5), k = 1 - o; aR.set(lerp(-0.95, -2.75, o) * q, 0, 0.12 * o); eR.x = lerp(-0.1, -0.5, o) * q; aL.set(0.4 * q, 0, 0.6 * q); eL.x = -1.1 * q; U.x = lerp(0.98, -0.2, o) * q; U.y = lerp(0.42, -0.25, o) * q; b.position.y = -0.56 * k; LL.x = -1.72 * k; KL.x = 1.95 * k; LR.x = 0.12 * k; KR.x = 1.5 * k; stance = o; break; } // tears it up out of the ground
         case 'iShell': aR.set(-1.35, 0, 0.75); aL.set(-1.35, 0, -0.75); eR.x = eL.x = -1.9; U.x = 0.4; this.head.rotation.x = 0.4; b.position.y = -0.22; LL.x = -0.75; KL.x = 1.2; LR.x = -0.35; KR.x = 1.0; break; // arms crossed, curled up inside
         // ---- the fire staff (both hands on it)
         case 'fUplift': { const o = ease(down); H.position.set(-0.05, lerp(1.2 - 0.32 * up, 1.6, o), lerp(0.42, 0.36, o)); H.rotation.x = lerp(0.95 * up, -1.35, o); U.x = lerp(0.45 * up, -0.15, o); stance = 0.8; break; } // points into the ground, then heaves it up

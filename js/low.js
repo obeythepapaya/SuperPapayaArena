@@ -9,9 +9,9 @@ const DUCK = {
   top: [1.82, 1.02, 0.2], melee: [0, 1.2, 0.85], // (how high the body reaches; for a blade someone lying counts as a bit higher, or a level cut could never reach them)
   down: [0.24, 0.34], up: [0.2, 0.26], snap: 0.07 // (s for each half of the way: standing <-> crouched <-> lying; snap = a blow out of it)
 };
-// Z while you run: a dive forward that lands flat on the belly (user, 2026-12-25). It gets you down fast; it does not dodge anything
-const DIVE = { cost: 15, dur: 0.72, free: 0.62, dist: 3.9, to: 0.6, up: 4.7, run: 3.6 }, isDive = (a) => !!a && a.anim === 'dive';
-const FLAT = { cost: 30, dur: 0.64, safe: 0.32, free: 0.5, dist: 2.5, to: 0.56 }, flatRoll = (a) => !!a && a.anim === 'flatroll';
+// Z while you run: a dive forward that lands flat on the belly (user, 2026-12-25). It gets you down fast; it does not dodge anything. Diving, crouching and lying down never take stamina (user, 2026-12-26), only a roll does
+const DIVE = { dur: 0.72, free: 0.62, dist: 3.9, to: 0.6, up: 4.7, run: 3.6 }, isDive = (a) => !!a && a.anim === 'dive';
+const FLAT = { cost: 30, dur: 0.64, safe: 0.64, free: 0.5, dist: 2.5, to: 0.56 }, flatRoll = (a) => !!a && a.anim === 'flatroll';
 const lowSm = (x, a, b) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
 Object.assign(Fighter.prototype, {
   low: 0, _lo: 0,
@@ -21,11 +21,11 @@ Object.assign(Fighter.prototype, {
     if (this.act && !['drink', 'swap'].includes(this.act.kind) && !this.recovered() && !this.lightDone()) return false;
     if (this.act && !['drink', 'swap'].includes(this.act.kind)) this.act = null;
     if (this.rmb || this.blocking || this.aiming || this.charging || this.prep) return false;
-    if (n === 2 && !this.act && this.low === 0 && this.sp > DIVE.run && this.moveDir.lengthSq() > 0.2 && !this.has('root') && !this.has('exhaust') && !this.winded && this.stamina > DIVE.cost) return this.dive();
+    if (n === 2 && !this.act && this.low === 0 && this.sp > DIVE.run && this.moveDir.lengthSq() > 0.2 && !this.has('root')) return this.dive();
     this.low = n; return true;
   },
   dive() {
-    const d = this.moveDir.clone().setY(0).normalize(), to = Math.atan2(d.x, d.z); this.payRoll(DIVE.cost); this.faceYaw = to;
+    const d = this.moveDir.clone().setY(0).normalize(), to = Math.atan2(d.x, d.z); this.faceYaw = to;
     this.startAct({ kind: 'dodge', dur: DIVE.dur, anim: 'dive', moveMul: 0, f: this, update(dt) { const f = this.f; f.faceYaw = to; f.yaw += wrapAngle(to - f.yaw) * (1 - Math.exp(-dt * 16)); if (!this.down && this.t > 0.2 && f.yOff <= 0.01) { this.down = true; Sfx3(f, 'bodyFall', 0.7); G.fx.dust(f.pos); } }, dash: { dist: DIVE.dist, from: 0, to: DIVE.to, dirVec: d, ease: true } });
     this.low = 2; this.vy = DIVE.up; this.yOff = 0.01; Sfx3(this, 'jump', 0.8); if (this.mvV) this.mvV.set(0, 0, 0); return true;
   },

@@ -10,13 +10,13 @@ const SKINS = {
   ember: { name: 'Ember Guard', price: 300, about: 'Soot-black plate, copper, sparks', armor: 0x4a403c, leather: 0x5a2416, dark: 0x241613, gold: 0xd8743a, steel: 0x9a8f88, fx: 0xff6a1e },
   frost: { name: 'Frostbound', price: 300, about: 'Pale steel and a cold light', armor: 0xa9bccb, leather: 0x2f4358, dark: 0x1c2733, gold: 0xdfeaf2, steel: 0xd6ecff, fx: 0x5cc4ff },
   thorn: { name: 'Greenwarden', price: 300, about: 'Mossy plate and old bronze', armor: 0x5a6e50, leather: 0x4a3c1e, dark: 0x232a1a, gold: 0xb39a4c, steel: 0xc4d0b8, fx: 0x58e06c },
-  rose: { name: 'Rosethorn', price: 350, about: 'Rose gold over wine-red leather', armor: 0xd0b4b4, leather: 0x5c2036, dark: 0x2c141d, gold: 0xeba898, steel: 0xf0dada, fx: 0xff5fa8 },
+  rose: { name: 'Rosethorn', price: 350, about: 'Rose gold over wine-red leather', armor: 0xd0b4b4, coat: 0xa04258, leather: 0x5c2036, dark: 0x2c141d, gold: 0xeba898, steel: 0xf0dada, fx: 0xff5fa8 },
   tide: { name: 'Deep Tide', price: 400, about: 'Sea-green metal, pearl trim', armor: 0x3f7f80, leather: 0x1d3f46, dark: 0x122629, gold: 0xd8efe6, steel: 0xbfe6e0, fx: 0x1fd0d8 },
   night: { name: 'Nightveil', price: 400, about: 'Black violet, almost no shine', armor: 0x3c3654, leather: 0x241d38, dark: 0x15111f, gold: 0x9a86d8, steel: 0xa79fca, fx: 0x8a5cff },
   venom: { name: 'Venom', price: 450, about: 'Black plate with a poison glow', armor: 0x2e3432, leather: 0x1e2a18, dark: 0x121810, gold: 0x9fd02a, steel: 0x8c9a86, fx: 0xb4f020, lit: 0.16 },
   oath: { name: 'Blood Oath', price: 500, about: 'Black and red, a blade that glows', armor: 0x2c2628, leather: 0x4a1016, dark: 0x180c0e, gold: 0xc23038, steel: 0x7c6a6c, fx: 0xff2a3a, lit: 0.22 },
   ghost: { name: 'Pale Ghost', price: 600, about: 'Bone white, and everything you do turns white', armor: 0xe6e4dc, leather: 0x9a958a, dark: 0x4c4a46, gold: 0xf4f0e2, steel: 0xffffff, fx: 0xf3f3f0, lit: 0.12 },
-  papaya: { name: 'Papaya King', price: 750, about: 'Solid gold with a papaya glow', armor: 0xe0a53a, leather: 0x7a2f1c, dark: 0x34160f, gold: 0xffc65a, steel: 0xffe0a0, fx: 0xff9a3c, lit: 0.18 }
+  papaya: { name: 'Papaya King', price: 750, about: 'Solid gold with a papaya glow', armor: 0xe0a53a, coat: 0xb8702c, leather: 0x7a2f1c, dark: 0x34160f, gold: 0xffc65a, steel: 0xffe0a0, fx: 0xff9a3c, lit: 0.18 }
 };
 const TONES = [0xe0b48f, 0xc69472, 0x9c6b4b, 0xf0c9a5, 0x7a4f35, 0x55341f], HAIRS = [0x2b2018, 0x5a3a1e, 0x8a6a3a, 0x1c1a1a, 0x6e6a64, 0x7a2f16, 0xc9a86a];
 const Look = {
@@ -112,7 +112,7 @@ const LookUI = (() => {
     $('lkBody').innerHTML = `<div class="lkRow"><span class="lbl">Body</span><button class="lkOpt${l.body === 0 ? ' on' : ''}" data-p="body" data-v="0">Male</button><button class="lkOpt${l.body === 1 ? ' on' : ''}" data-p="body" data-v="1">Female</button></div><div class="lkRow"><span class="lbl">Skin</span>${dots('tone', TONES)}</div><div class="lkRow"><span class="lbl">Hair</span>${dots('hair', HAIRS)}</div>`;
     $('lkGrid').innerHTML = Object.entries(SKINS).map(([id, s]) => { const own = Purse.own.includes(id), c = [s.armor ?? 0x7a7f88, s.leather ?? 0x5a3d28, s.gold ?? 0xd8b25a, s.fx ?? 0xffffff]; return `<button class="lkSkin${on === id ? ' sel' : ''}${own ? ' own' : ''}" data-s="${id}"><span class="lkSw">${c.map(x => `<i style="background:${css(x)}"></i>`).join('')}</span><b>${s.name}</b><small>${l.skin === id ? 'Wearing' : own ? 'Yours' : pod + s.price}</small></button>`; }).join('');
     const s = SKINS[on], own = Purse.own.includes(on), short = s.price - Purse.seeds, b = $('lkGo');
-    $('lkName').textContent = s.name; $('lkAbout').textContent = s.about; b.disabled = !own && short > 0; b.textContent = l.skin === on ? 'Wearing' : own ? 'Wear it' : short > 0 ? `${short} seeds to go` : `Get it for ${s.price}`; if (l.skin === on) b.disabled = true;
+    $('lkName').textContent = s.name; $('lkAbout').textContent = s.about + (s.price ? '. Armor on melee weapons; cloth and leather in these colors on magic and musket.' : ''); b.disabled = !own && short > 0; b.textContent = l.skin === on ? 'Wearing' : own ? 'Wear it' : short > 0 ? `${short} seeds to go` : `Get it for ${s.price}`; if (l.skin === on) b.disabled = true;
     $('lkNote').textContent = note || (own ? '' : `About ${Math.ceil(s.price / 11)} online games. Colors only: it does not make you stronger.`); note = '';
   }
   function init() {

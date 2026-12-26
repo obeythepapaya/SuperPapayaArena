@@ -673,7 +673,7 @@ const Net = (() => {
       }
       case 'hit': {
         const [src, tgt, blocked, big, mark = 0] = a; if (!tgt || (tgt === me && Fair.unheard(me))) return; jolt(src, tgt, blocked, big);
-        tgt.flash = 1; if (blocked) tgt.blockHit = 1; tgt.lastDmgT = G.time; if (src && src.act && src.act.kind !== 'ability' && MELEE[src.wid]) src.catchT = 0.05; // the blade bites on a friend's screen too
+        tgt.flash = 1; if (blocked) tgt.blockHit = 1; tgt.lastDmgT = G.time; if (src && src.act && src.act.kind !== 'ability' && MELEE[src.wid]) src._bite = 0.04; // the blade bites on a friend's screen too
         if (src && !blocked && !(mark & HIT.QUIET)) Oomph.hit(src, tgt, big);
         if (src === me) { G.hitmarker(mark, tgt); G.playerTarget = tgt; G.playerTargetT = G.time; }
         if (tgt === me) { G.shake = Math.min(1, G.shake + (blocked ? 0.1 : 0.3)); if (blocked !== 2) G.hurtFlash(); }

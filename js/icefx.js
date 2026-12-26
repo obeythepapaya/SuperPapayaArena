@@ -2,17 +2,19 @@
 // The ice gauntlet's own skills: the ice that digs through the ground and shoots up as one big spike, and the wall of falling shards.
 // Also here: the pylon is solid (nobody walks through it, and an enemy's blow or shot ends at it).
 
-const MOLE = { from: 1.3, max: 13, speed: 12.5, pop: 250, r: 1.9, graze: 30 }; // where it starts, how far it digs, m/s; the spike: damage and reach; what passing under somebody does
+const MOLE = { touch: 0.22, from: 1.3, max: 13, speed: 12.5, pop: 250, r: 1.9, graze: 30 }; // where it starts, how far it digs, m/s; the spike: damage and reach; what passing under somebody does
 const HAIL = { ahead: 2.6, wide: 6.5, deep: 0.65, wait: 0.3, dur: 4, first: 70, tick: 18, stun: 1 }; // the wall: distance in front of you, width, half its depth, s before it bites, s it lasts, damage of walking in, damage every half second inside
 
 // ---- Rime Path: kneel, hand on the ground, and the ice digs forward until you call it up ----
 function moleStart(f) {
   const y = lookYaw(f), was = f.aimYaw; f.yaw = y; if (was != null) f.aimYaw = f.faceYaw = y; // (where you look, not where the body happens to walk)
   const d = fwd(y), p0 = f.pos.clone(), sk = G.curSkill, grazed = new Set(); let next = 0;
-  const m = f.mole = { d: MOLE.from, p: ahead(f, MOLE.from) }; Sfx3(f, 'ice');
-  f.startAct({ kind: 'stance', dur: (MOLE.max - MOLE.from) / MOLE.speed + 0.25, anim: 'iMole', moveMul: 0, lockFace: true, range: 11, update(dt) {
-    if (f.mole !== m || !f.act) return; if (m.up && f.act.t >= 0.1) { moleUp(f); return; } // (pressed again; a very early press waits for the hand to be down)
-    const n = m.d + MOLE.speed * dt * (f.act.t < 0.12 ? 0.3 : 1), q = p0.clone().addScaledVector(d, n); q.y = groundH(q.x, q.z);
+  const m = f.mole = { d: MOLE.from, p: ahead(f, MOLE.from) }; let down = false;
+  f.startAct({ kind: 'stance', dur: (MOLE.max - MOLE.from) / MOLE.speed + 0.25 + MOLE.touch, anim: 'iMole', moveMul: 0, lockFace: true, range: 11, update(dt) {
+    if (f.mole !== m || !f.act || f.act.t < MOLE.touch) return; // (nothing happens before the hand is on the ground: user, 2026-12-26)
+    if (!down) { down = true; Sfx3(f, 'ice'); const h = ahead(f, 0.55); G.fx.iceCrust(h, f.yaw); G.fx.burst(h, 0xdff4ff, 8, 3); }
+    if (m.up && f.act.t >= MOLE.touch + 0.03) { moleUp(f); return; } // (pressed again; a very early press waits for the hand to be down)
+    const n = m.d + MOLE.speed * dt, q = p0.clone().addScaledVector(d, n); q.y = groundH(q.x, q.z);
     const stop = n >= MOLE.max || Math.hypot(q.x, q.z) > ARENA_R - 0.4 || !Phys.clear({ x: m.p.x, y: m.p.y + 0.5, z: m.p.z }, { x: q.x, y: q.y + 0.5, z: q.z }); // (it follows the ground up and down; walls end it)
     if (stop) { moleUp(f); return; }
     m.d = n; m.p.copy(q);

@@ -178,6 +178,15 @@ const Human = (() => {
   function eyeTex(c) { return Tex.make('eye_' + c, 256, 128, (g, w, h) => { const x = w * 0.25, y = h / 2, dot = (r, c, dx, dy) => { g.fillStyle = c; g.beginPath(); g.arc(x + (dx || 0), y + (dy || 0), r, 0, TAU); g.fill(); }; g.fillStyle = '#fbf3ea'; g.fillRect(0, 0, w, h); { const q = g.createLinearGradient(0, h * 0.28, 0, h * 0.52); q.addColorStop(0, 'rgba(70,36,86,.9)'); q.addColorStop(1, 'rgba(70,36,86,0)'); g.fillStyle = q; g.fillRect(0, 0, w, h * 0.55); }
     dot(30, '#22121c'); dot(26.5, c); { const q = g.createLinearGradient(0, y - 26, 0, y + 26); q.addColorStop(0, 'rgba(20,8,30,.75)'); q.addColorStop(0.5, 'rgba(20,8,30,0)'); q.addColorStop(0.62, 'rgba(255,255,220,0)'); q.addColorStop(1, 'rgba(255,255,220,.55)'); g.fillStyle = q; g.beginPath(); g.arc(x, y, 26.5, 0, TAU); g.fill(); } dot(13, '#0a0508'); dot(6.5, '#fff', 9, -9); dot(3, 'rgba(255,255,255,.7)', -8, 10); }); }
 
+  // between every two joints sits a helper that makes half the turn (elbow, knee, shoulder, hip, wrist, ankle, waist): the skin of the bodies in models/ (Tools/ModelMaker/jopt.py) holds on to it there, so a
+  // bent limb keeps its thickness instead of folding flat. The order is the one of jbin.py: [joint above, joint below, where it sits in the model]
+  const HELP = (() => { const l = [], i = (n) => [...D.bones, ...TW].indexOf(n); for (const s of ['L', 'R']) for (const [a, b, at] of [['uarm', 'farm', 'elbow'], ['thigh', 'shin', 'knee'], ['chest', 'uarm', 'shoulder'], ['hips', 'thigh', 'hip'], ['tw2', 'hand', 'wrist'], ['shin', 'foot', 'ankle']]) l.push([i(a === 'chest' || a === 'hips' ? a : a + s), i(b + s), J[at + s]]); l.push([0, 1, [0, 1.15, 0]]); return l; })(), HAT = nB + TW.length;
+  const HT = { a: new THREE.Quaternion(), b: new THREE.Quaternion(), m: new THREE.Matrix4(), A: new THREE.Matrix4(), B: new THREE.Matrix4(), s: new THREE.Vector3(), p: new THREE.Vector3(), q: new THREE.Vector3() }, unscaled = (m, q) => { const e = m.elements, t = HT.m.elements; for (let c = 0; c < 3; c++) { const o = c * 4, l = 1 / (Math.hypot(e[o], e[o + 1], e[o + 2]) || 1); t[o] = e[o] * l; t[o + 1] = e[o + 1] * l; t[o + 2] = e[o + 2] * l; } return q.setFromRotationMatrix(HT.m); };
+  function turnHalf() {
+    THREE.Skeleton.prototype.update.call(this); const M = this.boneMatrices, { a, b, A, B, p, q } = HT;
+    for (let i = 0; i < HELP.length; i++) { const [x, y, at] = HELP[i]; A.fromArray(M, x * 16); B.fromArray(M, y * 16); p.set(at[0], at[1], at[2]).applyMatrix4(A); q.set(at[0], at[1], at[2]).applyMatrix4(B); unscaled(A, a); unscaled(B, b); b.multiply(a.invert()); if (b.w < 0) b.set(-b.x, -b.y, -b.z, -b.w); b.w += 1; b.normalize(); // half of the turn from one to the other
+      A.premultiply(HT.m.makeRotationFromQuaternion(b)); B.premultiply(HT.m.makeRotationFromQuaternion(b.conjugate())); const e = A.elements, f = B.elements; for (let k = 0; k < 11; k++) e[k] = (e[k] + f[k]) / 2; const o = (HAT + i) * 16, X = (p.x + q.x) / 2, Y = (p.y + q.y) / 2, Z = (p.z + q.z) / 2; e[12] = X - e[0] * at[0] - e[4] * at[1] - e[8] * at[2]; e[13] = Y - e[1] * at[0] - e[5] * at[1] - e[9] * at[2]; e[14] = Z - e[2] * at[0] - e[6] * at[1] - e[10] * at[2]; e[3] = e[7] = e[11] = 0; e[15] = 1; A.toArray(M, o); }
+  }
   // the joints of a fighter; what other code uses stays the same: legL/R, armL/R with userData.low and userData.anchor, head
   function joints(f, body, up) {
     const G3 = (p, x, y, z) => { const g = new THREE.Group(); g.position.set(x, y, z); p.add(g); return g; }, B = { hips: body, chest: up };
@@ -186,7 +195,7 @@ const Human = (() => {
       const l = f['leg' + s] = B['thigh' + s] = G3(body, k * P.hipX, P.hipY, 0); l.rotation.order = 'YXZ'; B['shin' + s] = l.userData.low = G3(l, 0, -P.thigh, 0); B['foot' + s] = l.userData.foot = G3(l.userData.low, 0, -P.shin, 0);
       const a = f['arm' + s] = B['uarm' + s] = G3(up, k * P.shX, P.shY, P.shZ); B['farm' + s] = a.userData.low = G3(a, 0, -P.armA, 0); const h = B['hand' + s] = a.userData.hand = G3(a.userData.low, 0, -P.armW, 0); B['tw1' + s] = G3(a.userData.low, 0, 0, 0); B['tw2' + s] = G3(a.userData.low, 0, 0, 0); a.userData.tw = [B['tw1' + s], B['tw2' + s]]; a.userData.rest = a.position.clone(); a.userData.turn = [0, 0]; a.userData.grip = grip[s]; a.userData.anchor = G3(h, grip[s].x, grip[s].y, grip[s].z);
     }
-    f.armLen = [P.armA, P.armW]; f.skel = new THREE.Skeleton([...D.bones, ...TW].map(b => B[b]), inv); return B;
+    f.armLen = [P.armA, P.armW]; f.skel = new THREE.Skeleton([...D.bones, ...TW].map(b => B[b]).concat(HELP.map(() => new THREE.Object3D())), inv.concat(HELP.map(() => new THREE.Matrix4()))); f.skel.update = turnHalf; return B;
   }
   function wear(f, geos, mat) {
     mat.vertexColors = true; f.skins = f.skins || [[], []];

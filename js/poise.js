@@ -37,13 +37,13 @@ Fighter.prototype.hasGrit = function () {
   const a = this.act; return !!(a && a.grit && a.t <= gritEnd(a));
 };
 // cannot be pushed, pulled or lifted right now: grit stands firm (user, 2026-12-25), unless hard CC just broke it
-Fighter.prototype.stands = function () { return this.has('defiant') || this.has('tomb') || (!this.has('stun') && !this.has('down') && this.hasGrit()); };
+Fighter.prototype.stands = function () { return this.has('defiant') || this.has('tomb') || this.untouchable() || (!this.has('stun') && !this.has('down') && this.hasGrit()); };
 Fighter.prototype.reeling = function () { const s = this.st.stagger; return !!(s && s.t > 0 && s.n === 2); };
 
 Fighter.prototype.grunt = function (vol) { this._gruntT = G.time; Sfx3(this, this.look && this.look.body === 1 ? 'gruntF' : 'gruntM', vol); };
 
 Fighter.prototype.takeStagger = function (big, fixed, src, up) { // fixed = always this long (a launch). src = who did it
-  const tgt = this; let dur = fixed || STAGGER.flinch;
+  if (this.act && this.act.kind === 'dodge' && this.untouchable()) return; const tgt = this; let dur = fixed || STAGGER.flinch;
   if (big && !fixed) {
     // only a second opponent's staggers get shorter: one fighter's own second blow (a hatchet that staggers twice) counts in full (user, 2026-12-25)
     const m = tgt.st.stagDR, on = m && m.t > 0, n = on ? m.n : 0, by = on ? m.by : [], id = src ? src.id : -1, two = by.some(x => x !== id); if (!by.includes(id)) by.push(id);

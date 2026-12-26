@@ -61,7 +61,7 @@ function swingName(wid, anim) {
   return SWINGS[anim] ? anim : null;
 }
 // When the blade is cutting, around the moment `at` (s) when it passes straight ahead
-function swingWindow(at) { const h = clamp(at * 0.45, 0.045, 0.085); return [at - h, at + h]; }
+function swingWindow(at) { const h = clamp(at * 0.55, 0.05, 0.1); return [at - h, at + h]; } // (how long the blade is on its way: the point of a big sword goes about 30 m/s, as in a strong person's hands)
 // Which hit of a move we are in. A multi-hit move plays the whole motion once per hit, alternating sides.
 function swingSeg(a, t) {
   const ev = a.events, nh = ev.length;
@@ -73,6 +73,7 @@ function swingSeg(a, t) {
   if (SWING_SEQ[anim]) anim = SWING_SEQ[anim][i] || anim; else if (i % 2 === 1) anim = SWING_ALT[anim] || anim;
   return { i, anim, t: t - s0, at: ev[i].at - s0, dur: s1 - s0 };
 }
+const windUp = (k) => { const q = Math.pow(k, 0.8); return q * q * (3 - 2 * q); };
 const poseMix = (a, b, k, out) => { for (let i = 0; i < 8; i++) out[i] = a[i] + (b[i] - a[i]) * k; return out; };
 // The strike itself: u 0..1 through the keys (0 = wound up, 0.5 = straight ahead, 1 = end), a smooth curve through them all
 function strikePose(name, u, out) {
@@ -91,7 +92,7 @@ function swingPose(name, t, at, dur, from, rest, out, hard) {
     if (t < s0) { const u = clamp(t / Math.max(0.01, s0), 0, 1), k = u * u * (3 - 2 * u), p = w[4] + (((from[4] - w[4]) % TAU) + TAU) % TAU, b = Math.sin(Math.PI * u); poseMix(from, w, k, out); out[4] = p + (w[4] - p) * k; out[1] -= b * 0.42; out[2] -= b * 0.2; return out; }
     if (t > s1) { let k = clamp((t - s1) / Math.max(0.05, dur - s1), 0, 1); k = clamp((k - 0.25) / 0.75, 0, 1); const e = SWINGS.mill.s[3].slice(); e[4] += TAU; return poseMix(e, rest, k * k * (3 - 2 * k), out); }
   }
-  if (t < s0) { const k = clamp(t / Math.max(0.01, s0), 0, 1); poseMix(from, SWINGS[name].w, hard && s0 > 0.12 ? (k < 0.62 ? 0.94 * (1 - Math.pow(1 - k / 0.62, 2.6)) : 0.94 + 0.06 * (k - 0.62) / 0.38) : 1 - Math.pow(1 - k, 2.4), out);
+  if (t < s0) { const k = clamp(t / Math.max(0.01, s0), 0, 1); poseMix(from, SWINGS[name].w, hard && s0 > 0.12 ? (k < 0.68 ? 0.94 * windUp(k / 0.68) : 0.94 + 0.06 * (k - 0.68) / 0.32) : windUp(k), out); // (it gathers speed first: a heavy thing does not start at once)
     if (Math.abs(SWINGS[name].w[3] - from[3]) > 1.2) out[4] += Math.sin(Math.PI * Math.min(1, k * 1.4)) * 0.6; // a big turn goes up over the shoulder, not across the front
     return out; }
   if (t <= s1) return strikePose(name, (t - s0) / (s1 - s0), out);
@@ -100,8 +101,8 @@ function swingPose(name, t, at, dur, from, rest, out, hard) {
 }
 // The Guard Spin: the body turns once all the way round while the blade itself sweeps from right to left, so its point travels more than a full circle.
 // One clock (act.t) for the body, the blade, the blue streak behind it and who is hit when.
-const DASH_SPIN = { to: 0.62, r: 2.3 }; // Reaping Dash: how long the blade turns (and cuts), and how far it reaches
-const WHIRL = { from: 0.07, to: 0.38, dur: 0.44, r: 2.25, a0: -2.1 };
+const DASH_SPIN = { to: 0.62, r: 2.3, turns: 1 }; // Reaping Dash: how long the blade turns (and cuts), and how far it reaches
+const WHIRL = { from: 0.08, to: 0.5, dur: 0.58, r: 2.25, a0: -2.1 };
 const whirlK = (t) => clamp((t - WHIRL.from) / (WHIRL.to - WHIRL.from), 0, 1);
 const whirlTurn = (t) => { const k = whirlK(t); return 0.55 * k + 0.45 * k * k * (3 - 2 * k); };
 const _wp = [0, 0, 0, 0, 0, 0, 0, 0];
@@ -188,7 +189,7 @@ function sweepOne(f, a, sw, t0, t1) {
       if (G.damage(f, e, sw.dmg, sw.opts)) {
         G.fx.burst(spot, blocked ? 0xfff2c0 : 0xff7060, a.kind === 'heavy' ? 10 : 6, a.kind === 'heavy' ? 4.5 : 3);
         if (sw.onHit) sw.onHit(e);
-        f.catchT = Math.max(f.catchT || 0, a.kind === 'heavy' ? 0.07 : 0.04); // the blade bites for an instant
+        f._bite = Math.max(f._bite || 0, a.kind === 'heavy' ? 0.055 : 0.03); // the blade bites for an instant: it stops where it is, then goes on (it used to be put back in time: 2 m in one picture)
       }
       if (f.act !== a) return; // countered
     }

@@ -141,7 +141,7 @@ const EXTRA = {
   ],
   gaxe: [
     { name: 'Twin Spin', cd: 13, icon: '🔄', desc: 'Keep spinning with the axe swinging wildly for 1.5 s while you steer where you go: five turns, each one hits everyone within 3 m. You can roll out of it.', ai: { min: 0, max: 2.6 },
-      use: (f) => { G.fx.whirl(f, 2.3, 0.1, 1.2, 5, 0xff7a50); return abSwing(f, { anim: 'axSpin', hits: [0.24, 0.46, 0.68, 0.9, 1.12], dur: 1.34, moveMul: 1, free: true, range: 1.92, arc: 360, dmg: 58, grit: true, sound: 'heavySwing' }); } },
+      use: (f) => { G.fx.whirl(f, 2.3, 0.05, 1.2, AX_TURNS(5), 0xff7a50); return abSwing(f, { anim: 'axSpin', hits: [0.24, 0.46, 0.68, 0.9, 1.12], dur: 1.34, moveMul: 1, free: true, range: 1.92, arc: 360, dmg: 58, grit: true, sound: 'heavySwing' }); } },
     { name: 'Blood Frenzy', cd: 20, icon: '😡', desc: 'For 6 s: +20% damage and +20% speed.', ai: { min: 0, max: 7 },
       use: (f) => { f.addStatus('berserk', 6); haste(f, 1.2, 6); G.fx.ring(f.pos, 1.6, 0xff4030); Sfx3(f, 'ironwill'); return true; } },
     { name: "Executioner's Chop", cd: 12, icon: '⚰️', desc: 'Jump high into the air, up to 3.5 m forward, and slam the axe down on everyone within 2.2 m of where it lands. Against a target below 40% health it deals +50%.', ai: { min: 0, max: 4.5 },
@@ -240,7 +240,7 @@ const EXTRA = {
         const p = f.getAimGround(15);
         f.startAct({ kind: 'ability', dur: 0.5, anim: 'stabX', moveMul: 0.3, lockFace: true, range: 15, events: [{ at: 0.2, fn: () => {
           Sfx3At(p, 'voidcast');
-          zone(f, p, 4, 3, 0x5a20a0, 0.1, () => { for (const e of G.enemiesOf(f)) { const d = d2(e.pos, p); if (d < 4 && d > 0.4 && Phys.los(p, e.pos) && !e.has('defiant') && !e.has('tomb')) e.knock.addScaledVector(new V3(p.x - e.pos.x, 0, p.z - e.pos.z).normalize(), 2.2); } }, 0.3);
+          zone(f, p, 4, 3, 0x5a20a0, 0.1, () => { for (const e of G.enemiesOf(f)) { const d = d2(e.pos, p); if (d < 4 && d > 0.4 && Phys.los(p, e.pos) && !e.stands()) e.knock.addScaledVector(new V3(p.x - e.pos.x, 0, p.z - e.pos.z).normalize(), 2.2); } }, 0.3);
           G.later(3, () => { G.fx.explosion(new V3(p.x, p.y + 1, p.z), 4, 0x8040e0); Sfx3At(p, 'boom'); G.aoe(f, p, 4, 120, { unblockable: true, kind: 'magic' }); });
         } }] });
         return true;

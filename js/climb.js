@@ -2,7 +2,7 @@
 // Climbing. Space next to something with a flat top takes you onto it: low things are vaulted (thin ones you go right over),
 // taller ones are grabbed by the edge and climbed. A hit on the way up knocks you off.
 // A place you can stand on is an obstacle with `top` (the height your feet stand at, set in arenas.js and crags.js).
-const CLIMB = { reach: 0.75, vault: 1.6, max: 3.25, min: 0.4, cost: 15, step: 0.35, edge: 0.2, rise: 0.17 };
+const CLIMB = { reach: 0.75, vault: 1.6, max: 3.25, min: 0.4, step: 0.35, edge: 0.2, rise: 0.17 };
 
 // is (x, z) on top of this obstacle?
 const onTop = (o, x, z, pad) => o.t === 'c' ? Math.hypot(x - o.x, z - o.z) < o.r + pad : Math.abs(x - o.x) < o.hx + pad && Math.abs(z - o.z) < o.hz + pad;
@@ -35,8 +35,7 @@ Fighter.prototype.tryClimb = function (d) {
   if (!this.alive || this.has('stun') || this.reeling() || this.has('root') || this.has('stance') || this.has('down') || G.state !== 'fight') return false;
   if (this.act && !['light', 'swap'].includes(this.act.kind) && !this.landed() && !this.recovered()) return false;
   const v = d && d.lengthSq() > 0.01 ? d.clone().setY(0).normalize() : fwd(this.faceYaw), q = Phys.ledge(this, v); if (!q) return false;
-  const tall = !q.vault; if (tall && (this.stamina < CLIMB.cost || this.has('exhaust'))) return false;
-  if (tall) { this.stamina -= CLIMB.cost; this.staminaDelay = Math.max(this.staminaDelay, 0.5); }
+  const tall = !q.vault; // (free, like every way of moving but the roll: user, 2026-12-26)
   const p0 = this.pos.clone(), yaw = Math.atan2(q.nx, q.nz), dur = tall ? 0.42 + q.up * CLIMB.rise : 0.36 + q.up * 0.08, sm = (a, b, u) => { const k = clamp((u - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
   this.act = null; this.vy = 0; this.line.length = 0; this.faceYaw = yaw;
   this.startAct({ kind: 'climb', anim: tall ? 'climb' : 'vault', dur, moveMul: 0, lockFace: true, noStretch: true, events: [], up: q.up,

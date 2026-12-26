@@ -110,7 +110,7 @@ const NEW = {
   ],
   gaxe: [
     { name: 'Undertow', cd: 14, icon: '🌊', desc: 'One quick, low spin that drags everyone within 3.2 m in to your feet.', ai: { min: 1, max: 3.2 },
-      use: (f) => { G.fx.whirl(f, 3.2, 0.06, 0.34, 1, 0x7fd0ff, true); return abNova(f, { r: 3.2, dmg: 130, at: 0.22, dur: 0.48, anim: 'axSpin', color: 0x7fd0ff, sound: 'heavySwing', opts: { slow: { mul: 0.7, t: 2 } }, after: () => reelIn(f, 3.7, 1.5) }); } }
+      use: (f) => { G.fx.whirl(f, 3.2, 0.06, 0.52, 1, 0x7fd0ff, true); return abNova(f, { r: 3.2, dmg: 130, at: 0.22, dur: 0.48, anim: 'axSpin', color: 0x7fd0ff, sound: 'heavySwing', opts: { slow: { mul: 0.7, t: 2 } }, after: () => reelIn(f, 3.7, 1.5) }); } }
   ],
   hammer: [
     { name: 'Gavel Fall', cd: 14, icon: '⚖️', desc: 'The heaviest blow there is: a long wind-up, then 290 damage straight down in front of you. It follows the camera until it lands.', ai: { min: 0, max: 3 },

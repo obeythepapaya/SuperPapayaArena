@@ -127,15 +127,14 @@ Object.assign(Effects.prototype, {
       this.add(w, L, (e, q) => { const t = q * L - late; w.visible = t > 0; if (t <= 0) return; const x = clamp(t / RUN, 0, 1), end = clamp((t - RUN) / 0.16, 0, 1); U.R.value = Math.max(0.45, howlFront(t, r) - 0.45 * (1 - x)) + 0.25 * end; U.time.value = t + k; U.amp.value = 0.05 + 0.05 * x; U.power.value = strong * Math.min(1, t / 0.04) * (1 - 0.25 * x) * (1 - end); }, false);
     }
     // the floor: ripples running outward inside the exact area that gets hit
-    const LONG = RUN + N * GAP + 0.35, fm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { front: { value: 0 }, r: { value: r }, time: { value: 0 }, fade: { value: 1 }, half_: { value: a / 2 } },
+    const LONG = RUN + N * GAP + 0.35, fm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { front: { value: 0 }, r: { value: r }, time: { value: 0 }, fade: { value: 1 }, half_: { value: a / 2 }, yaw: { value: yaw - Math.PI / 2 } },
       vertexShader: 'varying vec2 q; void main() { q = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: `uniform float front, r, time, fade, half_; varying vec2 q;
-        void main() { float d = length(q), g = abs(atan(q.x, -q.y)); if (d > front) discard; float in_ = (half_ - g) * d;
+      fragmentShader: `uniform float front, r, time, fade, half_, yaw; varying vec2 q;
+        void main() { float d = length(q), g = abs(mod(atan(q.y, q.x) - yaw + 9.42477796, 6.28318531) - 3.14159265); if (d > front) discard; float in_ = (half_ - g) * d;
           float w = 0.5 + 0.5 * sin(d * 13.0 - time * 62.0 + 0.35 * sin(g * 30.0 + time * 40.0)), line = max(smoothstep(0.1, 0.03, in_), front >= r - 0.01 ? smoothstep(r - 0.14, r - 0.08, d) : smoothstep(front - 0.3, front, d));
           vec3 c = mix(vec3(0.13, 0.03, 0.32), vec3(0.72, 0.42, 1.0), pow(w, 2.5)); c = mix(c, vec3(0.93, 0.8, 1.0), line); gl_FragColor = vec4(c, max(0.42 + 0.4 * pow(w, 2.5), line * 0.9) * smoothstep(0.3, 0.9, d) * fade); }` });
     const floor = new THREE.Mesh(groundRing(pos, 0.3, r, 14, 30, yaw - Math.PI / 2 - a / 2, a), fm); floor.rotation.x = -Math.PI / 2; floor.position.set(pos.x, y + 0.06, pos.z); fm.uniforms.half_.value = a / 2;
-    // (the slice is already turned to the right side, so its angle is measured from its own middle)
-    fm.fragmentShader = fm.fragmentShader.replace('abs(atan(q.x, -q.y))', `abs(mod(atan(q.y, q.x) - ${(yaw - Math.PI / 2).toFixed(5)} + 9.42477796, 6.28318531) - 3.14159265)`);
+    // (the slice is already turned to the right side, so its angle is measured from its own middle: uniform yaw. It used to stand in the text of the shader, and every scream built a new one: 1/20 s)
     this.add(floor, LONG, (e, q) => { const t = q * LONG; fm.uniforms.front.value = howlFront(t, r); fm.uniforms.time.value = t; fm.uniforms.fade.value = Math.min(1, (1 - q) / 0.35); }, true);
     // grit shaken off the floor
     const grit = (n, s) => { for (let i = 0; i < n; i++) { const v = fwd(yaw + rand(-0.48, 0.48) * a), x = pos.x + v.x * s, z = pos.z + v.z * s; this.particle(new V3(x, Math.max(y, groundH(x, z)) + 0.05, z), new V3(v.x * rand(2, 5), rand(0.6, 1.8), v.z * rand(2, 5)), pick([0xc8a0ff, 0x9a60ff]), rand(0.03, 0.055), rand(0.25, 0.4), 6); } };

@@ -100,7 +100,7 @@ const Cloth = (() => {
       const x = lerp(x0, f.capeX[i] * (1 + d * 0.35), s) + Xd, y = y0 - Yd + (1 - s) * d * 0.06;
       P.set(x, y, lerp(z0, -K.z - 0.02 + f.capeX[i] * f.capeX[i] * 0.5, s) - Zd - Math.sin(ph - d * 5 + x * 4) * am * d * 2);
       if (d > 0.02) {
-        const W = f._press; if (W) { const ex = P.x - W.x, ey = P.y - W.y, al = Math.abs(ex * W.dx + ey * W.dy), ac = Math.abs(ex * W.dy - ey * W.dx), lim = W.z - Math.max(0, ac - W.w) * 1.1 - Math.max(0, al - W.half) * 1.6; if (P.z < lim) P.z = lim; } // (the weapon on the back holds the cloth down; stow.js)
+        const W = f._press; if (W) { const ex = P.x - W.x, ey = P.y - W.y, al = Math.abs(ex * W.dx + ey * W.dy), ac = Math.abs(ex * W.dy - ey * W.dx), lim = W.z + (W.k || 0) * clamp(ex * W.dx + ey * W.dy, -W.half, W.half) - Math.max(0, ac - W.w) * 1.1 - Math.max(0, al - W.half) * 1.6; if (P.z < lim) P.z = lim; } // (the weapon on the back holds the cloth down; stow.js)
         if (y > 0.9) P.z = Math.min(P.z, backAt(x, y) - K.off); out(P, Z1, ARMS, 0.012, 0.14);
         if (y < 1.16) { // over the skirt and the legs: those live below the turned upper body
           P.y -= WAIST; P.applyQuaternion(U).add(up); const R = reach(f, P.x, P.y, P.z); if (R && P.z < 0) { const need = Math.sqrt(Math.max(0, (R + 0.022) * (R + 0.022) - P.x * P.x)); if (-P.z < need) P.z = -need; } out(P, Z1, LEGS, 0.03, 0.3); P.sub(up).applyQuaternion(qi); P.y += WAIST;

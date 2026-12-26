@@ -213,7 +213,7 @@ art('gaxe:Lunging Cleave', { cd: 20, desc: 'Run up to 8 m with the axe trailing 
 ups('gaxe:Lunging Cleave',
   ['ax_trail', 'Run-up', '🏃', 'The farther you ran, the harder it hits: up to +40%.', { mul: (f) => 1 + 0.4 * clamp((f._ran || 0) / 7, 0, 1) }],
   ['ax_trail2', 'Hobble', '🐌', 'It slows by 40% for 3 s and makes enemies bleed for 15 a second (4 s).', { hit: (f, e) => { slowed(e, 40, 3); e.addStatus('bleed', 4, { dps: 15, src: f, acc: 0 }); } }]);
-art('gaxe:Twin Spin', { cd: 28, desc: 'Keep spinning with the axe swinging wildly for 1.5 s while you steer where you go: five turns, each hits everyone within 2.3 m for 55% damage. You can roll out of it.' });
+art('gaxe:Twin Spin', { cd: 28, desc: 'Keep spinning with the axe swinging wildly for 1.5 s while you steer where you go: five blows, each hits everyone within 2.3 m for 55% damage. You can roll out of it.' });
 ups('gaxe:Twin Spin', null, ['ax_turn2', 'Feed It', '♻️', 'Every hit takes 1 s off its cooldown.', { hit: (f, e, o, c) => cutOne(f, c.sk, 1) }]);
 art("gaxe:Executioner's Chop", { cd: 25, desc: 'Jump high, up to 3.5 m forward, and slam the axe down on everyone within 2.2 m of where it lands: 200% damage.',
   use: (f) => jumpSlam(f, { dur: 0.98, up: [0.1, 9.2], fall: 0.48, at: 0.55, dist: 3.5, range: 5, grit: up(f, 'ax_mercy2'), hit: () => {
@@ -229,7 +229,7 @@ ups('gaxe:Reaping Hook',
 ups('gaxe:Vortex', null, ['ax_crush2', 'Heavy Air', '🥀', 'Whoever is caught in the burst deals 10% less damage and takes 10% more for 5 s.', { hit: (f, e) => { e.addStatus('weaken', 5); rend(e, 10, 5); } }]);
 SK['gaxe:Vortex'].cd = 22;
 art('gaxe:Undertow', { cd: 20, desc: 'One quick, low spin that drags everyone within 2.4 m in to your feet: 110% damage.',
-  use: (f) => { G.fx.whirl(f, 2.4, 0.06, 0.34, 1, 0x7fd0ff, true); return abNova(f, { r: 2.4, dmg: pc('gaxe', 110), at: 0.22, dur: 0.6, anim: 'axSpin', color: 0x7fd0ff, sound: 'heavySwing', opts: { slow: { mul: 0.7, t: 2 } }, after: () => reelIn(f, 3, 1.5) }); } });
+  use: (f) => { G.fx.whirl(f, 2.4, 0.06, 0.52, 1, 0x7fd0ff, true); return abNova(f, { r: 2.4, dmg: pc('gaxe', 110), at: 0.22, dur: 0.6, anim: 'axSpin', color: 0x7fd0ff, sound: 'heavySwing', opts: { slow: { mul: 0.7, t: 2 } }, after: () => reelIn(f, 3, 1.5) }); } });
 ups('gaxe:Undertow', null, ['ax_deep2', 'Drink', '❤️', 'You heal 50 for every enemy it drags in.', { hit: (f) => G.heal(f, f, 50) }]);
 
 // ================================================ War hammer

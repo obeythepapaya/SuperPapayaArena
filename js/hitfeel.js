@@ -26,10 +26,24 @@ const Oomph = {
 
 // ---- a small mark on the crosshair: your blow, shot or spell has landed (a blade's mark is a little smaller). Gold for a headshot or critical hit, red ticks around it for a heavy blow, all red when it was the last one.
 // With it goes the knock above, the crosshair opens for a moment, and the bar of the one you hit jumps
+// Plays a small animation of the screen from its start again. (The usual way, asking the page for a size in between, makes the browser lay out the whole page on the spot: up to 14 ms in the middle of a fight.
+// Here the mark is taken off in this picture and put back in the next one.) go(element, its class or classes, how long it lasts in s, true = the element has no other classes)
+const Again = {
+  n: 0, line: [], on: new Map(),
+  put(el, cls, all) { if (all) el.className = cls; else el.classList.add(cls); }, off(el, cls, all) { if (all) el.className = ''; else el.classList.remove(cls); },
+  go(el, cls, s = 0.5, all = false) {
+    if (!el) return; const was = this.on.get(el); this.line = this.line.filter(x => x.el !== el);
+    if (was || (all ? el.className : el.classList.contains(cls))) { this.off(el, was ? was.cls : cls, all); this.on.delete(el); this.line.push({ el, cls, s, all, n: this.n }); } else { this.put(el, cls, all); this.on.set(el, { cls, all, t: s }); }
+  },
+  update(dt) {
+    this.n++; if (this.line.length) this.line = this.line.filter(x => { if (x.n > this.n - 2) return true; this.put(x.el, x.cls, x.all); this.on.set(x.el, { cls: x.cls, all: x.all, t: x.s }); return false; });
+    for (const [el, o] of this.on) if ((o.t -= dt) < 0) { this.off(el, o.cls, o.all); this.on.delete(el); }
+  }
+};
 const HIT = { FAR: 1, QUIET: 2, CRIT: 4, KILL: 8, BIG: 16, SHIELD: 32 };
 G.hitmarker = (n = 0, tgt) => {
-  if (!(n & HIT.SHIELD)) Confirm.hit(n); const el = tgt && !(n & HIT.QUIET) && $('pl_' + tgt.id); if (el) { el.classList.remove('struck'); void el.offsetWidth; el.classList.add('struck'); }
-  const c = $('cross'); c.classList.remove('hit'); void c.offsetWidth; c.classList.add('hit'); const h = $('hitmark'); h.className = ''; void h.offsetWidth; h.className = 'on' + (n & HIT.FAR ? ' far' : '') + (n & HIT.BIG ? ' big' : '') + (n & HIT.SHIELD ? ' shield' : '') + (n & HIT.KILL ? ' kill' : n & HIT.CRIT ? ' crit' : ''); };
+  if (!(n & HIT.SHIELD)) Confirm.hit(n); const el = tgt && !(n & HIT.QUIET) && $('pl_' + tgt.id); if (el) Again.go(el, 'struck', 0.25);
+  Again.go($('cross'), 'hit', 0.2); Again.go($('hitmark'), 'on' + (n & HIT.FAR ? ' far' : '') + (n & HIT.BIG ? ' big' : '') + (n & HIT.SHIELD ? ' shield' : '') + (n & HIT.KILL ? ' kill' : n & HIT.CRIT ? ' crit' : ''), 0.4, true); };
 
 // ---- damage numbers: only yours (what you deal, and what happens to you), in a stack to the right of the enemy's health bar; the newest is beside the bar and pushes the older ones up.
 // Your own (damage taken, your dodges and blocks) stand to the left of you.
@@ -56,7 +70,9 @@ const Nums = {
     }
   },
   // where the bar sits inside the plate (its own size, before it is scaled)
-  bar(f) { const el = $('pl_' + f.id), c = el && el.offsetHeight ? el.querySelector('.plBar') : null; if (c) f._bar = { w: el.offsetWidth, h: el.offsetHeight, y: el.querySelector('.plCol').offsetTop + c.offsetTop + c.offsetHeight / 2 }; return f._bar || { w: 129, h: 66, y: 22 }; }
+  // (measured only when something in the plate can have changed its size: asking every picture made the browser lay out the page every picture)
+  bar(f) { const el = $('pl_' + f.id); if (!el || el.style.display === 'none') return f._bar || { w: 129, h: 66, y: 22 }; const st = el._st || (el._st = el.querySelector('.plSt')), key = (st ? st.childElementCount : 0) + '|' + innerWidth + '|' + innerHeight, B = el._bars || (el._bars = {}); if (B[key]) return f._bar = B[key];
+    const c = el.offsetHeight ? el.querySelector('.plBar') : null; if (c) f._bar = B[key] = { w: el.offsetWidth, h: el.offsetHeight, y: el.querySelector('.plCol').offsetTop + c.offsetTop + c.offsetHeight / 2 }; return f._bar || { w: 129, h: 66, y: 22 }; }
 };
 
 // ---- the ice block of the ice gauntlet shows how much it still holds, to the one inside and to everybody else
@@ -69,7 +85,7 @@ const IceBars = {
       const s = f.alive && f.has('tomb') && f.st.tomb; if (!s || !s.n) continue;
       let e = this.els.get(f); if (!e) { e = document.createElement('div'); e.className = 'iceBar'; e.innerHTML = '<i></i><b></b>'; $('floats').appendChild(e); this.els.set(f, e); }
       const d = camera.position.distanceTo(f.pos), p = d > 48 ? null : screenOf(new V3(f.pos.x, f.pos.y + 2.35 * MODEL_S, f.pos.z)); e.style.display = p ? '' : 'none'; if (!p) continue;
-      const left = Math.ceil(SHELL_HP * s.n / 100); if (e._n !== left) { if (e._n > left) { e.classList.remove('hit'); void e.offsetWidth; e.classList.add('hit'); } e._n = left; e.firstChild.style.width = s.n + '%'; e.lastChild.textContent = `${left} / ${SHELL_HP}`; }
+      const left = Math.ceil(SHELL_HP * s.n / 100); if (e._n !== left) { if (e._n > left) Again.go(e, 'hit', 0.4); e._n = left; e.firstChild.style.width = s.n + '%'; e.lastChild.textContent = `${left} / ${SHELL_HP}`; }
       e.style.transform = `translate(${p.x.toFixed(1)}px, ${(p.y + 5).toFixed(1)}px) scale(${Math.max(0.8, plateScale(f)).toFixed(3)}) translate(-50%, 0)`;
     }
   }
@@ -87,7 +103,7 @@ const Faces = {
       const f = x.f, up = f.alive, hp = up ? Math.ceil(f.hp / f.maxHp * 50) * 2 : 0;
       if (x.w !== f.wid) { x.w = f.wid; x.d.firstChild.innerHTML = wIc(f.wid); } if (x.hp !== hp) { x.hp = hp; x.d.style.setProperty('--hp', hp + '%'); }
       if (x.dead === !up) continue; x.dead = !up; x.d.classList.toggle('dead', !up);
-      if (!up && x.up && G.state === 'fight' && !G.ffa && !G.war && f !== G.player && f.team === G.player.team) { const m = $('mateMsg'); m.textContent = f.name + ' is down'; m.className = ''; void m.offsetWidth; m.className = 'on'; Confirm.play('mateDown'); }
+      if (!up && x.up && G.state === 'fight' && !G.ffa && !G.war && f !== G.player && f.team === G.player.team) { const m = $('mateMsg'); m.textContent = f.name + ' is down'; Again.go(m, 'on', 2.5, true); Confirm.play('mateDown'); }
       x.up = up;
     }
   }
