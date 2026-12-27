@@ -106,9 +106,9 @@ WEAPONS.hammer = {
 // ============================== GREAT AXE ==============================
 // The end of Lunging Cleave: a diagonal chop, down from the right shoulder, as soon as somebody is in reach (or at the end of the run)
 function cleave(f) {
-  const sk = f.act && f.act.sk;
+  const sk = f.act && f.act.sk, glow = f.act && f.act.glow;
   abSwing(f, { anim: 'cleave', wind: 0.19, dur: 0.72, range: 3.2, arc: 130, wide: [0.7, 0.7], lunge: 0.5, dmg: pc('gaxe', 120), grit: true, sound: 'heavySwing', opts: { stagger: true } });
-  if (f.act) f.act.sk = sk;
+  if (f.act) { f.act.sk = sk; f.act.glow = glow; }
 }
 // The gravity ball: flies to where you aimed and hangs there. p = its middle
 const GRAV = { r: 3.5, far: 16, low: 1.5, speed: 24, inside: 3.6, life: 7 }; // (inside = how long somebody has to be in it before it bursts, life = at the latest)

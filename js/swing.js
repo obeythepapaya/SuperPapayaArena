@@ -26,12 +26,16 @@ const SWINGS = {
   spA: { w: [-0.28, 1.14, -0.32, 0.05, 0.03, 0, -0.95, -0.02], s: [[-0.24, 1.19, 0.05, 0.03, 0.02, 0, -0.35, 0.1], [-0.16, 1.24, 0.5, 0, 0.01, 0, 0.42, 0.24], [-0.12, 1.25, 0.72, 0, 0, 0, 0.8, 0.32], [-0.13, 1.25, 0.66, 0, 0, 0, 0.74, 0.3]] },
   spB: { w: [-0.3, 1.42, -0.24, 0.1, -0.08, 0, -0.9, -0.08], s: [[-0.26, 1.41, 0.05, 0.05, -0.05, 0, -0.35, 0.06], [-0.18, 1.35, 0.5, 0, -0.03, 0, 0.4, 0.22], [-0.13, 1.29, 0.72, 0, -0.04, 0, 0.78, 0.36], [-0.14, 1.27, 0.66, 0, -0.05, 0, 0.72, 0.34]] },
   spC: { w: [-0.3, 1.04, -0.38, 0.05, 0.05, 0, -1.1, 0.04], s: [[-0.24, 1.1, 0.04, 0.03, 0.04, 0, -0.4, 0.16], [-0.16, 1.18, 0.52, 0, 0.03, 0, 0.5, 0.32], [-0.11, 1.21, 0.75, 0, 0.02, 0, 0.92, 0.44], [-0.12, 1.21, 0.69, 0, 0.02, 0, 0.86, 0.42]] },
+  // the great axe's first two, with the whole body (user, 2026-12-27; bodyswing.js): the head is heavy, so it is hauled round from far behind one hip to far behind the other
+  axA: { w: [-0.38, 1.46, -0.08, -2.3, 0.55, 0, -1.35, 0], s: [[-0.3, 1.32, 0.34, -1.12, 0.16, 0, -0.65, 0.12], [-0.04, 1.18, 0.46, 0, -0.07, 0, 0.15, 0.22], [0.22, 1.18, 0.43, 1.12, -0.08, 0, 0.78, 0.26], [0.37, 1.26, 0.26, 2.0, 0.05, 0, 1.12, 0.22]] },
+  axB: { w: [0.3, 1.2, 0.12, 2.2, 0.08, 0, 1.18, 0.2], s: [[0.13, 1.18, 0.4, 1.08, 0, 0, 0.55, 0.2], [-0.08, 1.21, 0.46, 0, -0.03, 0, -0.1, 0.16], [-0.28, 1.28, 0.34, -1.12, 0.06, 0, -0.78, 0.08], [-0.38, 1.36, 0.07, -2.0, 0.26, 0, -1.15, 0]] },
   // reaching out with the axe at full arm's length, then raking it back past the hip
   reap: { w: [-0.3, 1.12, -0.16, 0.16, 0.2, 0, -0.5, 0.1], s: [[-0.22, 0.98, 0.34, 0.08, -0.22, 0, -0.1, 0.34], [-0.1, 0.8, 0.74, 0, -0.27, 0, 0.42, 0.5], [-0.18, 0.84, 0.4, -0.04, -0.36, 0, 0.05, 0.3], [-0.3, 0.96, -0.02, -0.1, -0.36, 0, -0.42, 0.06]] },
   // a slap shot: drawn back behind the shoulder, the head skims the ground in front of the feet and flies up on the other side
   puck: { w: [-0.36, 1.26, -0.16, -2.3, 0.5, 0, -0.85, 0.04], s: [[-0.3, 1.02, 0.26, -1.25, -0.55, 0, -0.45, 0.3], [-0.08, 0.98, 0.48, 0, -0.64, 0, 0.1, 0.38], [0.16, 1.2, 0.42, 1.0, -0.05, 0, 0.55, 0.16], [0.26, 1.5, 0.18, 1.7, 0.6, 0, 0.85, -0.02]] },
   // one hand
-  rise1: { w: [-0.48, 0.96, -0.02, -0.7, -0.75, 0, -0.55, 0.28], s: [[-0.38, 1.06, 0.34, -0.32, -0.35, 0, -0.25, 0.22], [-0.2, 1.36, 0.54, 0, 0.3, 0, 0.15, 0.08], [-0.1, 1.68, 0.42, 0.2, 1.1, 0, 0.4, -0.06], [-0.08, 1.86, 0.18, 0.3, 1.8, 0, 0.5, -0.12]] },
+  rise1: { w: [-0.48, 0.96, -0.02, -0.7, -0.75, 0, -0.55, 0.28], s: [[-0.38, 1.06, 0.34, -0.32, -0.35, 0, -0.25, 0.22], [-0.2, 1.36, 0.54, 0, 0.3, 0, 0.15, 0.08], [-0.1, 1.68, 0.42, 0.2, 1.1, 0, 0.4, -0.06], [-0.08, 1.86, 0.18, 0.3, 1.8, 0, 0.5, -0.12]],
+    f: [-0.42, 1.7, 0, -0.35, 2.3, 0, -0.35, -0.04] },
   slash: { w: [-0.46, 1.72, -0.06, -1.5, 1.15, 0, -0.6, -0.04], s: [[-0.4, 1.58, 0.28, -0.9, 0.6, 0, -0.3, 0.06], [-0.1, 1.3, 0.52, 0, 0, 0, 0.15, 0.16], [0.16, 1.1, 0.42, 1.1, -0.42, 0, 0.5, 0.16], [0.24, 1.04, 0.24, 1.8, -0.5, 0, 0.65, 0.1]] },
   slash2: { w: [0.2, 1.46, 0.22, 2.2, 0.3, 0, 0.65, 0], s: [[0.08, 1.42, 0.42, 1.2, 0.12, 0, 0.35, 0.06], [-0.18, 1.34, 0.54, 0, 0, 0, -0.05, 0.12], [-0.44, 1.3, 0.36, -1.1, 0, 0, -0.45, 0.08], [-0.54, 1.28, 0.14, -1.8, 0.1, 0, -0.6, 0.03]] },
   // the hatchet's four light attacks, with the whole body (user, 2026-12-27; bodyswing.js): down across from high behind the right shoulder to the left hip; backhand up again from there; flat and low through the middle; and down from overhead, the chest going after it
@@ -44,6 +48,8 @@ const SWINGS = {
   mill: { w: [-0.4, 1.78, -0.16, -0.12, -3.98, 0, -0.5, -0.14], s: [[-0.32, 1.9, 0.16, -0.08, -4.78, 0, -0.25, 0.02], [-0.22, 1.52, 0.5, 0, -5.86, 0, 0.1, 0.2], [-0.16, 1.12, 0.5, 0.04, -6.75, 0, 0.35, 0.34], [-0.16, 0.98, 0.38, 0.06, -7.25, 0, 0.42, 0.38]] },
   thrust: { w: [-0.42, 1.24, -0.16, 0.12, 0.02, 0, -0.65, -0.04], s: [[-0.34, 1.3, 0.16, 0.06, 0.02, 0, -0.2, 0.06], [-0.2, 1.36, 0.5, 0, 0, 0, 0.35, 0.18], [-0.14, 1.36, 0.6, 0, 0, 0, 0.55, 0.24], [-0.15, 1.36, 0.58, 0, 0, 0, 0.5, 0.22]] }
 };
+// sword and shield: the hatchet's first two cuts and its overhead one, under a body of their own (the shield stays in front; bodyswing.js)
+{ const up = (n, a, b) => { const K = SWINGS[n], s = K.s.map(q => q.slice()); s[2][4] = a; s[3][4] = b; s[2][1] += 0.05; s[3][1] += 0.08; return { w: K.w, s }; }; SWINGS.snA = up('haA', -0.24, -0.2); SWINGS.snB = SWINGS.haB; SWINGS.axC = SWINGS.gsC; SWINGS.hmA = SWINGS.axA; SWINGS.hmB = SWINGS.gsC; SWINGS.snC = up('haD', -0.36, -0.5); } // (a sword is longer: it ends higher, or its point drags through the floor)
 const SWING_ALT = { sweep: 'sweep2', sweep2: 'sweep', slash: 'slash2', slash2: 'slash', stabR: 'stabL', stabL: 'stabR' };
 const SWING_MULTI_SKIP = ['spin', 'shoot', 'cast', 'throw', 'dash', 'roll', 'wheel', 'lowspin', 'axSpin', 'dashspin', 'plant'];
 // How far from the middle of the body the end of the swing reaches (m): 10 to 20 cm past the metal as it is drawn (measured, dev/reach.js; user, 2026-12-25: hits have to fit the size of the weapon), and the trail is drawn to it.
@@ -190,7 +196,7 @@ function sweepOne(f, a, sw, t0, t1) {
   const [s0, s1] = swingWindow(sw.at, sw.cut), from = Math.max(t0, s0), to = Math.min(t1, s1);
   if (to < from || t0 > s1 || t1 < s0) return;
   const n = Math.max(1, Math.ceil((to - from) / 0.004)), reach = sw.reach || MELEE[f.wid].reach;
-  const pad = name === 'sweep' || name === 'sweep2' || name === 'gsA' || name === 'gsB' || name === 'slash' || name === 'slash2' || name === 'haA' || name === 'haB' || name === 'haC' ? 0.08 : 0.15; // narrow moves get a bit more
+  const pad = name === 'sweep' || name === 'sweep2' || name === 'gsA' || name === 'gsB' || name === 'slash' || name === 'slash2' || name === 'haA' || name === 'haB' || name === 'haC' || name === 'snA' || name === 'snB' || name === 'axA' || name === 'axB' || name === 'hmA' ? 0.08 : 0.15; // narrow moves get a bit more
   const near = G.targets(f).filter(e => !sw.hit.has(e) && d2(e.pos, f.pos) < reach + 1.6);
   for (let i = 0; i <= n && near.length; i++) {
     const t = from + (to - from) * i / n, k = t1 > t0 ? clamp((t - t0) / (t1 - t0), 0, 1) : 1;

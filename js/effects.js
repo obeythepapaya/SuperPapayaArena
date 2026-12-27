@@ -117,10 +117,10 @@ class Effects {
     if (an === 'stabX') { this.thrust(f, range, color, heavy, 1); return this.thrust(f, range, color, heavy, -1); }
     let tilt = 0, dir = 1, y = 1.05, r = range;
     if (arc >= 300 || an === 'spin') { tilt = 0; y = 0.85; dir = alt ? -1 : 1; arc = 360; }
-    else if (an === 'slash' || an === 'haA') { tilt = alt ? -0.45 : 0.45; dir = alt ? -1 : 1; }
-    else if (an === 'slash2' || an === 'haB') { tilt = alt ? 0.4 : -0.4; dir = alt ? 1 : -1; }
-    else if (an === 'chop' || an === 'haD' || an === 'gsC' || an === 'leap' || an === 'drop' || an === 'cast2') { tilt = Math.PI / 2; dir = 1; y = 1.25; r = Math.min(range, 2.4); arc = Math.max(arc, 110); }
-    else if (an === 'sweep' || an === 'haC' || an === 'gsA' || an === 'gsB') { tilt = 0.08; y = 0.5; dir = alt ? 1 : -1; }
+    else if (an === 'slash' || an === 'haA' || an === 'snA') { tilt = alt ? -0.45 : 0.45; dir = alt ? -1 : 1; }
+    else if (an === 'slash2' || an === 'haB' || an === 'snB') { tilt = alt ? 0.4 : -0.4; dir = alt ? 1 : -1; }
+    else if (an === 'chop' || an === 'hmB' || an === 'axC' || an === 'haD' || an === 'snC' || an === 'gsC' || an === 'leap' || an === 'drop' || an === 'cast2') { tilt = Math.PI / 2; dir = 1; y = 1.25; r = Math.min(range, 2.4); arc = Math.max(arc, 110); }
+    else if (an === 'sweep' || an === 'hmA' || an === 'axA' || an === 'axB' || an === 'haC' || an === 'gsA' || an === 'gsB') { tilt = 0.08; y = 0.5; dir = alt ? 1 : -1; }
     else if (an === 'shswipe') { this.arcSweep(f, range, 150, 0xffd890, 0.12, -1, 1.25, true); tilt = 0.12; dir = -1; y = 1.05; arc = 130; }
     else if (an === 'parry' || an === 'bash') { tilt = 0.2; dir = -1; }
     this.arcSweep(f, r, arc, color || 0xffffff, tilt, dir, y, heavy);

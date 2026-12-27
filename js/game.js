@@ -193,6 +193,7 @@ G.kill = (tgt, src, noPoint) => {
   Sfx3(tgt, 'death');
   G.fx.burst(tgt.chest(), tgt.beast ? 0xff7a2a : TEAM_COLORS[tgt.team], 18, 5);
   G.feed(src, tgt); Tree.kill(src, tgt);
+  if (G.warm) { if (src && src.team !== tgt.team) G.scores[src.team]++; if (tgt === G.player) { G.specIdx = 0; G.msg('YOU DIED', `Back in ${WARM_BACK} s`, 2.5); } return; }
   if (G.war) { if (!noPoint) Cinder.point(src, tgt); if (tgt === G.player) { G.specIdx = 0; G.msg('YOU DIED', `Back at your camp in ${WAR.respawn} s`, 3); } return; }
   if (tgt === G.player) { G.specIdx = 0; G.msg('YOU DIED', G.ffa ? 'Spectating · click for the next fighter' : 'Spectating your team', 2.5); }
 };
@@ -588,18 +589,19 @@ function setupMenu() {
   $('gearBack').onclick = () => { if (G.world) return resume(); if (G.state === 'matchEnd') { $('menu').classList.add('hidden'); $('endScreen').classList.remove('hidden'); return; } if (Net.q || Net.looking) return showPage('pgQueue'); G.quickPick = 0; if (G.warPick) Net.leave(); G.warPick = false; showPage(Net.active ? 'pgOnline' : 'pgHome'); };
   $('mpGear').onclick = () => showPage('pgGear');
   $('mpStartBtn').onclick = () => { Sfx.init(); if (!Net.isHost) return; if (G.teamSize === 3 && $('mpFill').checked) Net.findForLobby(); else startMatch(); };
-  $('rematchBtn').onclick = () => { Sfx.init(); if (Net.isClient) return; startMatch(); };
+  $('rematchBtn').onclick = () => { Sfx.init(); if (Net.isClient) return; G.soloQuick = G.soloMatch || 0; startMatch(); G.soloQuick = 0; }; // (a duel or 3v3 against bots stays one)
   $('menuBtn').onclick = () => { if (!Net.q) return toMenu(); $('endScreen').classList.add('hidden'); $('menu').classList.remove('hidden'); showPage('pgGear'); }; // (after a quick match the next one starts by itself)
   $('giveUp').onclick = () => { resume(); if (Net.isClient) Net.giveUp(); else G.giveUp(G.player); };
-  $('quitBtn').onclick = () => { if (Net.isClient || G.world || Net.q) Net.leave(); toMenu(); };
+  $('quitBtn').onclick = () => { if (G.warm) Net.noAuto = true; /* (back to the search screen, the search goes on) */ else if (Net.isClient || G.world || Net.q || Net.looking) Net.leave(); toMenu(); };
   $('resumeBtn').onclick = () => resume();
   Opt.init(); Net.setupMenu();
   showPage('pgHome');
 }
 function toMenu() {
+  const warm = G.warm; G.warm = 0;
   GameChat.close(); HoldCast.stop(); const w = G.world; G.world = G.warPick = G.empty = false; showBoard(false);
-  const k = G.quickPick; if (!Net.q) G.quickPick = 0; showPage(Net.q ? 'pgQueue' : Net.active ? 'pgOnline' : w || k || G.practice === undefined ? 'pgHome' : (G.step = 'bots', 'pgGear'));
-  G.netPaused = false; if (Net.isHost && G.state !== 'menu') Net.backToLobby();
+  const k = G.quickPick; if (!Net.q && !Net.looking) G.quickPick = 0; showPage(Net.q || Net.looking ? 'pgQueue' : Net.active ? 'pgOnline' : w || k || G.practice === undefined ? 'pgHome' : (G.step = 'bots', 'pgGear'));
+  G.netPaused = false; if (Net.isHost && G.state !== 'menu' && !warm) Net.backToLobby();
   clearArena(); for (const f of G.fighters) dropFighter(f); G.fighters = []; G.player = null;
   G.state = 'menu'; Music.start(); $('menu').classList.remove('hidden'); $('hud').classList.add('hidden'); $('endScreen').classList.add('hidden'); $('pause').classList.add('hidden');
   if (document.pointerLockElement) document.exitPointerLock();
@@ -631,9 +633,10 @@ function newWar() {
   for (const f of G.fighters) { f.stats = { kills: 0, deaths: 0, assists: 0, dmg: 0, heal: 0 }; f.hurtBy = {}; }
   G.scores = [0, 0]; startRound();
 }
+const WARM_BACK = 3; // (s until you are back in a warm-up)
 function respawn(f) {
   if (G.world) f = Net.regear(f);
-  const s = G.map.spawns(campOf(f.team), Math.floor(Math.random() * 10)); f.reset(s.p, s.yaw); f.safeT = G.time + WAR.safe; if (f.ctrl) f.ctrl.reset();
+  const s = G.map.spawns(campOf(f.team), Math.floor(Math.random() * (G.warm ? 3 : 10))); f.reset(s.p, s.yaw); f.safeT = G.time + WAR.safe; if (f.ctrl) f.ctrl.reset();
   if (f === G.player) { G.camYaw = s.yaw; G.camPitch = 0.22; G.playerTarget = null; mouse.l = false; }
 }
 function endWar() {
@@ -641,11 +644,12 @@ function endWar() {
   G.state = 'roundEnd'; G.stateT = 4; if (Net.isHost) Net.roundEnd(w, why); showRoundEnd(w, why);
 }
 function startMatch() {
+  G.warm = G.warmNext || 0; G.warmNext = 0; if (G.warm) G.netPaused = false; $('pause').classList.add('hidden'); // (G.warm = 1 or 3: a warm-up while the search goes on, net.js)
   Purse.reset();
   for (const f of G.fighters) dropFighter(f);
   G.fighters = [];
   const names = shuffle(BOT_NAMES.slice());
-  const quick = Net.q ? Net.q.mode : G.soloQuick || 0, n = G.world ? WAR.size : quick || G.teamSize; G.flip = false;
+  const quick = G.warm || (Net.q ? Net.q.mode : G.soloQuick || 0), n = G.world ? WAR.size : quick || G.teamSize; G.flip = false; G.soloMatch = Net.q ? 0 : quick;
   G.practice = n === 0; G.noCds = false; G.dpsLog = []; G.dpsTotal = 0;
   G.ffa = n === 8; // free-for-all: 8 fighters, everyone on their own
   G.war = n === WAR.size; G.map = useMap(scene, G.war ? 'war' : quick ? 'temple' : G.mapPick || 'temple');
@@ -737,6 +741,7 @@ function startRound() {
   G.roundTime = G.war ? warTime() : G.ROUND_LEN; G.state = 'countdown'; G.stateT = 3.5; G.lastTick = 4;
   if (G.practice) { G.camYaw = 0; G.msg('PRACTICE', 'Nothing here hurts you, not even the beast · hit the Cooldown Dummy in the blue light on your right to turn cooldowns off, or the Switch Weapons bot in the gold light on your left to try every weapon · Esc to leave', 3.4); }
   else if (G.war) G.msg(warName(), warRules(), 3.4);
+  else if (G.warm) { G.stateT = 2; G.lastTick = 0; G.msg('WARM-UP', 'Nothing counts, you come back when you fall · the match starts when everyone is here', 3); }
   else G.msg('ROUND ' + G.round, G.ffa ? `Free for all · last one standing · first to ${G.WIN_ROUNDS}` : `${G.scores[0]} - ${G.scores[1]}  ·  first to ${G.WIN_ROUNDS}`, 3.4);
   if (Net.isHost) Net.roundStart();
 }
@@ -792,10 +797,11 @@ function showRoundEnd(winner, why) {
   G.lastWin = winner === mine ? 'Your team won' : winner >= 0 ? 'The enemy team won' : 'A draw';
   setTimeout(() => { if (G.state === 'roundEnd') { $('board').classList.add('low'); showBoard(true); } }, 900); // the numbers so far, until the next round
 }
+function endButtons() { $('rematchBtn').style.display = Net.isClient || Net.q ? 'none' : ''; $('endWait').style.display = Net.isClient || Net.q ? '' : 'none'; $('endLeave').style.display = Net.q ? '' : 'none'; $('endWait').textContent = 'Waiting for the host to start the next match…'; }
 function endMatch() {
   GameChat.close(); HoldCast.stop(); G.state = 'matchEnd'; G.netPaused = false; showBoard(false); $('pause').classList.add('hidden');
   if (Net.isHost) Net.matchEnd();
-  $('rematchBtn').style.display = Net.isClient || Net.q ? 'none' : ''; $('endWait').style.display = Net.isClient || Net.q ? '' : 'none'; $('endLeave').style.display = Net.q ? '' : 'none'; $('endWait').textContent = 'Waiting for the host to start the next match…';
+  endButtons();
   if (document.pointerLockElement) document.exitPointerLock();
   const mine = G.player ? G.player.team : 0, top = Math.max(...G.scores.filter((s, t) => t !== mine), 0);
   const won = G.scores[mine] > top;
@@ -822,7 +828,7 @@ const HEAVY = { from: 0.22, full: 0.82 }; // how long the button is held (s): fr
 const keys = {}; const mouse = { l: false, r: false, lDown: 0, lAt: 0, again: false };
 function lockPointer() { const c = renderer.domElement; if (c.requestPointerLock) { try { const r = c.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (e) { } } }
 function playing() { return G.state === 'fight' || G.state === 'countdown' || G.state === 'roundEnd'; }
-function pause() { if (!playing() || G.netPaused) return; mouse.r = false; if (Net.active || G.world) { G.netPaused = true; $('warGear').style.display = G.world ? '' : 'none'; $('giveUp').style.display = emptyWar() ? '' : 'none'; $('pause').classList.remove('hidden'); mouse.l = mouse.r = false; for (const k in keys) keys[k] = false; return; } G.prevState = G.state; G.state = 'paused'; $('warGear').style.display = 'none'; $('pause').classList.remove('hidden'); mouse.l = mouse.r = false; for (const k in keys) keys[k] = false; }
+function pause() { if (!playing() || G.netPaused) return; $('quitBtn').textContent = G.warm ? 'Back to the search' : 'Leave match'; mouse.r = false; if (Net.active || G.world) { G.netPaused = true; $('warGear').style.display = G.world ? '' : 'none'; $('giveUp').style.display = emptyWar() ? '' : 'none'; $('pause').classList.remove('hidden'); mouse.l = mouse.r = false; for (const k in keys) keys[k] = false; return; } G.prevState = G.state; G.state = 'paused'; $('warGear').style.display = 'none'; $('pause').classList.remove('hidden'); mouse.l = mouse.r = false; for (const k in keys) keys[k] = false; }
 function resume() { if (G.netPaused) { G.netPaused = false; if (G.world) { $('menu').classList.add('hidden'); Net.applyGear(); } $('pause').classList.add('hidden'); lockPointer(); return; } if (G.state !== 'paused') return; G.state = G.prevState; $('pause').classList.add('hidden'); lockPointer(); }
 // Chat during an online match: Enter opens the box, Enter sends (or closes it when empty), Esc or a click goes back to the fight.
 // You can still look around while typing; your keys only write. Lines fade after a while and come back when the box is open.
@@ -1315,12 +1321,12 @@ function updateHud(dt) {
   updateTargetFrame(f);
   // timer & score
   const t = Math.max(0, Math.ceil(G.roundTime));
-  $('timer').textContent = G.practice || emptyWar() ? '∞' : `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
+  $('timer').textContent = G.practice || G.warm || emptyWar() ? '∞' : `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
   if (G.practice) { const now = G.time; G.dpsLog = G.dpsLog.filter(x => now - x.t < 5); const s = G.dpsLog.reduce((a, x) => a + x.d, 0); const span = G.dpsLog.length ? Math.max(1, now - G.dpsLog[0].t) : 1; $('dps').innerHTML = `<b>DPS</b> ${Math.round(s / span)} · <b>last hit</b> ${G.lastHitDmg || 0} · <b>total</b> ${Math.round(G.dpsTotal)} <span class="rs">(T resets)</span>`; }
   $('timer').classList.toggle('low', t <= 20 && G.state === 'fight');
   if (G.ffa) { const mine = f.team; $('sBlue').textContent = G.scores[mine] || 0; $('sRed').textContent = Math.max(0, ...G.scores.filter((s, t) => t !== mine)); }
   else { $('sBlue').textContent = G.scores[0]; $('sRed').textContent = G.scores[1]; }
-  $('roundNum').textContent = G.world && G.state === 'roundEnd' ? `NEXT WAR IN ${Math.max(0, Math.ceil(G.stateT))}` : emptyWar() ? (n => n > 1 ? n + ' PLAYERS HERE' : 'WAITING FOR PLAYERS')(G.fighters.filter(x => x.human).length) : G.war ? 'FIRST TO ' + warGoal() : 'ROUND ' + G.round; if (G.world && G.state === 'roundEnd' && $('bdT')) $('bdT').textContent = Math.max(0, Math.ceil(G.stateT));
+  $('roundNum').textContent = G.world && G.state === 'roundEnd' ? `NEXT WAR IN ${Math.max(0, Math.ceil(G.stateT))}` : emptyWar() ? (n => n > 1 ? n + ' PLAYERS HERE' : 'WAITING FOR PLAYERS')(G.fighters.filter(x => x.human).length) : G.war ? 'FIRST TO ' + warGoal() : G.warm ? 'WARM-UP' : 'ROUND ' + G.round; if (G.world && G.state === 'roundEnd' && $('bdT')) $('bdT').textContent = Math.max(0, Math.ceil(G.stateT));
   // nameplates
   for (const e of G.fighters) {
     if (e === G.player || e.gone) continue;
@@ -1411,7 +1417,7 @@ function update(dt) {
   if (G.state === 'fight') {
     playerControl(dt);
     for (const f of G.fighters) if (f.ctrl) f.ctrl.update(dt);
-    if (!G.practice) G.roundTime -= dt;
+    if (G.warm) { /* no clock */ } else if (!G.practice) G.roundTime -= dt;
     else { const pl = G.player; if (pl.potions < 3 && pl.potionCd <= 0) pl.potions = 3; if (pl.hp < pl.maxHp * 0.3) pl.hp = pl.maxHp; if (G.noCds) G.noCooldowns(pl); }
   } else if (G.player) { G.player.moveDir.set(0, 0, 0); for (const f of G.fighters) { f.moveDir.set(0, 0, 0); f.rmb = false; } }
   for (const f of G.fighters) if (!f.gone) f.update(dt);
@@ -1419,7 +1425,8 @@ function update(dt) {
   for (let i = G.timers.length - 1; i >= 0; i--) { const t = G.timers[i]; if (t.round !== G.roundId) { G.timers.splice(i, 1); continue; } if (G.time >= t.t) { G.timers.splice(i, 1); t.fn(); } }
   G.fx.update(dt);
   if (G.state === 'fight') {
-    if (G.war) {
+    if (G.warm) { for (const f of G.fighters) if (!f.alive && f.deathT >= WARM_BACK) respawn(f); }
+    else if (G.war) {
       for (const f of G.fighters) if (!f.alive && !f.gone && !f.boss && f.deathT >= WAR.respawn) respawn(f); Cinder.tick(dt);
       if (G.world) Net.worldTick(); if (G.scores[0] >= warGoal() || G.scores[1] >= warGoal() || G.roundTime <= 0) endWar();
     } else if (G.ffa) {

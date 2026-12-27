@@ -39,7 +39,7 @@ function ringHit(f, o) {
 // ================================================ Sword and shield
 const realT = (f, s) => s * pace({ kind: 'ability', slow: slowOf(f.wid, 'ability') }); // seconds you really wait -> the move's own clock
 art('sns:Steel Cyclone', { cd: 15, desc: 'One full spin with the blade out: 145% damage to everyone within 2 m.',
-  use: (f) => ringHit(f, { r: 2, dmg: pc('sns', 145), at: 0.22, dur: 0.66, anim: 'spin', moveMul: 0.5, color: 0xd8e4ff, sound: 'cyclone' }) });
+  use: (f) => ringHit(f, { r: 2, dmg: pc('sns', 145), at: 0.22, dur: 0.66, anim: 'spin', moveMul: 0.5, color: 0xd8e4ff, sound: 'cyclone' }) && (G.fx.whirl(f, 2, 0.12, 0.5, 1, 0xd8e4ff, false, 1.15), true) });
 ups('sns:Steel Cyclone',
   ['sn_tac', 'Loose Plates', '💔', 'Enemies hit take 5% more damage for 10 s.', { hit: (f, e) => rend(e, 5, 10) }],
   ['sn_tac2', 'Again', '♻️', 'Every enemy hit takes 10% off its cooldown.', { hit: (f, e, o, c) => cutOne(f, c.sk, c.sk.cd * 0.1) }]);
@@ -217,7 +217,7 @@ art('gaxe:Twin Spin', { cd: 28, desc: 'Keep spinning with the axe swinging wildl
 ups('gaxe:Twin Spin', null, ['ax_turn2', 'Feed It', '♻️', 'Every hit takes 1 s off its cooldown.', { hit: (f, e, o, c) => cutOne(f, c.sk, 1) }]);
 art("gaxe:Executioner's Chop", { cd: 25, desc: 'Jump high, up to 3.5 m forward, and slam the axe down on everyone within 2.2 m of where it lands: 200% damage.',
   use: (f) => jumpSlam(f, { dur: 0.98, up: [0.1, 9.2], fall: 0.48, at: 0.55, dist: 3.5, range: 5, grit: up(f, 'ax_mercy2'), hit: () => {
-    const p = ahead(f, 1.4); G.fx.crack(p, 2.3, 0xff4030, 1.5); G.fx.rocks(p, 0.4); G.fx.dust(p); Sfx3(f, 'slam', 0.8); G.shakeAt(f, 0.4); G.aoe(f, p, 2.2, pc('gaxe', 200), { kind: 'melee', heavy: true });
+    const p = ahead(f, 1.4); G.fx.crack(p, 2.3, 0xff4030, 3.2, 1); G.fx.rocks(p, 0.4); G.fx.dust(p); Sfx3(f, 'slam', 0.8); G.shakeAt(f, 0.4); G.aoe(f, p, 2.2, pc('gaxe', 200), { kind: 'melee', heavy: true });
   } }) });
 ups("gaxe:Executioner's Chop",
   ['ax_mercy', 'No Mercy', '☠️', '+30% damage to enemies below half health.', { mul: (f, e) => (e.hp < e.maxHp * 0.5 ? 1.3 : 1) }],
@@ -239,7 +239,7 @@ ups('hammer:Sunder',
   ['hm_split', 'Broken Plates', '💔', 'It is 20% more damage for 10 s instead.', { hit: (f, e) => rend(e, 20, 10) }],
   ['hm_split2', 'First Word', '🥇', '+25% damage to enemies above 90% health.', { mul: (f, e) => (e.hp > e.maxHp * 0.9 ? 1.25 : 1) }]);
 art('hammer:Gavel Fall', { cd: 22, desc: 'The heaviest blow there is: a long wind-up, then 170% damage straight down in front of you. It follows the camera until it lands.',
-  use: (f) => abSwing(f, { anim: 'chop', wind: 0.52, dur: 1.12, range: 3.4, arc: 80, wide: [0.2, 0.2], lunge: 2.4, dmg: pc('hammer', 170), grit: true, follow: {}, sound: 'heavySwing', opts: { heavy: true, stagger: true }, after: () => { const p = ahead(f, 2); G.fx.crack(p, 2.3, 0xffd36b, 1.8); G.fx.dust(p); G.fx.rocks(p, 0.5); Sfx3(f, 'slam'); G.shakeAt(f, 0.45); } }) });
+  use: (f) => abSwing(f, { anim: 'chop', wind: 0.52, dur: 1.12, range: 3.4, arc: 80, wide: [0.2, 0.2], lunge: 2.4, dmg: pc('hammer', 170), grit: true, follow: {}, sound: 'heavySwing', opts: { heavy: true, stagger: true }, after: () => { const p = ahead(f, 2); G.fx.crack(p, 2.3, 0xffd36b, 3.4, 1.1); G.fx.dust(p); G.fx.rocks(p, 0.5); Sfx3(f, 'slam'); G.shakeAt(f, 0.45); } }) });
 ups('hammer:Gavel Fall',
   ['hm_judge', 'Final Say', '⚖️', '+20% damage to enemies below 30% health, and to anyone stunned or on the ground.', { mul: (f, e) => (e.hp < e.maxHp * 0.3 || e.has('stun') || e.has('down') ? 1.2 : 1) }],
   ['hm_judge2', 'Next Case', '💨', 'A hit makes you 30% faster for 3 s and takes 25 stamina from the enemy.', { hit: (f, e) => { haste(f, 1.3, 3); stamina(e, -25); } }]);
@@ -247,7 +247,7 @@ ups('hammer:Gavel Fall',
   const ram = (f) => {
     const r = up(f, 'hm_roll2') ? 3.4 : 2.4;
     f.startAct({ kind: 'ability', grit: true, dur: 0.88, anim: 'chop', moveMul: 0.1, lockFace: true, range: 3.8, dash: { dist: 1.8, from: 0.06, to: 0.34 }, guide: { to: 0.34 }, snds: [swingSnd(0.36, 'heavySwing')], events: [{ at: 0.36, fn: () => {
-      const p = ahead(f, 1.6); G.fx.crack(p, r, 0xffa040, 1.6); G.fx.ring(p, r, 0xffb060); G.fx.rocks(p, 0.5); G.fx.dust(p); Sfx3(f, 'slam'); G.shakeAt(f, 0.4); G.aoe(f, p, r, pc('hammer', 125), { kind: 'melee', heavy: true, stun: 1, knockdown: true });
+      const p = ahead(f, 1.6); G.fx.crack(p, r, 0xffa040, 3.2, 1); G.fx.ring(p, r, 0xffb060); G.fx.rocks(p, 0.5); G.fx.dust(p); Sfx3(f, 'slam'); G.shakeAt(f, 0.4); G.aoe(f, p, r, pc('hammer', 125), { kind: 'melee', heavy: true, stun: 1, knockdown: true });
     } }] });
     return true;
   };
