@@ -34,17 +34,17 @@ const SWING_ALT = { sweep: 'sweep2', sweep2: 'sweep', slash: 'slash2', slash2: '
 const SWING_MULTI_SKIP = ['spin', 'shoot', 'cast', 'throw', 'dash', 'roll', 'wheel', 'lowspin', 'axSpin', 'dashspin', 'plant'];
 // How far from the middle of the body the end of the swing reaches (m): 10 to 20 cm past the metal as it is drawn (measured, dev/reach.js; user, 2026-12-25: hits have to fit the size of the weapon), and the trail is drawn to it.
 // Every skill that strikes with the blade itself reaches exactly as far (addSweeps, bladeR). Changing WEAPON_SIZE means measuring these again.
-// two = both hands on it. rest = how it is held between attacks. charge = the swing a charged heavy starts from.
+// two = both hands on it. top = seconds from the start of a heavy until the weapon is at its highest. rest = how it is held between attacks. charge = the swing a charged heavy starts from.
 const MELEE = {
   // guard = how it blocks. grip = where the hands are along it [right, left]: at rest, blocking, swinging. As people really hold them (user, 2026-12-23): the right
   // hand up by the cross guard or toward the head, the left one down at the pommel or the butt; wide apart to block, closer together to swing. On a spear the left leads.
-  gsword: { reach: 2.22, two: true, rest: [-0.03, 1.17, 0.32, 0, 0.9, 0, -0.1, 0.03], guard: [0.02, 1.24, 0.43, -0.95, 0.72, 0, 0.06, 0.05], grip: [[0.15, -0.09], [0.15, -0.09], [0.15, -0.09]], charge: 'chop' },
-  gaxe: { reach: 2.18, two: true, rest: [0.02, 1.2, 0.32, -0.6, 0.72, 0, -0.06, 0.04], guard: [0.02, 1.3, 0.45, -1.25, 0.32, 0, 0.04, 0.05], grip: [[0.24, -0.22], [0.33, -0.28], [0.12, -0.18]], charge: 'sweep' },
-  hammer: { reach: 2.05, two: true, rest: [0.02, 1.2, 0.32, -0.45, 0.82, 0, -0.06, 0.03], guard: [0.02, 1.32, 0.45, -1.2, 0.42, 0, 0.04, 0.05], grip: [[0.22, -0.2], [0.33, -0.28], [0.12, -0.18]], charge: 'chop' },
-  spear: { reach: 2.52, two: true, rest: [-0.25, 1.1, 0.12, 0.28, 0.2, 0, -0.28, 0.05], guard: [-0.2, 1.14, 0.34, 0.95, 0.5, 0, -0.12, 0.05], grip: [[-0.1, 0.34], [-0.1, 0.4], [-0.1, 0.3], [-0.08, 0.14]], charge: 'sweep' },
-  sns: { reach: 1.75, rest: [-0.4, 1.12, 0.26, 0.2, 0.62, 0, -0.18, 0.03], charge: 'thrust' },
+  gsword: { reach: 2.22, two: true, rest: [-0.26, 1.17, 0.28, 0.06, 1.36, 0, -0.1, 0.04], guard: [0.02, 1.24, 0.43, -0.95, 0.72, 0, 0.06, 0.05], grip: [[0.15, -0.09], [0.15, -0.09], [0.15, -0.09]], charge: 'chop', top: 0.34 },
+  gaxe: { reach: 2.18, two: true, rest: [0.02, 1.2, 0.32, -0.6, 0.72, 0, -0.06, 0.04], guard: [0.02, 1.3, 0.45, -1.25, 0.32, 0, 0.04, 0.05], grip: [[0.24, -0.22], [0.33, -0.28], [0.12, -0.18]], charge: 'sweep', top: 0.29 },
+  hammer: { reach: 2.05, two: true, rest: [0.02, 1.2, 0.32, -0.45, 0.82, 0, -0.06, 0.03], guard: [0.02, 1.32, 0.45, -1.2, 0.42, 0, 0.04, 0.05], grip: [[0.22, -0.2], [0.33, -0.28], [0.12, -0.18]], charge: 'chop', top: 0.38 },
+  spear: { reach: 2.52, two: true, rest: [-0.25, 1.1, 0.12, 0.28, 0.2, 0, -0.28, 0.05], guard: [-0.2, 1.14, 0.34, 0.95, 0.5, 0, -0.12, 0.05], grip: [[-0.1, 0.34], [-0.1, 0.4], [-0.1, 0.3], [-0.08, 0.14]], charge: 'sweep', top: 0.3 },
+  sns: { reach: 1.75, rest: [-0.4, 1.12, 0.26, 0.2, 0.62, 0, -0.18, 0.03], charge: 'thrust', top: 0.17 },
   rapier: { reach: 2, rest: [-0.38, 1.18, 0.32, 0.12, 0.2, 0, -0.35, 0.02], charge: 'thrust' },
-  hatchet: { reach: 1.32, rest: [-0.3, 1.34, 0.48, 0.12, 0.85, 0, -0.02, 0.1], charge: 'slash' },
+  hatchet: { reach: 1.32, rest: [-0.48, 1.07, 0.26, 0.12, 1.18, 0, 0, 0.09], charge: 'slash', top: 0.14 },
   flail: { reach: 1.75, rest: [-0.4, 1.1, 0.26, 0.15, 0.8, 0, -0.12, 0.03], charge: 'slash' }
 };
 const bladeR = (f, more = 0) => ((MELEE[f.wid] ? MELEE[f.wid].reach : 1.8) + more) / MELEE_REACH; // the same reach for G.melee and fx.slash (which add the bonus themselves)
@@ -61,7 +61,8 @@ function swingName(wid, anim) {
   return SWINGS[anim] ? anim : null;
 }
 // When the blade is cutting, around the moment `at` (s) when it passes straight ahead
-function swingWindow(at) { const h = clamp(at * 0.55, 0.05, 0.1); return [at - h, at + h]; } // (how long the blade is on its way: the point of a big sword goes about 30 m/s, as in a strong person's hands)
+// (cut: a light attack winds up slowly but its blade is as quick as it always was)
+function swingWindow(at, cut) { const h = Math.min(clamp(at * 0.55, 0.05, 0.1), cut || 1); return [at - h, at + h]; } // (how long the blade is on its way: the point of a big sword goes about 30 m/s, as in a strong person's hands)
 // Which hit of a move we are in. A multi-hit move plays the whole motion once per hit, alternating sides.
 function swingSeg(a, t) {
   const ev = a.events, nh = ev.length;
@@ -85,18 +86,18 @@ function strikePose(name, u, out) {
 }
 // The whole move at time t: from wherever the weapon was, wind up, strike, follow through, back toward the rest pose
 // hard = a heavy or a skill (timing studied on filmed fights, 2026-12-24): the weapon is up early and hangs there a moment, cuts very fast, and stays low where it ended before it comes back
-function swingPose(name, t, at, dur, from, rest, out, hard) {
-  const [s0, s1] = swingWindow(at);
+function swingPose(name, t, at, dur, from, rest, out, hard, cut) {
+  const [s0, s1] = swingWindow(at, cut);
   if (name === 'mill') { // (always round the same way: from wherever the axe points, down and behind; afterwards back to the plain angle)
     const w = SWINGS.mill.w;
     if (t < s0) { const u = clamp(t / Math.max(0.01, s0), 0, 1), k = u * u * (3 - 2 * u), p = w[4] + (((from[4] - w[4]) % TAU) + TAU) % TAU, b = Math.sin(Math.PI * u); poseMix(from, w, k, out); out[4] = p + (w[4] - p) * k; out[1] -= b * 0.42; out[2] -= b * 0.2; return out; }
     if (t > s1) { let k = clamp((t - s1) / Math.max(0.05, dur - s1), 0, 1); k = clamp((k - 0.25) / 0.75, 0, 1); const e = SWINGS.mill.s[3].slice(); e[4] += TAU; return poseMix(e, rest, k * k * (3 - 2 * k), out); }
   }
-  if (t < s0) { const k = clamp(t / Math.max(0.01, s0), 0, 1); poseMix(from, SWINGS[name].w, hard && s0 > 0.12 ? (k < 0.68 ? 0.94 * windUp(k / 0.68) : 0.94 + 0.06 * (k - 0.68) / 0.32) : windUp(k), out); // (it gathers speed first: a heavy thing does not start at once)
+  if (t < s0) { const k = clamp(t / Math.max(0.01, s0), 0, 1); poseMix(from, SWINGS[name].w, hard === 2 ? 1 - Math.pow(1 - k, 1.35) : hard && s0 > 0.12 ? (k < 0.86 ? 0.94 * windUp(k / 0.86) : 0.94 + 0.06 * (k - 0.86) / 0.14) : windUp(k), out); // (it gathers speed first: a heavy thing does not start at once)
     if (Math.abs(SWINGS[name].w[3] - from[3]) > 1.2) out[4] += Math.sin(Math.PI * Math.min(1, k * 1.4)) * 0.6; // a big turn goes up over the shoulder, not across the front
     return out; }
   if (t <= s1) return strikePose(name, (t - s0) / (s1 - s0), out);
-  let k = clamp((t - s1) / Math.max(0.05, dur - s1), 0, 1); const hang = hard ? 0.42 : 0.25; k = clamp((k - hang) / (1 - hang), 0, 1); // hangs in the follow-through a moment
+  let k = clamp((t - s1) / Math.max(0.05, dur - s1), 0, 1); const hang = hard ? 0.42 : cut ? 0.36 : 0.25; k = clamp((k - hang) / (1 - hang), 0, 1); // hangs in the follow-through a moment
   return poseMix(SWINGS[name].s[3], rest, k * k * (3 - 2 * k), out);
 }
 // The Guard Spin: the body turns once all the way round while the blade itself sweeps from right to left, so its point travels more than a full circle.
@@ -141,13 +142,17 @@ function trackAct(f, a) {
   if (!STEEL.has(f.wid) && !f.has('voidblade')) return;
   a.track = { to: Math.max(...a.events.map(e => e.at)), sum: 0, e: null };
 }
+// A leap that goes after somebody (Skewer Rush and Pole Vault; user, 2026-12-27: "spear needs a little help with tracking"): it bends after an enemy who steps aside, and a leap of measured length (reach: how far at most)
+// also lands where they are by then, not where they stood. A roll, or being out of the way from the start, still shakes it off.
+function leapTrack(a, to, far, reach) { a.track = { to, sum: 0, e: null, far, cone: 0.7, rate: reach ? 3.2 : 2.6, max: reach ? 0.95 : 0.7, reach }; } // (the vault is the slower one of the two: it may bend further)
 function trackStep(f, a, dt) {
   const T = a.track; if (!T || a.t > T.to || f.has('stun')) return; const own = f.isPlayer || f.human, look = own ? f.aimYaw ?? f.faceYaw : f.yaw;
-  const fits = (e) => e.alive && !e.pylon && !e.has('vanish') && !(e.act && e.act.kind === 'dodge') && d2(f.pos, e.pos) < (MELEE[f.wid] ? MELEE[f.wid].reach + 0.45 : a.range * MELEE_REACH) + TRACK.far && Math.abs(wrapAngle(yawTo(f.pos, e.pos) - look)) < TRACK.cone;
+  const fits = (e) => e.alive && !e.pylon && !e.has('vanish') && !(e.act && e.act.kind === 'dodge') && d2(f.pos, e.pos) < (T.far || (MELEE[f.wid] ? MELEE[f.wid].reach + 0.45 : a.range * MELEE_REACH) + TRACK.far) && Math.abs(wrapAngle(yawTo(f.pos, e.pos) - look)) < (T.cone || TRACK.cone);
   if (T.e && !fits(T.e)) { T.to = -1; return; } // (shaken off: this blow goes straight on)
   if (!T.e) { let b = TRACK.cone; for (const e of G.targets(f)) { if (!fits(e)) continue; const w = Math.abs(wrapAngle(yawTo(f.pos, e.pos) - f.yaw)); if (w < b && Phys.los(f.pos, e.pos)) { b = w; T.e = e; } } if (!T.e) return; }
-  if (d2(f.pos, T.e.pos) < 0.5) return; const r = TRACK.rate * (a.kind === 'ability' ? TRACK.skill : 1) * (own ? 1 : TRACK.bot) * dt;
-  const w = clamp(clamp(wrapAngle(yawTo(f.pos, T.e.pos) - f.yaw), -r, r), -TRACK.max - T.sum, TRACK.max - T.sum); if (!w) return;
+  if (T.reach && a.dash && !a.dash.stopped && a.t < a.dash.to - 0.02) a.dash.speed = clamp((d2(f.pos, T.e.pos) - 0.9) / (a.dash.to - Math.max(a.t, a.dash.from)), 1, T.reach / (a.dash.to - a.dash.from));
+  if (d2(f.pos, T.e.pos) < 0.5) return; const r = (T.rate || TRACK.rate * (a.kind === 'ability' ? TRACK.skill : 1)) * (own ? 1 : TRACK.bot) * dt, most = T.max || TRACK.max;
+  const w = clamp(clamp(wrapAngle(yawTo(f.pos, T.e.pos) - f.yaw), -r, r), -most - T.sum, most - T.sum); if (!w) return;
   T.sum += w; f.yaw += w; if (a.dash && a.dash.dir) a.dash.dir.applyAxisAngle(UP, w); // (a step forward bends with it)
 }
 // Called every step of the fight while a swing is out: tests the blade's path since the last step, in slices small enough
@@ -167,7 +172,7 @@ function addSweeps(f, a, o) {
 function sweepOne(f, a, sw, t0, t1) {
   const name = sw.name || swingName(f.wid, a.anim); if (!name) return;
   if (sw.off) { t0 -= sw.off; t1 -= sw.off; }
-  const [s0, s1] = swingWindow(sw.at), from = Math.max(t0, s0), to = Math.min(t1, s1);
+  const [s0, s1] = swingWindow(sw.at, sw.cut), from = Math.max(t0, s0), to = Math.min(t1, s1);
   if (to < from || t0 > s1 || t1 < s0) return;
   const n = Math.max(1, Math.ceil((to - from) / 0.004)), reach = sw.reach || MELEE[f.wid].reach;
   const pad = name === 'sweep' || name === 'sweep2' || name === 'slash' || name === 'slash2' ? 0.08 : 0.15; // narrow moves get a bit more

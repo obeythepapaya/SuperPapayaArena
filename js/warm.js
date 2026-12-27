@@ -22,8 +22,9 @@ const Warm = (() => {
   }
   // effects that paint a picture of their own (cracks, frost, rifts) or are made of many parts: each one is played once where nobody sees it, one a picture
   const P0 = () => G.player.pos.clone(), PLAYS = [
+    () => FireShell.make(null),
     (x) => x.crack(P0(), 2, 0xffd36b, 1), (x) => x.quake(P0(), 3), (x) => x.crater(P0(), 3, 0.5), (x) => x.rocks(P0(), 0.4), (x) => x.meteor(P0(), 0.5, 1), (x) => x.whirl(G.player, 2, 0, 0.3, 1, 0xffffff, true), (x) => x.vortex(P0(), 3, 1), (x) => x.gravPop(P0(), 2), (x) => x.reap(G.player, fwd(0), 4),
-    (x) => x.blizzard(P0(), 3, 1), (x) => x.zone(P0(), 3, 1, 0xff6a1a, 0.4), (x) => x.telegraph(P0(), 2, 1, 0xff6a1a), (x) => x.healPool(P0(), 3, 1), (x) => x.rift(P0(), 3, 1), (x) => x.iceCrust(P0(), 0), (x) => x.megaSpike(P0(), 0), (x) => x.hail(P0(), 0, 1), (x) => x.explosion(P0(), 2, 0xff6a1a), (x) => x.sigil(G.player, 0xffffff, 0.5),
+    (x) => x.blizzard(P0(), 3, 1), (x) => x.zone(P0(), 3, 1, 0xff6a1a, 0.4), (x) => x.telegraph(P0(), 2, 1, 0xff6a1a), (x) => x.healPool(P0(), 3, 1), (x) => x.rift(P0(), 3, 1), (x) => x.iceCrust(P0(), 0), (x) => x.megaSpike(P0(), 0), (x) => x.hail(P0(), 0, 1), (x) => x.explosion(P0(), 2, 0xff6a1a), (x) => { for (const k of ['flame', 'frost', 'eye', 'shield', 'power']) x.sigil(G.player, 0xffffff, 0.5, k); },
     ...['fireball', 'orb', 'orbHeal', 'boltWound', 'boltTether', 'javelin', 'axe', 'axeBig', 'axeBleed', 'axeFlat', 'axeRot', 'bomb', 'trap'].map(model => (x) => x.scene.add(x.projMesh({ model, color: 0xffffff, color2: 0xffffff, scale: 1, radius: 0.3 })))];
   function play(fn) {
     const fx = G.fx, sc = fx.scene, ls = fx.list, g = new THREE.Group(), T = new Set(); fx.scene = g; fx.list = []; try { fn(fx); } catch (e) { } fx.scene = sc; fx.list = ls; if (!g.children.length) return;
@@ -91,7 +92,7 @@ const Warm = (() => {
   }
   const fresh = [], draw = Gfx.render; Gfx.render = function () { if (G.state !== 'menu' && G.player) newcomers(); draw.call(this); next(); if (shown) { scene.remove(shown); shown = null; } if (jobs.length && (G.state === 'countdown' || G.practice || jobs.length < 60)) { const j = jobs.shift(); if (j) try { j(); } catch (e) { console.warn('warm', e); } } if (screen.length) { const j = screen.shift(); if (j) try { j(); } catch (e) { console.warn('warm', e); } } keep(); };
   const old = startMatch; startMatch = function () { const r = old.apply(this, arguments); for (const f of G.fighters) seen.add(f); start(); return r; };
-  return { start, keep, soon, get left() { return Math.max(jobs.length, screen.length); },
-    // the countdown waits for it, but never longer than 4 s more
-    wait(dt) { if (this.left / 60 < G.stateT - 0.4 || held > 4) return false; held += dt; return true; } };
+  return { start, keep, soon, get left() { return Math.max(jobs.length, screen.length); }, get lines() { return [jobs.length, screen.length]; },
+    // the countdown waits for it, until everything is ready but never longer than 5 s more, and only BEFORE the 3: once the numbers run it is 3, 2, 1, fight, a second each (user, 2026-12-27)
+    wait(dt) { if (!this.left || G.stateT <= 3 || held > 5) return false; held += dt; return true; } };
 })();

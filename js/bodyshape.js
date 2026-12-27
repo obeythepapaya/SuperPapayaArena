@@ -11,8 +11,10 @@ const HITBOX = { r: 0.36, head: 0.15, lean: 0.45, lie: 0.29 }; // m: half the tr
     if (e._hdT === G.time && e._hd) return e._hd; const h = e._hd || (e._hd = new V3()); e._hdT = G.time; const g = e.group && e.group.position; if (!e.head || !g) return h.set(0, 1.55, 0);
     e.head.updateWorldMatrix(true, false); h.set(0, 0.05, 0.03).applyMatrix4(e.head.matrixWorld).sub(g); if (!(h.lengthSq() < 9)) h.set(0, 1.55, 0); return h;
   };
+  // (turning round at a run the figure is drawn up to a foot behind its place for a moment, so it has weight: what can be hit goes with what you see)
+  const D = new V3(), drawnAt = (e) => { D.copy(e.pos); const g = e.group && e.group.position; if (g && e._mv) { const x = g.x - e.pos.x, z = g.z - e.pos.z; if (x * x + z * z < 0.25) { D.x = g.x; D.z = g.z; } } return D; };
   G.capsule = (e) => {
-    if (e.cap) return e.cap; const p = e.pos, h = headOf(e), flat = Math.hypot(h.x, h.z), H = { x: p.x + h.x, y: p.y + h.y, z: p.z + h.z, r: HITBOX.head };
+    if (e.cap) return e.cap; const p = drawnAt(e), h = headOf(e), flat = Math.hypot(h.x, h.z), H = { x: p.x + h.x, y: p.y + h.y, z: p.z + h.z, r: HITBOX.head };
     if (e.has('down') && h.y < 0.9 || e.low === 2 || h.y < 0.62) { // on the ground (or head first in a roll): the pills lie along the body
       const roll = !e.low && !e.has('down'), s = Math.sin(e.yaw), k = Math.cos(e.yaw), hx = roll ? 0 : h.x, hz = roll ? 0 : h.z, L = Math.hypot(hx, hz) || 1, back = e.low === 2 ? 0.72 : 0; // (lying on the belly the legs are behind the middle)
       const top = roll ? 0.55 : 0.16, r = roll ? HITBOX.r : HITBOX.lie, y0 = p.y + 0.12, y1 = p.y + top, parts = roll ? null : [0, 1, 2, 3].map(i => { const d = lerp(-back, L - 0.12, i / 3); return { x: p.x + hx / L * d, z: p.z + hz / L * d, y0, y1, r }; });

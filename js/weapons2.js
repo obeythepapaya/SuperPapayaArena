@@ -80,11 +80,8 @@ WEAPONS.hammer = {
   id: 'hammer', name: 'War Hammer', role: 'Juggernaut', pref: 1.8, atk: 2.4, rmb: 'block', hpMul: 1.32, speed: 0.98, icon: '🔨', color: '#c8b08a',
   desc: 'Slow, crushing blows. Earthshaker jumps and stuns everyone around you, Fault Line blows up the ground further and further out, Rampage flattens whoever is in front.',
   rmbText: 'Block',
-  light(f) {
-    const s = [{ dmg: 165, wind: 0.26, dur: 0.66, anim: 'sweep' }, { dmg: 184, wind: 0.28, dur: 0.7, anim: 'chop' }][f.nextCombo(2)];
-    f.startAct(meleeAct(f, Object.assign({ range: 3.0, arc: 100, lunge: 1 }, s)));
-  },
-  heavy(f, c) { f.startAct(meleeAct(f, { kind: 'heavy', dmg: 200 + 66 * c, wind: 0.4, dur: 1.02, anim: 'chop', range: 3.1, arc: 80, lunge: 1.5, opts: { stun: 0.6 } })); },
+  light(f) { lightAct(f); },
+  heavy(f, c) { f.startAct(meleeAct(f, { kind: 'heavy', dmg: 244 + 66 * c, wind: 0.4, dur: 1.02, anim: 'chop', range: 3.1, arc: 80, lunge: 1.5, opts: { stun: 0.6 } })); },
   abilities: {
     q: { name: 'Earthshaker', cd: 16, icon: '🌋', desc: 'Jump up and come down on the ground with your whole weight: everyone within 4 m is stunned for 1.2 s.', ai: { min: 0, max: 3.8 },
       use(f) {
@@ -158,11 +155,8 @@ WEAPONS.gaxe = {
   id: 'gaxe', name: 'Great Axe', role: 'Reaver', pref: 1.9, atk: 2.5, rmb: 'block', hpMul: 1.22, speed: 1.03, icon: '🪓', color: '#d0a070',
   desc: 'Wide sweeps that hit groups. Lunging Cleave closes the gap, Vortex holds enemies in a ball in the air and Reaping Hook rakes them back to you.',
   rmbText: 'Block',
-  light(f) {
-    const s = [{ dmg: 105, anim: 'sweep' }, { dmg: 110, anim: 'sweep2' }, { dmg: 135, wind: 0.23, dur: 0.6, anim: 'chop', lunge: 1.6 }][f.nextCombo(3)];
-    f.startAct(meleeAct(f, Object.assign({ wind: 0.17, dur: 0.49, lunge: 1.2, range: 3.1, arc: 140 }, s)));
-  },
-  heavy(f, c) { f.startAct(meleeAct(f, { kind: 'heavy', dmg: 131 + 44 * c, wind: 0.3, dur: 0.8, anim: 'sweep', range: 3.2, arc: 160, lunge: 1.3, opts: { knock: 2 } })); },
+  light(f) { lightAct(f); },
+  heavy(f, c) { f.startAct(meleeAct(f, { kind: 'heavy', dmg: 160 + 46 * c, wind: 0.3, dur: 0.8, anim: 'sweep', range: 3.2, arc: 160, lunge: 1.3, opts: { knock: 2 } })); },
   abilities: {
     q: { name: 'Lunging Cleave', cd: 13, icon: '➤', desc: 'Run up to 8 m with the axe trailing behind you, then chop down diagonally through everyone in front, slowing them by 40%.', ai: { min: 3, max: 9 },
       use(f) {
@@ -188,11 +182,8 @@ WEAPONS.gsword = {
   id: 'gsword', name: 'Greatsword', role: 'Blademaster', pref: 2, atk: 2.6, rmb: 'block', hpMul: 1.17, speed: 1.03, icon: '⚜️', color: '#cfd6e6',
   desc: 'A long two-handed blade. Rising Crash crashes down from a leap, Steadfast Guard absorbs hits then counters, Driving Cuts chains three cuts.',
   rmbText: 'Block',
-  light(f) {
-    const s = [{ dmg: 105, anim: 'sweep' }, { dmg: 110, anim: 'sweep2' }, { dmg: 140, wind: 0.21, dur: 0.56, anim: 'chop', lunge: 1.6 }][f.nextCombo(3)];
-    f.startAct(meleeAct(f, Object.assign({ wind: 0.16, dur: 0.45, lunge: 1, range: 3.2, arc: 120 }, s)));
-  },
-  heavy(f, c) { f.startAct(meleeAct(f, { kind: 'heavy', dmg: 131 + 44 * c, wind: 0.32, dur: 0.82, anim: 'chop', range: 3.3, arc: 90, lunge: 1.8 })); },
+  light(f) { lightAct(f); },
+  heavy(f, c) { f.startAct(meleeAct(f, { kind: 'heavy', dmg: 160 + 46 * c, wind: 0.32, dur: 0.82, anim: 'chop', range: 3.3, arc: 90, lunge: 1.8 })); },
   abilities: {
     q: { name: 'Rising Crash', cd: 14, icon: '⤴', desc: 'Leap 5 m and crash down, hitting and slowing everyone where you land.', ai: { min: 3, max: 6.5 },
       use(f) { f.startAct(leapAct(f, { dist: 5.5, r: 2.7, dmg: 180, color: 0xd8e4ff, opts: { slow: { mul: 0.6, t: 2.5 } } })); return true; } },
@@ -236,10 +227,9 @@ WEAPONS.hatchet = {
   rmbText: 'Block',
   light(f) {
     if (f.has('axegrip') && f.rmb) return axeThrow(f, 0);
-    const s = [{ dmg: 78, anim: 'slash' }, { dmg: 78, anim: 'slash2' }, { dmg: 84, anim: 'slash' }, { dmg: 108, anim: 'chop', wind: 0.15, dur: 0.42 }][f.nextCombo(4)];
-    f.startAct(meleeAct(f, Object.assign({ wind: 0.1, dur: 0.3, lunge: 0.9, range: 2.4, arc: 100, moveMul: 0.5 }, s)));
+    lightAct(f);
   },
-  heavy(f, c) { if (f.has('axegrip') && f.rmb) return axeThrow(f, 0.4 + 0.6 * c); f.startAct(meleeAct(f, { kind: 'heavy', dmg: 98 + 32 * c, wind: 0.22, dur: 0.66, anim: 'slash', range: 2.5, arc: 90, lunge: 2 })); },
+  heavy(f, c) { if (f.has('axegrip') && f.rmb) return axeThrow(f, 0.4 + 0.6 * c); f.startAct(meleeAct(f, { kind: 'heavy', dmg: 122 + 34 * c, wind: 0.22, dur: 0.66, anim: 'slash', range: 2.5, arc: 90, lunge: 2 })); },
   abilities: {
     q: { name: 'Bloodrage', cd: 20, icon: '🩸', desc: 'Let the beast out: for 8 s you glow red, deal +20% damage, run 20% faster and heal a little every second.', ai: { min: 0, max: 8 },
       use(f) {
@@ -249,7 +239,7 @@ WEAPONS.hatchet = {
       } },
     r: { name: 'Savage Leap', cd: 13, icon: '🐺', desc: 'Swing the axe round like a windmill, twice, pushing forward each time (5 m in all). Both hits stagger, the second also slows. You are a little slower while the axe comes to rest.', ai: { min: 0.5, max: 5.5 },
       use(f) {
-        abSwing(f, { anim: 'mill', hits: [0.3, 0.72], dur: 1.12, range: 2.8, arc: 80, dmg: [100, 120], grit: true, follow: {}, wide: [0.12, 0.2], sound: 'heavySwing', opts: (i) => ({ stagger: true, sure: i ? 0.45 : 0.5, ...(i ? { slow: { mul: 0.6, t: 2 } } : {}) }) });
+        abSwing(f, { anim: 'mill', hits: [0.3, 0.72], dur: 1.12, range: 2.8, arc: 80, dmg: [100, 120], grit: true, follow: {}, wide: [0.12, 0.2], sound: 'heavySwing', opts: (i) => ({ stagger: true, sure: i ? 0.7 : 0.75, ...(i ? { slow: { mul: 0.6, t: 2 } } : {}) }) });
         const a = f.act, step = (dist, from, to) => ({ dist, from, to, dir: fwd(f.yaw), speed: dist / (to - from) }); a.moveMul = 0; a.range = 5.5;
         a.dash = step(3, 0.04, 0.3); a.then = { at: 0.42, fn: () => { if (f.act === a) a.dash = step(2, 0.42, 0.7); } }; a.tail = { from: 0.84, mul: 0.6 };
         return true;

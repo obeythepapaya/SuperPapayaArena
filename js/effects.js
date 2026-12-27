@@ -162,21 +162,34 @@ class Effects {
     this.add(core, dur, (e, p) => { const k = Math.min(1, p / 0.35); place(core, k); core.material.opacity = p < 0.35 ? 1 : 1 - (p - 0.35) / 0.65; }, true);
     this.add(ring, dur + 0.05, (e, p) => { ring.visible = p > 0.3; ring.scale.setScalar(1 + p * (heavy ? 5 : 3)); ring.material.opacity = 0.9 * (1 - p); }, true);
   }
-  // Under a fighter starting an ability: a turning circle of runes in the weapon's color, so you see it coming
-  sigil(f, color, dur) {
-    const g = new THREE.Group(); g.position.set(f.pos.x, groundH(f.pos.x, f.pos.z) + 0.05, f.pos.z);
-    const flat = new THREE.Group(); flat.rotation.x = -Math.PI / 2; g.add(flat);
-    const r = 1.1;
-    flat.add(new THREE.Mesh(new THREE.RingGeometry(r - 0.06, r, 40), this.mat(color, 0.9)));
-    flat.add(new THREE.Mesh(new THREE.RingGeometry(r * 0.62, r * 0.66, 40), this.mat(color, 0.7)));
-    const star = new THREE.Mesh(new THREE.RingGeometry(r * 0.5, r * 0.94, 6, 1), this.mat(color, 0.25)); flat.add(star);
-    for (let i = 0; i < 6; i++) { const t = new THREE.Mesh(new THREE.PlaneGeometry(0.1, 0.22), this.mat(color, 0.9)); const an = i / 6 * TAU; t.position.set(Math.cos(an) * r * 0.8, Math.sin(an) * r * 0.8, 0); t.rotation.z = an; flat.add(t); }
-    const life = clamp(dur || 0.6, 0.4, 1.2);
+  // Under a fighter who casts or gets a buff: a bright emblem that stands up out of the floor at the edge of a thin ring (user, 2026-12-26: the old circle of runes looked like a skill going off there).
+  // The rule: an emblem = something on this fighter; a filled circle without one = the ground is dangerous. flame, frost, eye = a mage casting; shield = protected; power = stronger or faster
+  emblemTex(kind) {
+    const T = this._emb || (this._emb = {}); if (T[kind]) return T[kind]; const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), P = (d, f) => { const p = new Path2D(d); if (f) g.fill(p); else g.stroke(p); };
+    g.strokeStyle = g.fillStyle = '#fff'; g.lineCap = g.lineJoin = 'round'; g.lineWidth = 8;
+    for (const blur of [16, 0]) { g.shadowColor = '#fff'; g.shadowBlur = blur; g.globalAlpha = blur ? 0.75 : 1;
+      if (kind === 'flame') { P('M66 14C72 36 98 48 96 80C94 102 80 114 64 114C46 114 32 102 32 82C32 66 42 58 46 44C54 50 56 56 56 62C64 50 68 34 66 14Z', 1); g.globalCompositeOperation = 'destination-out'; g.shadowBlur = 0; g.globalAlpha = 1; if (!blur) P('M65 70C70 80 79 84 78 95C77 103 71 107 64 107C56 107 50 102 50 94C50 85 61 82 65 70Z', 1); g.globalCompositeOperation = 'source-over'; }
+      else if (kind === 'frost') for (let i = 0; i < 6; i++) { g.save(); g.translate(64, 64); g.rotate(i * Math.PI / 3); P('M0 0V-50M0 -30L-13 -43M0 -30L13 -43'); g.restore(); }
+      else if (kind === 'eye') { P('M12 64Q64 14 116 64Q64 114 12 64Z'); P('M64 40Q76 64 64 88Q52 64 64 40Z', 1); }
+      else if (kind === 'shield') { P('M64 14L104 28V62C104 88 86 106 64 116C42 106 24 88 24 62V28Z'); P('M64 34V94M44 56H84'); }
+      else { g.lineWidth = 13; P('M28 62L64 26L100 62'); P('M28 100L64 64L100 100'); } }
+    return (T[kind] = new THREE.CanvasTexture(c));
+  }
+  sigil(f, color, dur, kind) {
+    kind = kind || (f.wid === 'fire' ? 'flame' : f.wid === 'ice' ? 'frost' : 'eye'); const N = 6, R = 1.0;
+    if (!this._embG) { // the picture six times behind itself, the back ones darker: it stands there like something cut out of light, a hand thick
+      const p = [], u = [], c = [], ix = []; for (let i = 0; i < N; i++) { const z = (i / (N - 1) - 1) * 0.16, a = i === N - 1 ? 1 : 0.35 + 0.25 * i / N; for (const [x, y] of [[-1, 0], [1, 0], [1, 2], [-1, 2]]) { p.push(x * 0.5, y * 0.5, z); u.push((x + 1) / 2, y / 2); c.push(a, a, a); } const k = i * 4; ix.push(k, k + 1, k + 2, k, k + 2, k + 3); }
+      const g = this._embG = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.setIndex(ix);
+      this._embR = new THREE.RingGeometry(0.92, 1, 48).rotateX(-Math.PI / 2); this._embQ = new THREE.PlaneGeometry(1, 1);
+    }
+    const g = new THREE.Group(), flat = new THREE.Group(), post = new THREE.Group(), ring = new THREE.Mesh(this._embR, this.mat(color, 0, false)), dark = new THREE.Mesh(this._embQ, this.mat(0x05040a, 0, false)), em = new THREE.Mesh(this._embG, this.mat(color, 0, false)), glow = new THREE.Mesh(this._embQ, this.mat(color, 0)), hot = new THREE.Mesh(this._embQ, this.mat(0xffffff, 0));
+    dark.material.map = glow.material.map = this.soft('ball'); em.material.map = hot.material.map = this.emblemTex(kind); em.material.vertexColors = true; for (const m of [ring, em]) m.material.toneMapped = false;
+    dark.scale.setScalar(1.75); dark.position.set(0, 0.5, -0.2); glow.scale.setScalar(1.5); glow.position.set(0, 0.5, -0.19); hot.position.set(0, 0.5, 0.004); [dark, glow, em, hot].forEach((m, i) => { m.renderOrder = 2 + i; }); flat.add(ring); post.add(dark, glow, em, hot); g.add(flat, post);
+    const life = clamp(dur || 0.6, 0.6, 1.4);
     this.add(g, life, (e, p) => {
-      g.position.set(f.pos.x, groundH(f.pos.x, f.pos.z) + 0.05, f.pos.z);
-      groundLean(f.pos.x, f.pos.z, g.quaternion); flat.rotation.z += 0.05; star.rotation.z -= 0.08;
-      g.scale.setScalar(p < 0.15 ? 0.4 + p / 0.15 * 0.6 : 1 + (p - 0.15) * 0.15);
-      g.traverse(o => { if (o.material) o.material.opacity = (o === star ? 0.25 : 0.85) * (p < 0.7 ? 1 : (1 - p) / 0.3); });
+      const x = f.pos.x, z = f.pos.z, y = groundH(x, z), cx = camera.position.x - x, cz = camera.position.z - z, l = Math.hypot(cx, cz) || 1, t = p * life, on = Math.min(1, t / 0.08), off = p < 0.72 ? 1 : (1 - p) / 0.28, up = 1 - Math.pow(1 - Math.min(1, t / 0.2), 3), k = on * off * (f.alive ? 1 : 0);
+      g.position.set(x, y + 0.05, z); groundLean(x, z, flat.quaternion); flat.scale.setScalar(R * (0.7 + 0.3 * up)); post.position.set(cx / l * R * 0.92, groundH(x + cx / l * R * 0.92, z + cz / l * R * 0.92) - y + 0.02 + 0.06 * up, cz / l * R * 0.92); post.rotation.y = Math.atan2(cx, cz); post.scale.set(0.8, 0.8 * Math.max(0.05, up), 0.8); // (on the near side of the ring for whoever looks, so the legs never hide it)
+      ring.material.opacity = 0.75 * k; dark.material.opacity = 0.62 * k; em.material.opacity = k; glow.material.opacity = 0.55 * k * (0.85 + 0.15 * Math.sin(t * 12)); hot.material.opacity = 0.12 * k + 0.7 * k * Math.max(0, 1 - t / 0.18);
     }, true);
   }
   // a ball of light growing between the hands while casting

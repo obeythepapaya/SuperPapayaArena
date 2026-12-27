@@ -69,7 +69,7 @@ const TreeUI = {
     } else {
       head = `Choose weapon <i>${this.tab + 1}</i>`;
       tiles = CLASSES.flatMap(c => c.wids).map(x => { const k = P.indexOf(x); return tile(x, wPic(x), WEAPONS[x].name, k === this.tab, k >= 0 ? k + 1 : ''); }).join('');
-      const mine = classOf(P); foot = '<span>Ready pairs</span>' + CLASSES.map(c => `<button class="btn sm pr${c.id === mine ? ' on' : ''}" data-id="${c.id}">${c.wids.map(x => WEAPONS[x].name).join(' + ')}</button>`).join('');
+      foot = '';
     }
     $('gearPick').innerHTML = `<div class="gpH">${head}</div><div class="gpT${!skills && CLASSES.length > 3 ? " ws" : ""}">${tiles}</div><div id="gpI"></div><div class="gpF">${foot}</div>`;
     const say = (id) => {
@@ -87,17 +87,19 @@ const TreeUI = {
   },
   render() {
     const box = $('trees'); if (!box) return;
-    $('pgGear').classList.toggle('simple', FOCUS.on); if (FOCUS.on) return this.simple();
-    // ---- ready pairs and the weapon row
-    const mine = classOf(G.playerWeapons);
+    // ---- the classes: ready pairs of weapons, the first thing you choose
+    const mine = classOf(G.playerWeapons); $('myClsB').innerHTML = `${G.playerWeapons.map(w => wPic(w)).join('')}${mine ? mine.name : 'Your own mix'} <small>${G.playerWeapons.map(w => WEAPONS[w].name).join(' + ')}</small>`;
     $('classes').innerHTML = CLASSES.map(c => `<div class="cls${mine === c ? ' on' : ''}" data-id="${c.id}" style="--c:${c.color}"><div class="clN">${wPic(c.wids[0])}${wPic(c.wids[1])}<br>${c.name}</div><div class="clW">${c.wids.map(w => WEAPONS[w].name).join(' + ')}</div><div class="clD">${c.desc}</div></div>`).join('');
-    $('wslots').innerHTML = G.playerWeapons.map((x, i) => `<div class="pickB${i === this.tab ? ' cur' : ''}" data-i="${i}"><em>${i === this.tab ? 'Choosing weapon ' + (i + 1) : 'Select weapon ' + (i + 1)}</em><span>${wPic(x)}</span>${WEAPONS[x].name}</div>`).join('');
-    document.querySelectorAll('#wslots .pickB').forEach(e => e.onclick = () => this.chooseWeaponSlot(+e.dataset.i));
-    const all = CLASSES.flatMap(c => c.wids);
-    $('wrow').innerHTML = all.map(w => { const i = G.playerWeapons.indexOf(w); return `<div class="wc${i >= 0 ? ' on' : ''}${i === this.tab ? ' cur' : ''}" data-w="${w}">${i >= 0 ? `<b>${i + 1}</b>` : ''}<span>${wPic(w)}</span>${WEAPONS[w].name}</div>`; }).join('');
+    document.querySelectorAll('.cls').forEach(e => e.onclick = () => { G.playerWeapons = CLASSES.find(c => c.id === e.dataset.id).wids.slice(); G.pickSlot = 0; this.tab = 0; this.slot = 0; this.pick = false; this.premade(false); Sfx.init(); Sfx.play('take_' + G.playerWeapons[0], 0.8); refreshCards(); saveSettings(); });
+    $('pgGear').classList.toggle('simple', FOCUS.on); if (FOCUS.on) return this.simple();
+    // ---- the weapon row
+    // two big cards; a click on one opens the weapons for it right below, a choice closes them again (user, 2026-12-27)
+    $('wslots').innerHTML = G.playerWeapons.map((x, i) => { const open = this.pick && i === this.tab; return `<div class="pickB${i === this.tab ? ' cur' : ''}${open ? ' pick' : ''}" data-i="${i}" role="button" tabindex="0" aria-expanded="${open}"><div class="pbN">WEAPON ${i + 1}</div><span>${wPic(x)}</span><div class="pbW">${WEAPONS[x].name}</div><div class="pbGo">${open ? 'Close the list' : 'Change weapon'}</div></div>`; }).join('');
+    document.querySelectorAll('#wslots .pickB').forEach(e => { e.onclick = () => { const i = +e.dataset.i; this.pick = !(this.pick && this.tab === i); this.chooseWeaponSlot(i); }; e.onkeydown = (k) => { if (k.key === 'Enter' || k.key === ' ') { k.preventDefault(); e.onclick(); } }; });
+    const all = CLASSES.flatMap(c => c.wids); $('wrow').classList.toggle('open', !!this.pick);
+    $('wrow').innerHTML = `<div class="wrT">Choose weapon ${this.tab + 1}</div>` + all.map(w => { const i = G.playerWeapons.indexOf(w); return `<div class="wc${i >= 0 ? ' on' : ''}${i === this.tab ? ' cur' : ''}" data-w="${w}">${i >= 0 ? `<b>${i + 1}</b>` : ''}<span>${wPic(w)}</span>${WEAPONS[w].name}</div>`; }).join('');
     const lean = FOCUS.on && !FOCUS.more; if (lean) this.more = false; $('moreW').classList.toggle('hidden', lean); box.classList.toggle('focus', FOCUS.on); box.classList.toggle('two', FOCUS.on && !!TREES[G.playerWeapons[this.tab]] && TREES[G.playerWeapons[this.tab]].nodes.some(n => !n.sk && nodeShown(n)));
     $('classGrid').classList.toggle('hidden', !this.more); $('picks').classList.toggle('hidden', !this.more); $('moreW').textContent = this.more ? 'Hide the other weapons' : 'More weapons';
-    document.querySelectorAll('.cls').forEach(e => e.onclick = () => { G.playerWeapons = CLASSES.find(c => c.id === e.dataset.id).wids.slice(); G.pickSlot = 0; this.tab = 0; this.slot = 0; Sfx.init(); Sfx.play('take_' + G.playerWeapons[0], 0.8); refreshCards(); saveSettings(); });
     document.querySelectorAll('.wc').forEach(e => e.onclick = () => this.pickWeapon(e.dataset.w));
     // ---- the tree of the chosen tab
     const w = G.playerWeapons[this.tab], W = WEAPONS[w];
@@ -116,8 +118,10 @@ const TreeUI = {
     $('trSug').onclick = () => this.set(w, starterTree(w)); if ($('trReset')) $('trReset').onclick = () => this.set(w, []);
     this.info(w, this.hover && nodeOf(w, this.hover));
   },
+  // the yellow box: the premade classes stay hidden until you ask for them
+  premade(on) { $('classes').classList.toggle('open', on); $('preBtn').classList.toggle('open', on); $('preBtn').setAttribute('aria-expanded', on); },
   pickWeapon(w) { // goes in the slot you are choosing for; if the other slot has it, the two trade places
-    const at = G.playerWeapons.indexOf(w), i = this.tab; Sfx.init(); Sfx.play('take_' + w, 0.8); if (at === i) return;
+    const at = G.playerWeapons.indexOf(w), i = this.tab; this.pick = false; Sfx.init(); Sfx.play('take_' + w, 0.8); if (at === i) return refreshCards();
     if (at >= 0) G.playerWeapons[at] = G.playerWeapons[i]; G.playerWeapons[i] = w; G.pickSlot = i; this.slot = 0; this.hover = null; refreshCards(); saveSettings();
   }
 };

@@ -19,9 +19,32 @@ function meleeAct(f, o) {
     } }]
   };
   act.snds = [swingSnd(at, o.sound || (o.kind === 'heavy' ? 'heavySwing' : SWING_SOUND[f.wid] || 'slash'), 0.9)];
-  if (path) act.sweep = { at, dmg: o.dmg, arc: o.arc, opts, hit: new Set() };
-  if (o.lunge) act.dash = { dist: o.lunge * (STEP_IN[f.wid] || 1), from: 0, to: at + 0.04, near: 1.25 };
+  if (o.last) act.last = true; if (o.cut) act.cut = o.cut;
+  if (path) act.sweep = { at, dmg: o.dmg, arc: o.arc, opts, cut: o.cut, hit: new Set() };
+  if (o.lunge) act.dash = { dist: o.lunge * (STEP_IN[f.wid] || 1), from: o.cut ? at * 0.3 : 0, to: at + 0.04, near: 1.25 };
   return act;
+}
+
+// The light attacks of the melee weapons (user, 2026-12-27: "light attacks do need to take longer, look at the video"; the ranged ones stay as they are).
+// Measured picture by picture on the user's own clips: with a hatchet the blow lands 0.33 s after it starts, the next one 0.70 to 0.80 s later, and after the last one of a chain it is 1.03 s.
+// hit = seconds until the blade passes straight ahead, next = until the next attack can start, both in real seconds. The heavier the weapon, the longer; and since a blow takes about twice as long as before, it hurts more (about 30 %: bot duels against the ranged weapons, dev/duel.code). cut = how quick the blade itself is (it did not change).
+const MLIGHT = {
+  hatchet: { cut: 0.06, base: { lunge: 0.9, range: 2.4, arc: 100, moveMul: 0.5 }, s: [
+    { dmg: 104, anim: 'slash', hit: 0.33, next: 0.75 }, { dmg: 104, anim: 'slash2', hit: 0.33, next: 0.79 }, { dmg: 112, anim: 'slash', hit: 0.33, next: 0.81 }, { dmg: 142, anim: 'chop', hit: 0.37, next: 1.07 }] },
+  sns: { cut: 0.077, base: { range: 2.6, arc: 110 }, s: [
+    { dmg: 126, anim: 'slash', hit: 0.33, next: 0.79, lunge: 1.1 }, { dmg: 132, anim: 'slash2', hit: 0.33, next: 0.81, lunge: 1.1 }, { dmg: 168, anim: 'chop', hit: 0.38, next: 1.07, lunge: 1.8 }] },
+  spear: { cut: 0.088, base: { anim: 'poke', range: 3.7, arc: 40, lunge: 0.6 }, s: [
+    { dmg: 130, hit: 0.34, next: 0.81 }, { dmg: 130, hit: 0.34, next: 0.83 }, { dmg: 176, hit: 0.39, next: 1.09, lunge: 1.5 }] },
+  gsword: { cut: 0.088, base: { lunge: 1, range: 3.2, arc: 120 }, s: [
+    { dmg: 136, anim: 'sweep', hit: 0.39, next: 0.93 }, { dmg: 142, anim: 'sweep2', hit: 0.39, next: 0.95 }, { dmg: 184, anim: 'chop', hit: 0.44, next: 1.19, lunge: 1.6 }] },
+  gaxe: { cut: 0.093, base: { lunge: 1.2, range: 3.1, arc: 140 }, s: [
+    { dmg: 138, anim: 'sweep', hit: 0.42, next: 1.0 }, { dmg: 144, anim: 'sweep2', hit: 0.42, next: 1.02 }, { dmg: 180, anim: 'chop', hit: 0.47, next: 1.25, lunge: 1.6 }] },
+  hammer: { cut: 0.1, base: { range: 3.0, arc: 100, lunge: 1 }, s: [
+    { dmg: 222, anim: 'sweep', hit: 0.5, next: 1.2 }, { dmg: 248, anim: 'chop', hit: 0.54, next: 1.34 }] }
+};
+function lightAct(f) {
+  const L = MLIGHT[f.wid], n = L.s.length, i = f.nextCombo(n), s = L.s[i], k = slowOf(f.wid, 'light') / PACE.light; // (k: the move's own clock against real time)
+  f.startAct(meleeAct(f, { ...L.base, ...s, wind: s.hit * k, dur: s.next * k, cut: L.cut, last: i === n - 1 && n > 2 }));
 }
 
 const WEAPONS = {};
@@ -33,15 +56,9 @@ WEAPONS.sns = {
   id: 'sns', name: 'Sword & Shield', role: 'Tank / Bruiser', pref: 1.6, atk: 2.1, rmb: 'block', strongBlock: true, hpMul: 1.2, speed: 1.07, icon: '🛡️', color: '#9fb6e0',
   desc: 'A sturdy frontliner. The shield blocks almost everything from the front, Bulwark Charge stuns and Steel Cyclone punishes crowds.',
   rmbText: 'Block (strong)',
-  light(f) {
-    const s = [
-      { dmg: 98, wind: 0.14, dur: 0.44, anim: 'slash', lunge: 1.1 },
-      { dmg: 103, wind: 0.14, dur: 0.44, anim: 'slash2', lunge: 1.1 },
-      { dmg: 130, wind: 0.2, dur: 0.6, anim: 'chop', lunge: 1.8 }][f.nextCombo(3)];
-    f.startAct(meleeAct(f, Object.assign({ range: 2.6, arc: 110 }, s)));
-  },
+  light(f) { lightAct(f); },
   heavy(f, c) {
-    f.startAct(meleeAct(f, { kind: 'heavy', dmg: 122 + 40 * c, wind: 0.22, dur: 0.76, anim: 'thrust', range: 2.8, arc: 70, lunge: 2.4, opts: { stun: 0.45 } }));
+    f.startAct(meleeAct(f, { kind: 'heavy', dmg: 148 + 40 * c, wind: 0.22, dur: 0.76, anim: 'thrust', range: 2.8, arc: 70, lunge: 2.4, opts: { stun: 0.45 } }));
   },
   abilities: {
     q: { name: 'Bulwark Charge', cd: 14, icon: '⛨', desc: 'Charge forward behind your shield. The first enemy hit is stunned for 1 s.', ai: { min: 2.5, max: 8 },
@@ -71,12 +88,9 @@ WEAPONS.spear = {
   id: 'spear', name: 'Spear', role: 'Skirmisher', pref: 2.35, atk: 2.9, rmb: 'block', hpMul: 1.15, speed: 1.08, icon: '🔱', color: '#d8c38a',
   desc: 'Long reach. Poke from a safe distance, throw a spear to knock targets down and vault in for a stunning kick.',
   rmbText: 'Block',
-  light(f) {
-    const s = [{ dmg: 95, wind: 0.16, dur: 0.45 }, { dmg: 95, wind: 0.16, dur: 0.45 }, { dmg: 126, wind: 0.22, dur: 0.6, lunge: 1.5 }][f.nextCombo(3)];
-    f.startAct(meleeAct(f, Object.assign({ anim: 'poke', range: 3.7, arc: 40, lunge: 0.6 }, s)));
-  },
+  light(f) { lightAct(f); },
   heavy(f, c) {
-    f.startAct(meleeAct(f, { kind: 'heavy', dmg: 122 + 42 * c, wind: 0.28, dur: 0.8, anim: 'sweep', range: 3.5, arc: 170, opts: { knock: 3, slow: { mul: 0.6, t: 2 } } }));
+    f.startAct(meleeAct(f, { kind: 'heavy', dmg: 156 + 42 * c, wind: 0.28, dur: 0.8, anim: 'sweep', range: 3.5, arc: 170, opts: { knock: 3, slow: { mul: 0.6, t: 2 } } }));
   },
   abilities: {
     q: { name: 'Hurl Spear', cd: 15, icon: '➶', desc: 'Throw a spear. The first enemy hit is knocked down (stunned 1.2 s).', ai: { min: 4, max: 22 },

@@ -28,6 +28,22 @@
     turn(this.legL, F.L, true); turn(this.legR, F.R, true); lows.forEach((r, i) => slide(() => r.x, (v) => { r.x = Math.max(0, v); }, F.k[i], true, 2.4));
     const hips = !this._roll && this.yOff < 0.05; turn(b, F.B, hips); slide(() => b.position.y, (v) => { b.position.y = v; }, F.k[2], hips, 0.6); slide(() => b.position.z, (v) => { b.position.z = v; }, F.k[3], hips, 0.6);
   };
+  // Follow-through (user, 2026-12-26: "I don't want it to instantly go back to just running … an animation to follow through with the body movement"). Once a blow or a throw has gone, its end and the run
+  // overlap: hips and feet already turn into the way you go while chest and arm still swing out, and the weapon goes straight on to where it is carried. Looks only: hits, aim, timing and speed are untouched.
+  //   tail  0 to 1: how far the end of a blow has come (0 while anything else is wanted: another blow, a guard, an aimed shot)     y  how far the body has turned ahead into the run
+  //   u  how much of that the chest holds back     s  seconds since the last fighting move     h  1 right after one, dying away: the chest and the weapon come along late
+  const ENDS = { light: 1, heavy: 1, ability: 1 };
+  Fighter.prototype.follow = function (dt, easy) {
+    const F = this._ft || (this._ft = { tail: 0, y: 0, v: 0, u: 0, uv: 0, s: 9, h: 0, easy: true }), a = this.act, V = this._mv; let T = 0;
+    if (a && ENDS[a.kind] && a.events && a.events.length && !a.flames && !a.stuck && !this.aiming && !this.blocking && !this.charging && !this.prep && !this.buffer && !this.line.length && !this.has('stagger') && !this.has('down') && !this.has('stun') && !(this === G.player && mouse.l)) {
+      let l = a.dash ? a.dash.to || 0 : 0; for (const e of a.events) if (e.at > l) l = e.at; l += 0.09; if (a.t > l) { T = clamp((a.t - l) / Math.max(0.1, a.dur - l), 0, 1); T = T * T * (3 - 2 * T); }
+    }
+    F.tail = T; const sp = V ? Math.hypot(V.x, V.z) : 0;
+    if (T > 0 && !this.gun && (this.isPlayer || this.human) && sp > 1) { let d = wrapAngle(Math.atan2(V.x, V.z) - this.yaw); if (Math.abs(d) > 2.5 && F.y) d = Math.sign(F.y) * Math.abs(d); const to = T * 0.6 * clamp(d, -1.5, 1.5), x = F.y - to, q = (F.v + 16 * x) * dt, e = Math.exp(-16 * dt); F.y = to + (x + q) * e; F.v = (F.v - 16 * q) * e; }
+    else if (F.y || F.v) { this._vo = wrapAngle(this._vo + F.y); this._vv += F.v; F.y = F.v = 0; }
+    { const to = T > 0 ? F.y * 0.5 : 0, x = F.u - to, q = (F.uv + 13 * x) * dt, e = Math.exp(-13 * dt); F.u = to + (x + q) * e; F.uv = (F.uv - 13 * q) * e; }
+    if (easy && !F.easy) this._vw = 12; F.easy = easy; F.s = easy ? F.s + dt : 0; F.h = a && ENDS[a.kind] ? 1 : F.h * Math.exp(-dt * 6); return F;
+  };
   // Into a roll: hips and back come from where they were, with the speed they had, and go over into the somersault (turned about the feet they stood on, not about the belly)
   Fighter.prototype.flowRoll = function (a, dt) {
     const w = this._rw || (this._rw = { n: 0, t: 0, g: null, q: new THREE.Quaternion(), w: new THREE.Vector3(), p: new THREE.Vector3(), v: new THREE.Vector3(), now: new THREE.Quaternion(), at: new THREE.Vector3() }), F = this._flw;

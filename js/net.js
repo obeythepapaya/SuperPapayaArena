@@ -613,7 +613,7 @@ const Net = (() => {
       f.stamina = s[8]; f.mana = s[9]; f.potions = s[10];
       const a = s[11];
       if (f === me && Fair.word(f, a)) { } else if (a) {
-        if (!f.act || f.act.n !== a[0]) { f.act = { n: a[0], anim: a[1], kind: a[2], slow: slowOf(f.wid, a[2]), t: a[3], dur: a[4], events: (Array.isArray(a[5]) ? a[5] : []).map(at => ({ at, done: true })) }; if (a[6] || a[7]) { f.act.dash = { dir: new V3(a[6], 0, a[7]) }; if (a[9] > 0) { f.act.dash.near = 1; f.act.dash.dist = +a[8] || 0; f.act.dash.to = +a[9]; } } }
+        if (!f.act || f.act.n !== a[0]) { f.act = { n: a[0], anim: a[1], kind: a[2], cut: a[2] === 'light' && MLIGHT[f.wid] ? MLIGHT[f.wid].cut : 0, slow: slowOf(f.wid, a[2]), t: a[3], dur: a[4], events: (Array.isArray(a[5]) ? a[5] : []).map(at => ({ at, done: true })) }; if (a[6] || a[7]) { f.act.dash = { dir: new V3(a[6], 0, a[7]) }; if (a[9] > 0) { f.act.dash.near = 1; f.act.dash.dist = +a[8] || 0; f.act.dash.to = +a[9]; } } }
         else f.act.t = a[3];
       } else f.act = null;
       const st = {}; for (const k in s[12]) { const o = s[12][k]; st[k] = { t: o.t, max: o.m }; if (o.mul != null) st[k].mul = o.mul; if (o.dps != null) st[k].dps = o.dps; if (o.n != null) st[k].n = o.n; if (o.pct != null) st[k].pct = o.pct; }
@@ -738,7 +738,7 @@ const Net = (() => {
   N.clientUpdate = (dt) => {
     const now = performance.now();
     if (N.world && hostConn && now - lastWord > 6000) return warLost(); // (the host's PC or connection is gone)
-    G.stateT -= dt;
+    G.stateT -= G.state === 'countdown' ? G.realDt : dt;
     if (G.state === 'countdown') {
       const n = Math.ceil(G.stateT);
       if (n < G.lastTick && n > 0 && n <= 3) { G.lastTick = n; Sfx.play('tick', 1); $$('bigMsg').className = ''; G.msg(String(n), 'Get ready', 1); }

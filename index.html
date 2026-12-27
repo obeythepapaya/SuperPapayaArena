@@ -405,8 +405,21 @@
   #mpInfo .mpCode { display:block; font-size:46px; line-height:1.15; letter-spacing:.18em; margin-left:.18em; } #mpInfo { text-align:center; } .mpChk input { width:auto !important; flex:none; } #mpFillRow { margin-bottom:6px; } #mp #modeRow { flex-wrap:wrap; }
   #pgQueue { margin-top:6vh; } #qTeams { margin:22px 0 30px; } #chatLog { min-height:120px; }
   @media (min-width:1750px) and (min-height:950px){ #menu .page { zoom:1.28; } } /* (big screens) */
+  /* the reminder to pick your class (user, 2026-12-27) */
+  #clsAsk { position:fixed; inset:0; z-index:60; display:flex; align-items:center; justify-content:center; background:rgba(8,5,3,.72); } #clsAsk.hidden { display:none; } .caBox { width:min(460px,92vw); padding:26px 28px 22px; border-radius:14px; border:1px solid rgba(232,198,106,.55); background:rgba(18,13,9,.97); text-align:center; box-shadow:0 18px 60px rgba(0,0,0,.6); } .caBox h2 { margin:0 0 8px; font:700 25px Cinzel,serif; color:var(--gold); } .caBox p { margin:0 0 10px; color:var(--dim); }
+  #clsAskB { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:6px 12px; font:700 20px Cinzel,serif; color:var(--gold); } #clsAskB .wpic { width:84px; height:46px; } #clsAskB small { flex-basis:100%; font:500 14px system-ui,sans-serif; color:var(--ink); } .caBtn { display:flex; gap:10px; margin:18px 0 14px; } .caBtn .btn { flex:1; } .caBox .mpChk { justify-content:center; font-size:14px; }
+  /* your class, shown over the game modes, and its own page (user, 2026-12-27) */
+  #preBtn { display:flex; align-items:center; justify-content:center; gap:12px; width:min(420px,92vw); margin:0 auto 14px; padding:12px 20px; border:0; border-radius:10px; cursor:pointer; font:700 18px Cinzel,serif; letter-spacing:.04em; color:#1d1206; background:linear-gradient(#f6cf62,#d79a2b); box-shadow:0 4px 14px rgba(0,0,0,.45); } #preBtn:hover { filter:brightness(1.08); } #preBtn i { width:10px; height:10px; border:solid #1d1206; border-width:0 3px 3px 0; transform:translateY(-3px) rotate(45deg); transition:transform .15s; } #preBtn.open i { transform:translateY(3px) rotate(-135deg); }
+  #pgGear > #classes { display:none; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); margin-bottom:18px; } #pgGear > #classes.open { display:grid; }
+  #pgGear:not(.simple) > #wslots { display:grid; grid-template-columns:1fr 1fr; gap:18px; width:100%; max-width:860px; margin:0 auto; } #pgGear:not(.simple) #wslots .pickB { position:relative; display:flex; flex-direction:column; align-items:center; gap:6px; min-width:0; padding:14px 16px 16px; border-radius:14px; border:2px solid rgba(232,198,106,.45); background:rgba(24,17,11,.95); cursor:pointer; transition:border-color .12s, transform .12s; } #pgGear:not(.simple) #wslots .pickB:hover { border-color:var(--gold); transform:translateY(-2px); } #pgGear:not(.simple) #wslots .pickB.cur { border-color:var(--gold); background:rgba(74,54,20,.95); }
+  .pickB .pbN { font:800 15px system-ui,sans-serif; letter-spacing:.14em; color:var(--gold); } #pgGear:not(.simple) .pickB span .wpic { width:170px; height:84px; } .pickB .pbW { font:700 25px Cinzel,serif; color:var(--ink); } .pickB .pbGo { margin-top:4px; padding:9px 22px; border-radius:8px; font:700 14px system-ui,sans-serif; color:#1d1206; background:linear-gradient(#f0c45a,#cf922a); } .pickB.pick .pbGo { color:var(--gold); background:none; box-shadow:inset 0 0 0 1px rgba(232,198,106,.6); }
+  #pgGear:not(.simple) > #wrow { display:none; } #pgGear:not(.simple) > #wrow.open { display:grid; grid-template-columns:repeat(5,1fr); gap:10px; width:100%; max-width:860px; margin:14px auto 0; padding:14px; border-radius:14px; border:2px solid var(--gold); background:rgba(18,13,9,.97); } #wrow .wrT { grid-column:1/-1; font:700 18px Cinzel,serif; color:var(--gold); text-align:center; } #wrow .wc { min-width:0; } #pgGear > #trees { margin-top:18px; } @media (max-width:640px){ #pgGear:not(.simple) > #wrow.open { grid-template-columns:repeat(3,1fr); } #pgGear:not(.simple) .pickB span .wpic { width:110px; height:56px; } .pickB .pbW { font-size:19px; } }
+  #clsGo { display:none; position:sticky; top:14px; z-index:6; align-self:flex-end; margin:-46px 0 6px auto; width:max-content; } #clsGo .btn { min-width:190px; padding:12px 26px; box-shadow:0 6px 24px rgba(0,0,0,.6); } #pgGear.pickCls > #clsGo { display:block; }
+  #pgGear.botsOnly > :not(#gearBack):not(#gearT):not(#clsSlotGear):not(#modeSlotGear):not(#startBtn) { display:none !important; } #pgGear.botsOnly #modeSum { display:none !important; } #pgGear.botsOnly #modeRow { display:flex !important; max-width:720px; padding:18px; border-radius:12px; border:1px solid rgba(232,198,106,.35); background:rgba(18,13,9,.94); }
+  .stepT { margin:8px 0 10px; } #myCls { display:flex; align-items:center; gap:14px; justify-content:center; flex-wrap:wrap; padding:8px 16px; margin:0 auto 4px; border-radius:10px; border:1px solid rgba(232,198,106,.35); background:rgba(18,13,9,.9); width:max-content; max-width:100%; } #myClsB { display:flex; align-items:center; gap:10px; font:700 17px Cinzel,serif; color:var(--gold); } #myClsB small { font:500 13px system-ui,sans-serif; color:var(--ink); } #myClsB .wpic { width:62px; height:34px; }
+  .ipNote { max-width:640px; margin:2px auto 8px; text-align:center; font-size:12px; opacity:.7; }
   /* the simple weapon screen */
-  .simple > #wslots, .simple > #wrow, .simple > #classes, .simple > #trees, .simple > .hint, .simple > #moreW, .simple > #picks, .simple > #classGrid { display:none; }
+  .simple > #wslots, .simple > #wrow, .simple > #trees, .simple > .hint, .simple > #moreW, .simple > #picks, .simple > #classGrid { display:none; }
   #pgGear:not(.simple) > #load, #pgGear:not(.simple) > #gearPick { display:none; }
   #load { display:grid; grid-template-columns:1fr 1fr; gap:16px; width:100%; max-width:860px; }
   #load button, #gearPick .tl, #modeSum { font:inherit; color:var(--ink); cursor:pointer; }
@@ -440,25 +453,29 @@
 
 <div id="menu">
   <h1>PAPAYA ARENA</h1>
-  <div class="tag">Free in your browser · nothing to download · <span id="ver">v101-all</span></div>
+  <div class="tag">Free in your browser · nothing to download · <span id="ver">v102-all</span></div>
   <div id="devMenu" style="display:none"></div>
   <button class="btn" id="newVer" type="button" style="display:none;margin:8px auto 0">New version is out: click to update</button>
   <!-- 1. start screen -->
   <div class="page" id="pgHome">
     <div id="crowd"><span id="crowdN"></span><button class="btn sm" id="goCrowd" type="button" title="This connects your browser to another player, who can then see your IP address (roughly your city), as in any online match">Show who is online</button></div>
+    <h2 class="pgT stepT">Choose a game mode</h2>
+    <div id="clsSlotHome"><div id="myCls"><div id="myClsB"></div><button class="btn sm" id="clsChange">Change class</button></div></div>
     <div class="modes">
       <div class="mode m1"><span class="cnt" id="cT"></span><h3>Free For All Teams</h3><p>One big battlefield, two teams. It never stops: walk in, fight, leave whenever you like.</p><button class="btn go" id="goEmpty">PLAY</button></div>
       <div class="mode m2"><span class="cnt" id="cD"></span><h3>1v1 Duels</h3><p>You against one other player in the temple. First to 3 rounds.</p><button class="btn go" id="goDuel">PLAY</button></div>
       <div class="mode m3"><span class="cnt" id="cA"></span><h3>3v3 Arena</h3><p>Three against three. Teams fill up by themselves, or bring your friends.</p><div class="two"><button class="btn go" id="goArena">PLAY</button><button class="btn" id="goOnline">INVITE FRIENDS</button></div></div>
     </div>
     <div class="more"><button class="btn" id="goBots">Practice and bots</button><button class="btn" id="goLook">Skins and armor</button><button class="btn" id="optHome">Settings and keys</button><button class="btn" id="goWar">Open war (10 v 10 with bots)</button></div>
-    <div id="homeMsg"></div>
+    <div id="warMsg"></div><div id="homeMsg"></div>
+    <div class="ipNote">Online modes connect your browser straight to the other players, so you can see each other's IP address (roughly your city and internet provider).</div>
     <div class="mpRow"><label class="lbl" for="mpName">Your name</label><input id="mpName" class="tin" maxlength="16" spellcheck="false"></div>
   <details class="fold"><summary>Sound and graphics</summary>
   <div class="settings">
     <label>Mouse sensitivity <input id="sens2" type="range" min="0.3" max="2.5" step="0.05" value="1"></label>
     <label>Music <input id="mus" type="range" min="0" max="1" step="0.05" value="0.5"></label>
     <label>Effects <input id="vol" type="range" min="0" max="1.5" step="0.05" value="0.8"></label>
+    <label>Arena crowd <input id="crw" type="range" min="0" max="2" step="0.1" value="1"></label>
     <label>Speakers <select id="spk"><option value="auto">Automatic</option><option value="phones">Headphones</option><option value="stereo">Stereo speakers</option><option value="51">5.1 surround</option><option value="71">7.1 surround</option></select> <button class="btn" id="spkT" type="button">Test</button></label>
     <label>Graphics <select id="gfx"><option value="auto">Automatic</option><option value="3">Ultra (strong cards, 4K)</option><option value="0">High</option><option value="1">Medium</option><option value="2">Low (fastest)</option></select></label>
     <label>Look <select id="lookSel"><option value="real">Realistic</option><option value="paint">Painted (lighter to run)</option></select></label>
@@ -468,10 +485,10 @@
   <details class="fold"><summary>Controls and how fights work</summary>
   <div class="controls">
     <kbd data-k="KeyW">W</kbd><kbd data-k="KeyA">A</kbd><kbd data-k="KeyS">S</kbd><kbd data-k="KeyD">D</kbd> move &nbsp;·&nbsp; <kbd>Mouse</kbd> look &nbsp;·&nbsp; <kbd>Left click</kbd> light attack (hold a moment: light heavy; hold until it strikes: full heavy) &nbsp;·&nbsp;
-    <kbd>Right click</kbd> block / aim (attack straight out of a block; hold it and the guard is back right after the swing) &nbsp;·&nbsp; <kbd data-k="ShiftLeft">Shift</kbd> dodge roll (45 of 100 stamina; with less you still roll, but then you are exhausted: no roll or block for 2.4 s) &nbsp;·&nbsp; <kbd data-k="KeyC">C</kbd> crouch &nbsp;·&nbsp; <kbd data-k="KeyZ">Z</kbd> lie down (slower, quieter and harder to hit; attacking stands you up at once; Shift with A or D rolls sideways and you stay down; while running, Z dives forward onto your belly for 15 stamina) &nbsp;·&nbsp; <kbd data-k="Space">Space</kbd> jump &nbsp;·&nbsp;
+    <kbd>Right click</kbd> block / aim (attack straight out of a block; hold it and the guard is back right after the swing) &nbsp;·&nbsp; <kbd data-k="ShiftLeft">Shift</kbd> dodge roll (45 of 100 stamina; with less you still roll, but then you are exhausted: no roll, no block and a little slower until the bar is full again) &nbsp;·&nbsp; <kbd data-k="KeyC">C</kbd> crouch &nbsp;·&nbsp; <kbd data-k="KeyZ">Z</kbd> lie down (slower, quieter and harder to hit; attacking stands you up at once; Shift with A or D rolls sideways and you stay down; while running, Z dives forward onto your belly for 15 stamina) &nbsp;·&nbsp; <kbd data-k="Space">Space</kbd> jump &nbsp;·&nbsp;
     <kbd data-k="KeyQ">Q</kbd><kbd data-k="KeyR">R</kbd><kbd data-k="KeyF">F</kbd> abilities (hold to aim the ones you place on the ground) &nbsp;·&nbsp; <kbd data-k="Digit1">1</kbd> swap weapon &nbsp;·&nbsp; <kbd>Wheel</kbd> camera closer / further &nbsp;·&nbsp; <kbd data-k="KeyE">E</kbd> health potion (3 per round) &nbsp;·&nbsp; <kbd data-k="Tab">Tab</kbd> scoreboard &nbsp;·&nbsp; <kbd data-k="Enter">Enter</kbd> chat (online) &nbsp;·&nbsp; <kbd data-k="KeyH">H</kbd> show hitboxes &nbsp;·&nbsp; <kbd>Esc</kbd> pause
-    <div class="note">Dodging gives a moment of invulnerability. Blocking from the front drains stamina; heavy attacks drain far more, and big weapons (hammer, great axe, greatsword) the most. Run out and your guard breaks, and you are exhausted (no roll or block) for 2.4 s.
-    Light attacks only do damage, they do not interrupt anything. Heavy attacks and many skills stagger you for half a second and stop what you are doing; the other melee skills and charged spells only make you flinch, which also stops attacks without grit. A fighter with <b>grit</b> (grey-white waves running over the body) cannot be flinched, staggered, pushed or pulled; only hard CC (a stun, a knockdown, a launch) stops it. Many skills have grit until the blow lands. Heavy attacks only have it with one bonus in the greatsword, great axe and hammer trees. Block while you charge a heavy attack, or early in its swing, to call it off. Blocking cuts the damage and costs stamina; how much depends on the weapon, shields are best. Light and heavy shots (fireballs, bullets, thrown axes) are stopped completely and only cost stamina; skills still get partly through, and the void gauntlet's orb, tether and rupturing bolt ignore a block. A hatchet with Throwing Grip on aims with right click instead of blocking. Stuns, knockdowns and launches count together: the second one is half as long, then the target is immune for 7 s. Melee hits from behind deal 10% more. Bullets, thrown axes and spears do 30% more to the head.</div>
+    <div class="note">Dodging gives a moment of invulnerability. Blocking from the front drains stamina; heavy attacks drain far more, and big weapons (hammer, great axe, greatsword) the most. Run out and your guard breaks, and you are exhausted: no roll, no block and a little slower until the bar is full again.
+    Light attacks only do damage, they do not interrupt anything. Heavy attacks and many skills stagger you for three quarters of a second and stop what you are doing; the other melee skills and charged spells only make you flinch, which also stops attacks without grit. A fighter with <b>grit</b> (grey-white waves running over the body) cannot be flinched, staggered, pushed or pulled; only hard CC (a stun, a knockdown, a launch) stops it. Many skills have grit until the blow lands. Heavy attacks only have it with one bonus in the greatsword, great axe and hammer trees. Block while you charge a heavy attack, or early in its swing, to call it off. Blocking cuts the damage and costs stamina; how much depends on the weapon, shields are best. Light and heavy shots (fireballs, bullets, thrown axes) are stopped completely and only cost stamina; skills still get partly through, and the void gauntlet's orb, tether and rupturing bolt ignore a block. A hatchet with Throwing Grip on aims with right click instead of blocking. Stuns, knockdowns and launches count together: the second one is half as long, then the target is immune for 7 s. Melee hits from behind deal 10% more. Bullets, thrown axes and spears do 30% more to the head.</div>
   </div>
   </details>
   </div>
@@ -533,19 +550,20 @@
   <!-- 3. weapons and skills -->
   <div class="page hidden" id="pgGear">
     <button class="btn back" id="gearBack">&larr; Back</button>
+    <div id="clsGo"><button class="btn go" id="clsNext">DONE</button></div>
     <h2 class="pgT" id="gearT"></h2>
+    <button id="preBtn" type="button" aria-expanded="false" aria-controls="classes">Premade classes<i></i></button>
+    <div id="classes"></div>
     <div id="load"></div>
     <div id="gearPick"></div>
     <div id="wslots"></div>
-    <div class="hint" style="margin:0">Click <b>weapon 1</b> or <b>weapon 2</b>, then the weapon you want there. In a fight, <kbd data-k="Digit1">1</kbd> switches between them.</div>
     <div id="wrow"></div>
-    <div class="hint" style="margin:2px 0 -2px">Or take a ready pair:</div>
-    <div id="classes"></div>
     <div id="trees"></div>
     <button class="btn sm" id="moreW">More weapons</button>
     <div id="picks"><div class="pick" id="pick0"></div><div class="pick" id="pick1"></div></div>
     <div id="skills"></div>
     <div id="classGrid"></div>
+    <div id="clsSlotGear"></div>
     <div id="modeSlotGear" class="shut">
     <button id="modeSum"></button>
     <div class="row" id="modeRow"><span class="lbl">Mode</span>
@@ -566,10 +584,16 @@
     </div>
     <button class="btn big" id="startBtn">ENTER THE ARENA</button>
     <button class="btn big" id="warGo" style="display:none">JOIN THE WAR</button>
-    <div id="warNote" style="display:none"><div id="warMsg"></div>This is open to everyone. Your browser connects straight to the player running it, so the two of you can see each other's IP address (roughly your city and internet provider).</div>
+    <div id="warNote" style="display:none">This is open to everyone. Your browser connects straight to the player running it, so the two of you can see each other's IP address (roughly your city and internet provider).</div>
   </div>
 </div>
 
+<!-- before a match: is that the class you want? -->
+<div id="clsAsk" class="hidden" role="dialog" aria-modal="true" aria-labelledby="clsAskT"><div class="caBox">
+  <h2 id="clsAskT">Did you pick your class?</h2><p>You are about to play as</p><div id="clsAskB"></div>
+  <div class="caBtn"><button class="btn go" id="clsAskGo">PLAY</button><button class="btn" id="clsAskCh">Change class</button></div>
+  <label class="mpChk"><input type="checkbox" id="clsAskNo"> Don't show this again</label>
+</div></div>
 <div id="devMsg"><b>Message from the dev</b><span></span></div>
 <div id="hud" class="hidden">
   <div id="vignette"></div>
@@ -612,6 +636,7 @@
   <div class="sensRow">Effects volume <input id="vol2" type="range" min="0" max="1.5" step="0.05" value="0.8"></div>
   <div class="sensRow">Graphics <select id="gfx2"><option value="auto">Automatic</option><option value="3">Ultra (strong cards, 4K)</option><option value="0">High</option><option value="1">Medium</option><option value="2">Low (fastest)</option></select></div>
   <div class="sensRow">Speakers <select id="spk2"><option value="auto">Automatic</option><option value="phones">Headphones</option><option value="stereo">Stereo speakers</option><option value="51">5.1 surround</option><option value="71">7.1 surround</option></select> <button class="btn" id="spk2T" type="button">Test</button></div>
+  <div class="sensRow">Arena crowd <input id="crw2" type="range" min="0" max="2" step="0.1" value="1"></div>
   <div class="sensRow">Music volume <input id="mus2" type="range" min="0" max="1" step="0.05" value="0.5"></div>
   <button class="btn big" id="resumeBtn">RESUME</button>
   <button class="btn" id="warGear">Change weapons &amp; skills</button>
@@ -640,50 +665,50 @@
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="js/util.js?v=421a"></script>
-<script src="js/sound.js?v=421a"></script>
-<script src="js/music.js?v=421a"></script>
-<script src="js/map.js?v=421a"></script>
-<script src="js/arenas.js?v=421a"></script>
-<script src="js/crags.js?v=421a"></script>
-<script src="js/swing.js?v=421a"></script><script src="js/gait.js?v=421a"></script>
-<script src="js/weapons.js?v=421a"></script>
-<script src="js/weapons2.js?v=421a"></script>
-<script src="js/weapons3.js?v=421a"></script>
-<script src="js/trees.js?v=421a"></script>
-<script src="js/arts.js?v=421a"></script>
-<script src="js/bigtree.js?v=421a"></script>
-<script src="js/fighter.js?v=421a"></script>
-<script src="js/models2.js?v=421a"></script>
-<script src="js/outfit.js?v=421a"></script>
-<script src="js/paintdata.js?v=421a"></script><script src="js/mapdata.js?v=421a"></script><script src="js/gfx.js?v=421a"></script><script src="js/surf.js?v=421a"></script><script src="js/rocks.js?v=421a"></script><script src="js/firs.js?v=421a"></script><script src="js/paint.js?v=421a"></script>
-<script src="js/movesdata.js?v=421a"></script><script src="js/moves.js?v=421a"></script>
-<script src="js/humandata.js?v=421a"></script>
-<script src="js/human.js?v=421a"></script><script src="js/real.js?v=421a"></script><script src="js/cloth.js?v=421a"></script>
-<script src="js/ai.js?v=421a"></script>
-<script src="js/skillfx.js?v=421a"></script>
-<script src="js/power.js?v=421a"></script>
-<script src="js/samples.js?v=421a"></script>
-<script src="js/poise.js?v=421a"></script>
-<script src="js/effects.js?v=421a"></script><script src="js/sparks.js?v=421a"></script>
-<script src="js/throws.js?v=421a"></script>
-<script src="js/voidfx.js?v=421a"></script>
-<script src="js/greatarms.js?v=421a"></script>
-<script src="js/pylon.js?v=421a"></script>
-<script src="js/terrain.js?v=421a"></script>
-<script src="js/climb.js?v=421a"></script>
-<script src="js/noclip.js?v=421a"></script>
-<script src="js/icefx.js?v=421a"></script><script src="js/icons.js?v=421a"></script>
-<script src="js/net.js?v=421a"></script>
-<script src="js/perf.js?v=421a"></script>
-<script src="js/game.js?v=421a"></script>
-<script src="js/low.js?v=421a"></script><script src="js/bodyshape.js?v=421a"></script><script src="js/hitfeel.js?v=421a"></script><script src="js/stow.js?v=421a"></script><script src="js/guard.js?v=421a"></script><script src="js/fall.js?v=421a"></script><script src="js/flow.js?v=421a"></script><script src="js/grit.js?v=421a"></script>
-<script src="js/musket.js?v=421a"></script><script src="js/handcast.js?v=421a"></script><script src="js/reel.js?v=421a"></script><script src="js/sounds3.js?v=421a"></script><script src="js/sounds4.js?v=421a"></script><script src="js/sounds5.js?v=421a"></script><script src="js/sounds6.js?v=421a"></script><script src="js/sounds7.js?v=421a"></script><script src="js/sounds8.js?v=421a"></script><script src="js/sounds9.js?v=421a"></script><script src="js/ccfeel.js?v=421a"></script><script src="js/fair.js?v=421a"></script><script src="js/beast.js?v=421a"></script><script src="js/beastwar.js?v=421a"></script><script src="js/tourbot.js?v=421a"></script>
-<script src="js/skins.js?v=421a"></script>
-<script src="js/options.js?v=421a"></script>
-<script src="js/treeui.js?v=421a"></script>
-<script src="js/hudedit.js?v=421a"></script>
-<script src="js/warm.js?v=421a"></script>
-<script src="js/version.js?v=421a"></script>
+<script src="js/util.js?v=422a"></script>
+<script src="js/sound.js?v=422a"></script>
+<script src="js/music.js?v=422a"></script><script src="js/crowd.js?v=422a"></script>
+<script src="js/map.js?v=422a"></script>
+<script src="js/arenas.js?v=422a"></script>
+<script src="js/crags.js?v=422a"></script>
+<script src="js/swing.js?v=422a"></script><script src="js/gait.js?v=422a"></script>
+<script src="js/weapons.js?v=422a"></script>
+<script src="js/weapons2.js?v=422a"></script>
+<script src="js/weapons3.js?v=422a"></script>
+<script src="js/trees.js?v=422a"></script>
+<script src="js/arts.js?v=422a"></script>
+<script src="js/bigtree.js?v=422a"></script>
+<script src="js/fighter.js?v=422a"></script>
+<script src="js/models2.js?v=422a"></script>
+<script src="js/outfit.js?v=422a"></script>
+<script src="js/paintdata.js?v=422a"></script><script src="js/mapdata.js?v=422a"></script><script src="js/gfx.js?v=422a"></script><script src="js/surf.js?v=422a"></script><script src="js/rocks.js?v=422a"></script><script src="js/firs.js?v=422a"></script><script src="js/paint.js?v=422a"></script>
+<script src="js/movesdata.js?v=422a"></script><script src="js/moves.js?v=422a"></script>
+<script src="js/humandata.js?v=422a"></script>
+<script src="js/human.js?v=422a"></script><script src="js/real.js?v=422a"></script><script src="js/cloth.js?v=422a"></script>
+<script src="js/ai.js?v=422a"></script>
+<script src="js/skillfx.js?v=422a"></script>
+<script src="js/power.js?v=422a"></script>
+<script src="js/samples.js?v=422a"></script>
+<script src="js/poise.js?v=422a"></script>
+<script src="js/effects.js?v=422a"></script><script src="js/sparks.js?v=422a"></script>
+<script src="js/throws.js?v=422a"></script>
+<script src="js/voidfx.js?v=422a"></script><script src="js/fireshell.js?v=422a"></script>
+<script src="js/greatarms.js?v=422a"></script>
+<script src="js/pylon.js?v=422a"></script>
+<script src="js/terrain.js?v=422a"></script>
+<script src="js/climb.js?v=422a"></script>
+<script src="js/noclip.js?v=422a"></script>
+<script src="js/icefx.js?v=422a"></script><script src="js/icons.js?v=422a"></script>
+<script src="js/net.js?v=422a"></script>
+<script src="js/perf.js?v=422a"></script>
+<script src="js/game.js?v=422a"></script>
+<script src="js/low.js?v=422a"></script><script src="js/bodyshape.js?v=422a"></script><script src="js/hitfeel.js?v=422a"></script><script src="js/stow.js?v=422a"></script><script src="js/guard.js?v=422a"></script><script src="js/fall.js?v=422a"></script><script src="js/flow.js?v=422a"></script><script src="js/grit.js?v=422a"></script>
+<script src="js/musket.js?v=422a"></script><script src="js/handcast.js?v=422a"></script><script src="js/reel.js?v=422a"></script><script src="js/sounds3.js?v=422a"></script><script src="js/sounds4.js?v=422a"></script><script src="js/sounds5.js?v=422a"></script><script src="js/sounds6.js?v=422a"></script><script src="js/sounds7.js?v=422a"></script><script src="js/sounds8.js?v=422a"></script><script src="js/sounds9.js?v=422a"></script><script src="js/ccfeel.js?v=422a"></script><script src="js/sounds10.js?v=422a"></script><script src="js/fair.js?v=422a"></script><script src="js/beast.js?v=422a"></script><script src="js/beastwar.js?v=422a"></script><script src="js/tourbot.js?v=422a"></script>
+<script src="js/skins.js?v=422a"></script>
+<script src="js/options.js?v=422a"></script>
+<script src="js/treeui.js?v=422a"></script>
+<script src="js/hudedit.js?v=422a"></script>
+<script src="js/warm.js?v=422a"></script>
+<script src="js/version.js?v=422a"></script>
 </body>
 </html>

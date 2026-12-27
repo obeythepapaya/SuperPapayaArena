@@ -49,7 +49,7 @@ ups('sns:Rising Edge',
   ['sn_tct', 'Sure Footing', '🗿', 'Nothing can interrupt the slice.', {}],
   ['sn_tct2', 'Second Plan', '🧠', 'If it hits, your other sword and shield skills come back 25% sooner.', { hit: (f, e, o, c) => { if (oncePer(f, 'tct')) cut(f, 0.25, true, c.sk); } }]);
 art('sns:Leaping Cut', { cd: 18, desc: 'Leap up to 7.5 m and cut down for 140% damage.', ai: { min: 2.5, max: 8.3 },
-  use: (f) => { f.startAct(leapAct(f, { k: 0.85, dist: leapTo(f, 7.5), r: 2.3, dmg: pc('sns', 140), color: 0xd8e4ff })); return true; } });
+  use: (f) => { f.startAct(leapAct(f, { k: 0.71, dist: leapTo(f, 7.5), r: 2.3, dmg: pc('sns', 140), color: 0xd8e4ff })); return true; } });
 ups('sns:Leaping Cut',
   ['sn_cow', 'Last Breath', '💀', '+50% damage to enemies below 30% health.', { mul: (f, e) => (e.hp < e.maxHp * 0.3 ? 1.5 : 1) }],
   ['sn_cow2', 'No Way Out', '🐌', 'Slows by 25% for 3 s. From behind: by 50% for 8 s.', { hit: (f, e, o, c) => (behind(c) ? slowed(e, 50, 8) : slowed(e, 25, 3)) }]);
@@ -126,7 +126,7 @@ art('spear:Spear Rush', { cd: 15, desc: 'Leap low and flat, 7.5 m far, behind th
       const a = f.act; if (!a || a.t < T0) return; if (!off) { off = true; Sfx3(f, 'charge'); Sfx3(f, 'jump', 0.8); G.fx.dust(f.pos); }
       if (hit || a.t > T1) return; f.vy = 0; f.yOff = Math.max(0.03, 0.5 * Math.sin(Math.PI * Math.pow(clamp((a.t - T0) / (T1 - T0), 0, 1), 0.85))); // (at most half a metre up)
       const e = G.firstEnemyNear(f, 1.75, 80); if (!e) return; hit = true; a.dash.stopped = true; G.fx.thrust(f, 2.6, 0xffe0a0, true, 0); Sfx3(f, 'stab'); G.damage(f, e, pc('spear', 125), { kind: 'melee', knock: 1.5, bleed: { dps: pc('spear', 10), t: 10 } }); G.fx.burst(e.chest(), 0xfff2c0, 12, 5); G.shakeAt(f, 0.3);
-    } }); return true; } });
+    } }); leapTrack(f.act, T1, 9); return true; } });
 ups('spear:Spear Rush',
   ['sp_deep', 'Open Vein', '🩸', 'The bleeding is 60% stronger.', { hit: (f, e) => e.addStatus('bleed', 10, { dps: pc('spear', 16), src: f, acc: 0 }) }],
   ['sp_deep2', 'Hunter', '🐾', '+25% damage to enemies below half health, and hitting one makes you 20% faster for 4 s.', { mul: (f, e) => (e.hp < e.maxHp * 0.5 ? 1.25 : 1), hit: (f, e) => { if (e.hp < e.maxHp * 0.5) haste(f, 1.2, 4); } }]);
@@ -150,9 +150,9 @@ art('spear:Pole Vault', { cd: 15, desc: 'Vault up to 6.5 m on the spear and kick
   use(f) {
     let hit = false; // (only the one the kick meets, no blow on the ground: user, 2026-12-25)
     f.startAct({ kind: 'ability', grit: true, dur: 0.8, anim: 'vault', moveMul: 0, lockFace: true, range: 7, dash: { dist: leapTo(f, 6.5), from: 0.05, to: 0.56 }, events: [{ at: 0.06, fn: () => { f.vy = 7.5; } }, { at: 0.58, fn: () => {} }], update() {
-      const a = f.act; if (hit || !a || a.t < 0.26 || a.t > 0.66) return; const e = G.firstEnemyNear(f, 1, 90); if (!e) return; hit = true; a.dash.stopped = true;
+      const a = f.act; if (hit || !a || a.t < 0.26 || a.t > 0.66) return; const e = G.firstEnemyNear(f, 1.25, 100); if (!e) return; hit = true; a.dash.stopped = true;
       G.damage(f, e, pc('spear', 75), { stun: 1.5, kind: 'melee' }); Sfx3(f, 'kick'); G.fx.burst(e.chest(), 0xfff2c0, 10, 5); G.shakeAt(f, 0.25);
-    } });
+    } }); leapTrack(f.act, 0.56, 7.8, 6.5);
     return true;
   } });
 ups('spear:Pole Vault',

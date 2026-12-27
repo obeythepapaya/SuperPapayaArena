@@ -22,10 +22,11 @@ const AXE_BELT = [-0.27, 1.02, 0.16, 0.1, 0.35, 0, 0.12, 0.14], AXE_NEXT = 0.3;
 const isThrow = (anim) => anim === 'throw' || anim in THROWS;
 // k0 = 0..1 up to the release, t after it in seconds
 // (the further the arm still is from being wound up, the more of the time goes into that; held behind the head already, it all goes into the throw)
+const WU = new Array(8);
 function throwPose(q, from, rest, t, at, dur, mix, P) {
-  const far = clamp((Math.hypot(from[0] - q.wu[0], from[1] - q.wu[1], from[2] - q.wu[2]) + 0.25 * Math.abs(from[4] - q.wu[4])) / 0.7, 0, 1), W = 0.02 + 0.56 * far;
+  const far = clamp((Math.hypot(from[0] - q.wu[0], from[1] - q.wu[1], from[2] - q.wu[2]) + 0.25 * Math.abs(from[4] - q.wu[4])) / 0.7, 0, 1), W = 0.02 + 0.56 * far, up = 1 - 0.5 * far; // (up: out of a low hold the arm does not go all the way back, there is no time for it)
   const k = clamp(t / Math.max(0.05, at), 0, 1), ez = (x) => x * x * (3 - 2 * x);
-  if (k < W) mix(from, q.wu, ez(k / W), P); else if (k < 1) mix(q.wu, q.rel, Math.pow((k - W) / (1 - W), 1.4), P);
+  if (k < W) mix(from, q.wu, up * ez(k / W), P); else if (k < 1) { mix(from, q.wu, up, WU); mix(WU, q.rel, Math.pow((k - W) / (1 - W), 1.4), P); }
   else { const f = t - at, back = Math.max(0.08, dur - at - 0.16); if (f < 0.12) mix(q.rel, q.fin, 1 - Math.pow(1 - f / 0.12, 2), P); else mix(q.fin, rest, ez(clamp((f - 0.16) / back, 0, 1)), P); }
   return k;
 }

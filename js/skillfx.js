@@ -79,6 +79,12 @@ function skillTell(f, ab, second) {
   if (f.act && TOSS[f.act.anim]) return; // (you see the thing in the hand: no flash on the gun)
   G.fx.tell(f, s.flo ? s.flo[0] : '', s.flo ? s.flo[1] * 1.25 : 0.35, s.col);
 }
+// A buff shows an emblem under whoever gets it, on every screen by itself (they all know who has what): shield = protected, arrows up = stronger or faster
+const BUFF_MARK = { brace: ['shield', 0x6aa8ff], defiant: ['shield', 0xffd36b], fortify: ['shield', 0x6aa8ff], guard: ['shield', 0x6aa8ff], riposte: ['shield', 0xf2f6ff], berserk: ['power', 0xff4a30], fury: ['power', 0xff6a2a], overload: ['power', 0xffb03a], emberload: ['power', 0xff6a2a], focusbuff: ['power', 0xa8f08a], venomblade: ['power', 0x7dff5a], voidblade: ['eye', 0xc090ff] };
+function buffMark(f) {
+  const had = f._bm || (f._bm = {}); let show = null; for (const k in BUFF_MARK) { const on = f.has(k); if (on && had[k] === false) show = k; had[k] = on; }
+  if (show && G.time - (f._bmAt ?? -9) > 1.2 && !f.has('vanish') && G.state === 'fight') { f._bmAt = G.time; G.fx.sigil(f, BUFF_MARK[show][1], 1.3, BUFF_MARK[show][0]); }
+}
 const skillSound = (name) => { const s = G.curSkill && SKILLFX[G.curSkill.id]; return (s && s.map && s.map[name]) || name; };
 
 // ================= the sounds =================

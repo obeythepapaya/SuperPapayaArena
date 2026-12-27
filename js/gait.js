@@ -19,8 +19,8 @@ const Gait = (() => {
   //   run, walk: where the weapon is carried on the way, a pose as in swing.js; pump: how it moves with the steps [x, y, z, yaw, pitch]
   const BASE = { cad: 1, len: 1, crouch: 0.06, lean: 0.07, sway: 0.03, twist: 0.2, bob: 1, arm: 1, wide: 0 };
   const STYLE = {
-    // over the right shoulder in both hands, long strong strides
-    gsword: { cad: 0.92, len: 1.06, crouch: 0.05, lean: 0.1, sway: 0.035, twist: 0.2, bob: 1.05, run: [-0.17, 1.27, 0.32, 0.3, 2.1, 0, -0.16, 0.06], walk: [-0.05, 1.17, 0.32, 0, 1.05, 0, -0.1, 0.03], pump: [0.012, 0.03, 0.03, 0.03, 0.07] },
+    // upright at the right shoulder in both hands, and there it stays: walking, running, circling, the body moves under a quiet blade (after the user's own clips, 2026-12-27; before, over the shoulder)
+    gsword: { cad: 0.92, len: 1.06, crouch: 0.06, lean: 0.075, sway: 0.035, twist: 0.2, bob: 1.05, run: [-0.32, 1.17, 0.18, 0.1, 1.74, 0, -0.14, 0.05], walk: [-0.31, 1.16, 0.23, 0.1, 1.56, 0, -0.12, 0.04], pump: [0.012, 0.022, 0.018, 0.02, 0.03] },
     // slanting across the body in both hands, a wide prowling run
     gaxe: { cad: 0.94, len: 1.04, crouch: 0.13, lean: 0.16, sway: 0.05, twist: 0.24, bob: 1, wide: 0.05, run: [0.02, 1.2, 0.34, -1.15, 0.66, 0, -0.06, 0.1], walk: [0.02, 1.19, 0.32, -0.8, 0.72, 0, -0.06, 0.05], pump: [0.015, 0.02, 0.035, 0.07, 0.04] },
     // the weight on the shoulder: heavy, stamping, rolling from side to side
@@ -30,7 +30,7 @@ const Gait = (() => {
     // behind the shield, the sword low and back
     sns: { cad: 1, len: 0.98, crouch: 0.1, lean: 0.11, sway: 0.03, twist: 0.14, bob: 0.95, run: [-0.44, 1.04, -0.02, -0.5, -0.32, 0, -0.3, 0.07], walk: [-0.41, 1.06, 0.2, 0.1, 0.35, 0, -0.2, 0.03], pump: [0.01, 0.03, 0.11, 0.08, 0.1] },
     // a hunter: low, leaning far forward, arms pumping
-    hatchet: { cad: 1.08, len: 1.04, crouch: 0.12, lean: 0.2, sway: 0.03, twist: 0.3, bob: 0.95, arm: 1.35, run: [-0.36, 1.2, 0.3, 0.08, 0.85, 0, -0.04, 0.1], walk: [-0.33, 1.24, 0.4, 0.12, 0.78, 0, -0.04, 0.08], pump: [0.02, 0.035, 0.13, 0.06, 0.16] },
+    hatchet: { cad: 1.08, len: 1.04, crouch: 0.12, lean: 0.2, sway: 0.03, twist: 0.3, bob: 0.95, arm: 1.35, run: [-0.47, 1.05, 0.14, 0.12, 1.08, 0, -0.06, 0.08], walk: [-0.5, 1.04, 0.2, 0.12, 1.22, 0, -0.03, 0.08], pump: [0.02, 0.035, 0.13, 0.06, 0.16] },
     // the gun across the chest, short even steps, the body quiet
     musket: { cad: 1.08, len: 0.93, crouch: 0.1, lean: 0.1, sway: 0.02, twist: 0.12, bob: 0.7, pump: [0.014, 0.022, 0.012, 0.05, 0.04] },
     // the staff swings along at the side
@@ -79,12 +79,12 @@ const Gait = (() => {
   //   hold = where the weapon is, a pose as in swing.js; left = the free hand or the shield; staff, gun = x, y, z, pitch, yaw, roll; arms = turns of the arms [right x, z, elbow, left x, z, elbow]
   const STAND = { feet: [0.17, -0.25], low: 0.05, wide: 0.1, turn: -0.26, lean: 0.05, chest: 0.05 };
   const READY = {
-    gsword: { hold: [-0.06, 1.2, 0.42, 0.15, 0.72, 0, -0.12, 0.05] },
+    gsword: { feet: [0.25, -0.31], low: 0.105, wide: 0.15, turn: -0.44, hold: [-0.29, 1.17, 0.27, 0.1, 1.46, 0, -0.13, 0.05] }, // (user's clips, 2026-12-27: side-on and deep, the sword upright at the right shoulder)
     gaxe: { feet: [0.2, -0.27], low: 0.07, wide: 0.13, hold: [0.0, 1.14, 0.36, -0.5, 0.42, 0, -0.1, 0.08] },
     hammer: { feet: [0.19, -0.27], low: 0.065, wide: 0.14, hold: [-0.14, 1.3, 0.38, 0.3, 2.2, 0, -0.18, 0.06] },
     spear: { feet: [0.22, -0.3], low: 0.075, turn: -0.34, hold: [-0.24, 1.1, 0.16, 0.5, 0.1, 0, -0.24, 0.07] },
     sns: { feet: [0.2, -0.24], low: 0.055, turn: -0.4, hold: [-0.42, 1.08, 0.04, 0.16, 0.6, 0, -0.14, 0.05], left: [0.31, 1.17, 0.36, 0.58, 0.05] }, // (the shield on the forearm before the left shoulder, facing the enemy: user, 2026-12-25)
-    hatchet: { feet: [0.2, -0.28], low: 0.07, wide: 0.12, turn: -0.36, hold: [-0.25, 1.44, 0.6, 0.1, 0.82, 0, 0.16, 0.14], left: [0.2, 1.22, 0.24] },
+    hatchet: { feet: [0.14, -0.14], low: 0.115, wide: 0.33, turn: -0.16, hold: [-0.52, 1.03, 0.25, 0.12, 1.3, 0, 0.05, 0.13], left: [0.5, 1.05, 0.28] }, // (user's picture, 2026-12-26: wide on bent knees, both hands low and well away from the body, the axe upright)
     musket: { feet: [0.18, -0.25], low: 0.045, turn: -0.34, gun: [-0.16, 1.17, 0.24, -0.12, 0.62] },
     fire: { turn: -0.24, staff: [-0.16, 1.17, 0.34, -0.42, 0.3, 0.12] },
     ice: { turn: -0.3, arms: [-0.75, -0.2, -0.95, -0.35, 0.3, -0.85] },

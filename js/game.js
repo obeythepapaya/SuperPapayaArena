@@ -3,7 +3,7 @@
 const G = {
   fighters: [], projectiles: [], hazards: [], timers: [], state: 'menu', prevState: null, time: 0,
   scores: [0, 0], round: 1, roundId: 0, roundTime: 0, stateT: 0, diff: 'normal', playerWeapons: ['gsword', 'hatchet'], teamSize: 3,
-  camYaw: Math.PI, camPitch: 0.22, camDist: 5.8, camD: 5.8, zoomT: 0, shake: 0, player: null, playerTarget: null, specIdx: 0, hitStop: 0,
+  camYaw: Math.PI, camPitch: 0.22, camDist: 4.8, camD: 4.8, zoomT: 0, shake: 0, player: null, playerTarget: null, specIdx: 0, hitStop: 0,
   ROUND_LEN: 150, WIN_ROUNDS: 3, sens: 1, fov: 70, loadout: {}
 };
 let renderer, scene, camera;
@@ -17,7 +17,7 @@ function Sfx3At(p, name, vol) { if (camera) Sfx.play(skillSound(name), vol ?? 1,
 function loadSettings() {
   try {
     const s = JSON.parse(localStorage.getItem('emberfall.settings') || '{}');
-    if (s.sens) G.sens = s.sens; if (s.fov) G.fov = s.fov; if (Number.isFinite(s.cam)) G.camDist = clamp(s.cam, ...CAM_ZOOM); if (s.vol != null) Sfx.volume = s.vol; if (s.spk) Sfx.spk = s.spk; if (s.music != null) Music.volume = s.music; if (s.gfx) Perf.set(s.gfx);
+    if (s.sens) G.sens = s.sens; if (s.fov) G.fov = s.fov; if (Number.isFinite(s.cam) && s.cam !== 5.8) G.camDist = clamp(s.cam, ...CAM_ZOOM); if (s.vol != null) Sfx.volume = s.vol; if (s.spk) Sfx.spk = s.spk; if (s.music != null) Music.volume = s.music; if (Number.isFinite(s.crowd)) Crowd.volume = clamp(s.crowd, 0, 2); if (s.gfx) Perf.set(s.gfx);
     const ob = (x) => (x && typeof x === 'object' ? x : {}), full = { loadout: ob(s.loadout), treeSeen: ob(s.treeSeen) };
     if (FOCUS.on) { G.fullBuild = full; const b = ob(s.focusBuild || JSON.parse(JSON.stringify(full))); G.loadout = ob(b.loadout); G.treeSeen = ob(b.treeSeen); } else { G.loadout = full.loadout; G.treeSeen = full.treeSeen; } // (the full builds wait untouched until everything comes back)
     if (!FOCUS.on && s.focusBuild) G.focusBuild = s.focusBuild;
@@ -28,7 +28,7 @@ function loadSettings() {
 }
 function saveSettings() {
   Net.gearChanged();
-  try { localStorage.setItem('emberfall.settings', JSON.stringify({ name: Net.name, hideIp: Net.hideIp, ...(FOCUS.on ? { ...G.fullBuild, focusBuild: { loadout: G.loadout, treeSeen: G.treeSeen } } : { loadout: G.loadout, treeSeen: G.treeSeen, focusBuild: G.focusBuild }), sens: G.sens, fov: G.fov, cam: Math.round(G.camDist * 100) / 100, vol: Sfx.volume, spk: Sfx.spk, music: Music.volume, gfx: Perf.mode, look: G.look || (Gfx.real ? 'real' : 'paint'), weapons: G.playerWeapons, diff: G.diff, teamSize: G.teamSize, map: G.mapPick })); } catch (e) { }
+  try { localStorage.setItem('emberfall.settings', JSON.stringify({ name: Net.name, hideIp: Net.hideIp, ...(FOCUS.on ? { ...G.fullBuild, focusBuild: { loadout: G.loadout, treeSeen: G.treeSeen } } : { loadout: G.loadout, treeSeen: G.treeSeen, focusBuild: G.focusBuild }), sens: G.sens, fov: G.fov, cam: Math.round(G.camDist * 100) / 100, vol: Sfx.volume, spk: Sfx.spk, music: Music.volume, crowd: Crowd.volume, gfx: Perf.mode, look: G.look || (Gfx.real ? 'real' : 'paint'), weapons: G.playerWeapons, diff: G.diff, teamSize: G.teamSize, map: G.mapPick })); } catch (e) { }
 }
 
 // ================= combat API (used by weapons.js) =================
@@ -500,18 +500,21 @@ function modeSum() {
   const pick = (c) => { const e = document.querySelector(c + '.sel'); return e ? e.textContent : ''; };
   $('modeSum').innerHTML = `${pick('.modeBtn')} <s>·</s> ${pick('.mapBtn')} <s>·</s> ${pick('.diffBtn')} bots <u>${$('modeSlotGear').classList.contains('shut') ? 'Change' : 'Done'}</u>`;
 }
-// The menu has three screens: start, online lobbies, weapons & skills
+// The menu (user, 2026-12-27): it opens on the game modes (pgHome), with your class shown over them; the class has a page of its own (pgGear with G.step = 'class'). PLAY asks once more whether that is the class you want (askClass), until you tick that away.
+// The same page is the weapons of a lobby, a queue or a running war; with G.step = 'bots' it is only the settings of a match against bots.
 function showPage(id) {
   LookUI.page(id); for (const p of ['pgHome', 'pgOnline', 'pgGear', 'pgQueue', 'pgLook']) $(p).classList.toggle('hidden', p !== id);
+  if (id !== 'pgGear' || Net.active || Net.looking || G.world || G.state === 'matchEnd') G.step = ''; const cls = G.step === 'class', bots = G.step === 'bots'; $('pgGear').classList.toggle('pickCls', cls); $('pgGear').classList.toggle('botsOnly', bots); if (bots) $('modeSlotGear').classList.remove('shut'); (bots ? $('clsSlotGear') : $('clsSlotHome')).appendChild($('myCls'));
   const online = Net.active || id === 'pgOnline';
   $(id === 'pgOnline' ? 'modeSlotOnline' : 'modeSlotGear').appendChild($('modeRow'));
-  $('modeRow').style.display = id === 'pgOnline' ? (Net.isHost ? '' : 'none') : (Net.active || Net.looking || G.quickPick ? 'none' : '');
-  const war = G.world || G.warPick, seek = G.quickPick && !Net.active && !Net.looking && !war, name = war ? (G.empty ? 'Free For All Teams' : 'Open war') : G.quickPick === 1 ? '1v1 Duels' : G.quickPick === 3 ? '3v3 Arena' : Net.active ? 'Your weapons' : 'Practice and bots';
-  $('gearT').textContent = name; $('startBtn').style.display = Net.active || Net.looking || war || G.quickPick ? 'none' : ''; if (war) $('modeRow').style.display = 'none';
+  $('modeRow').style.display = id === 'pgOnline' ? (Net.isHost ? '' : 'none') : (Net.active || Net.looking || G.quickPick || cls ? 'none' : '');
+  const war = G.world || G.warPick, seek = G.quickPick && !Net.active && !Net.looking && !war, name = war ? (G.empty ? 'Free For All Teams' : 'Open war') : G.quickPick === 1 ? '1v1 Duels' : G.quickPick === 3 ? '3v3 Arena' : Net.active ? 'Your weapons' : cls ? 'Choose your class' : 'Practice and bots';
+  $('gearT').textContent = name; $('startBtn').style.display = Net.active || Net.looking || war || G.quickPick || cls ? 'none' : ''; if (war) $('modeRow').style.display = 'none';
   $('warGo').style.display = $('warNote').style.display = id === 'pgGear' && (war || seek) ? '' : 'none'; $('warGo').textContent = G.world ? 'BACK TO THE FIGHT' : war ? 'JOIN THE BATTLE' : G.quickPick === 1 ? 'FIND A DUEL' : 'FIND A MATCH';
-  $('gearBack').innerHTML = G.world ? '&larr; Back to the fight' : G.state === 'matchEnd' ? '&larr; Back to the results' : Net.q || Net.looking ? '&larr; Back to the search' : Net.active ? '&larr; Back to the lobby' : '&larr; Back';
+  $('gearBack').innerHTML = G.world ? '&larr; Back to the fight' : G.state === 'matchEnd' ? '&larr; Back to the results' : Net.q || Net.looking ? '&larr; Back to the search' : Net.active ? '&larr; Back to the lobby' : '&larr; Back to the game modes';
   document.querySelectorAll('.modeBtn[data-n="0"]').forEach(b => b.style.display = online ? 'none' : '');
   $('modeSum').style.display = $('modeRow').style.display; $('modeFold').style.display = Net.isHost ? '' : 'none'; modeSum();
+  if (id === 'pgGear') { TreeUI.premade(false); if (TreeUI.pick) { TreeUI.pick = false; refreshCards(); } }
   G.menuPage = id; $('menu').scrollTop = 0;
   if (id === 'pgOnline') Net.openList();
 }
@@ -549,18 +552,27 @@ function setupMenu() {
     $(id + 'T').onclick = () => { Sfx.testRound((n) => { $(id + 'T').textContent = n || 'Test'; }); };
   }
   for (const id of ['mus', 'mus2']) { $(id).value = Music.volume; $(id).oninput = (e) => { Music.setVolume(parseFloat(e.target.value)); $('mus').value = $('mus2').value = Music.volume; saveSettings(); if (G.state === 'menu' || G.state === 'matchEnd') Music.start(); }; }
+  for (const id of ['crw', 'crw2']) { $(id).value = Crowd.volume; $(id).oninput = (e) => { Crowd.volume = parseFloat(e.target.value); $('crw').value = $('crw2').value = Crowd.volume; saveSettings(); }; }
   // the title music starts with your first click or key (browsers only allow sound after one)
   const kick = () => { if (G.state === 'menu' || G.state === 'matchEnd') Music.start(); };
   document.addEventListener('pointerdown', kick); document.addEventListener('keydown', kick);
   $('fov').value = G.fov; $('fov').oninput = (e) => { G.fov = parseFloat(e.target.value); saveSettings(); };
   $('startBtn').onclick = () => { Sfx.init(); if (Net.active) return; startMatch(); };
-  $('goBots').onclick = () => { Sfx.init(); G.warPick = false; G.quickPick = 0; showPage('pgGear'); };
-  for (const [id, m] of [['goDuel', 1], ['goArena', 3]]) $(id).onclick = () => { Sfx.init(); G.warPick = false; G.quickPick = m; showPage('pgGear'); };
-  $('goWar').onclick = () => { Sfx.init(); G.quickPick = 0; G.warPick = true; G.empty = false; showPage('pgGear'); };
-  $('goEmpty').onclick = () => { Sfx.init(); G.quickPick = 0; G.warPick = true; G.empty = true; showPage('pgGear'); };
+  const calm = () => { Sfx.init(); if (G.warPick) { Net.leave(); G.warPick = false; } G.quickPick = 0; $('warMsg').textContent = ''; }; // (still looking for the war, and now something else)
+  $('goBots').onclick = () => { calm(); G.step = 'bots'; showPage('pgGear'); };
+  $('clsNext').onclick = () => { Sfx.init(); showPage('pgHome'); }; $('preBtn').onclick = () => { Sfx.init(); Sfx.play('tick', 0.5); TreeUI.premade(!$('classes').classList.contains('open')); }; $('clsChange').onclick = () => { calm(); G.step = 'class'; showPage('pgGear'); };
+  // "make sure you pick your class": over every PLAY button of the main menu, with a box to be rid of it for good
+  const askClass = (go) => {
+    let no = false; try { no = localStorage.getItem('emberfall.clsAsk') === 'no'; } catch (e) { } if (no) return go(); const box = $('clsAsk'); $('clsAskB').innerHTML = $('myClsB').innerHTML; $('clsAskNo').checked = false; box.classList.remove('hidden');
+    const shut = () => { box.classList.add('hidden'); document.removeEventListener('keydown', key, true); if ($('clsAskNo').checked) try { localStorage.setItem('emberfall.clsAsk', 'no'); } catch (e) { } }, key = (e) => { if (e.key === 'Escape') { e.stopPropagation(); shut(); } };
+    document.addEventListener('keydown', key, true); $('clsAskGo').onclick = () => { shut(); go(); }; $('clsAskCh').onclick = () => { shut(); $('clsChange').click(); }; box.onclick = (e) => { if (e.target === box) shut(); }; $('clsAskGo').focus();
+  };
+  for (const [id, m] of [['goDuel', 1], ['goArena', 3]]) $(id).onclick = () => { calm(); askClass(() => Net.findMatch(m)); };
+  $('goWar').onclick = () => { calm(); askClass(() => { G.warPick = true; G.empty = false; Net.crowdStart(true); Net.joinWar(); }); };
+  $('goEmpty').onclick = () => { calm(); askClass(() => { G.warPick = true; G.empty = true; Net.crowdStart(true); Net.joinWar(); }); };
   $('warGo').onclick = () => { Sfx.init(); if (G.world) resume(); else if (G.quickPick) Net.findMatch(G.quickPick); else Net.joinWar(); };
   $('warGear').onclick = () => { $('pause').classList.add('hidden'); $('menu').classList.remove('hidden'); showPage('pgGear'); }; // (the war goes on meanwhile)
-  $('goOnline').onclick = () => { Sfx.init(); G.quickPick = 0; if (!Net.active) { G.teamSize = 3; document.querySelectorAll('.modeBtn').forEach(x => x.classList.toggle('sel', x.dataset.n === '3')); } showPage('pgOnline'); };
+  $('goOnline').onclick = () => { calm(); if (!Net.active) { G.teamSize = 3; document.querySelectorAll('.modeBtn').forEach(x => x.classList.toggle('sel', x.dataset.n === '3')); } showPage('pgOnline'); };
   $('qGear').onclick = () => showPage('pgGear'); $('endLeave').onclick = () => { Net.leave(); toMenu(); };
   $('onlineBack').onclick = () => { if (Net.active) Net.leave(); showPage('pgHome'); };
   $('gearBack').onclick = () => { if (G.world) return resume(); if (G.state === 'matchEnd') { $('menu').classList.add('hidden'); $('endScreen').classList.remove('hidden'); return; } if (Net.q || Net.looking) return showPage('pgQueue'); G.quickPick = 0; if (G.warPick) Net.leave(); G.warPick = false; showPage(Net.active ? 'pgOnline' : 'pgHome'); };
@@ -576,7 +588,7 @@ function setupMenu() {
 }
 function toMenu() {
   GameChat.close(); HoldCast.stop(); const w = G.world; G.world = G.warPick = G.empty = false; showBoard(false);
-  const k = G.quickPick; if (!Net.q) G.quickPick = 0; showPage(Net.q ? 'pgQueue' : Net.active ? 'pgOnline' : w || k ? 'pgHome' : 'pgGear');
+  const k = G.quickPick; if (!Net.q) G.quickPick = 0; showPage(Net.q ? 'pgQueue' : Net.active ? 'pgOnline' : w || k || G.practice === undefined ? 'pgHome' : (G.step = 'bots', 'pgGear'));
   G.netPaused = false; if (Net.isHost && G.state !== 'menu') Net.backToLobby();
   clearArena(); for (const f of G.fighters) dropFighter(f); G.fighters = []; G.player = null;
   G.state = 'menu'; Music.start(); $('menu').classList.remove('hidden'); $('hud').classList.add('hidden'); $('endScreen').classList.add('hidden'); $('pause').classList.add('hidden');
@@ -1039,8 +1051,8 @@ function updateCamera(dt) {
   const raw = new V3(f.pos.x, f.pos.y + (1.65 - DUCK.cam[f.alive ? f.low : 0]) * MODEL_S + 0.1, f.pos.z);
   // the camera eases after its subject (smooths knockbacks and dashes); snaps when it changes who it follows
   if (!G.camFollow || G.camSubject !== f || G.camFollow.distanceTo(raw) > 6) G.camFollow = raw.clone();
-  else { G.camK = lerp(G.camK || 20, f.act && f.act.dash || f._lo > 0 && !f.act ? 12 : 20, Math.min(1, dt * 9)); // sideways it stays with you: you keep your place on the screen when you go left and right (user, 2026-12-26); forward, back and up it stays soft
-    const D = raw.clone().sub(G.camFollow), R = new V3(-Math.cos(G.camYaw), 0, Math.sin(G.camYaw)), s = D.dot(R), ks = G.camKS = lerp(G.camKS || 110, G.camK < 16 ? 60 : 110, Math.min(1, dt * 9)); G.camFollow.addScaledVector(D.addScaledVector(R, -s), 1 - Math.exp(-dt * G.camK)).addScaledVector(R, s * (1 - Math.exp(-dt * ks))); }
+  else { G.camK = lerp(G.camK || 20, f.act && f.act.dash || f._lo > 0 && !f.act ? 12 : 20, Math.min(1, dt * 9)); // sideways it stays with you: you keep your place on the screen when you go left and right (user, 2026-12-26); forward and back too (user, 2026-12-27, their clips: "fixed camera position"): running you stay as large as standing; only up and down it is soft
+    const D = raw.clone().sub(G.camFollow), R = new V3(-Math.cos(G.camYaw), 0, Math.sin(G.camYaw)), s = D.dot(R), ks = G.camKS = lerp(G.camKS || 110, G.camK < 16 ? 60 : 110, Math.min(1, dt * 9)); D.addScaledVector(R, -s); const up = D.y; D.y = 0; G.camFollow.addScaledVector(D, 1 - Math.exp(-dt * (G.camK < 16 ? G.camK * 2 : ks * 0.6))).addScaledVector(R, s * (1 - Math.exp(-dt * ks))); G.camFollow.y += up * (1 - Math.exp(-dt * G.camK)); }
   G.camSubject = f;
   const target = G.camFollow.clone();
   const cp = Math.cos(G.camPitch), sp = Math.sin(G.camPitch);
@@ -1072,7 +1084,7 @@ const FX = {
   stagger:   { icon: '💢', name: 'Staggered', bad: true, val: () => '-70%', tip: () => 'move speed, attack interrupted' },
   root:      { icon: '⛓', name: 'Rooted', bad: true, val: () => '-100%', tip: () => 'move speed' },
   slow:      { icon: '🐌', name: 'Slowed', bad: true, val: s => `-${Math.round((1 - s.mul) * 100)}%`, tip: s => `${Math.round((1 - s.mul) * 100)}% slower` },
-  exhaust:   { icon: '🥵', name: 'Exhausted', bad: true, val: () => '', tip: () => 'no roll and no block until your stamina starts to come back' },
+  exhaust:   { icon: '🥵', name: 'Exhausted', bad: true, val: () => '', tip: () => 'no roll, no block and a little slower until your stamina is full again' },
   burn:      { icon: '🔥', name: 'Burning', bad: true, val: s => `${Math.round(s.dps)}/s`, tip: s => `${Math.round(s.dps)} damage per second` },
   bleed:     { icon: '🩸', name: 'Bleeding', bad: true, val: s => `${Math.round(s.dps)}/s`, tip: s => `${Math.round(s.dps)} damage per second` },
   poison:    { icon: '☠️', name: 'Poisoned', bad: true, val: s => `${Math.round(s.dps)}/s`, tip: s => `${Math.round(s.dps)} damage per second` },
@@ -1366,13 +1378,13 @@ function loop(now) {
 function stepFrame(now) {
   if (now <= last) return; // (two pictures at the same moment: no time went by, so nothing moves. Dividing by that time once broke fighters for good: they went invisible)
   Perf.frame(now - last);
-  let dt = clamp((now - last) / 1000, 0, 0.05); last = now; // (never backwards)
+  G.realDt = clamp((now - last) / 1000, 0, 0.4); let dt = clamp((now - last) / 1000, 0, 0.05); last = now; // (never backwards)
   // hit-stop: the world nearly freezes for a few hundredths of a second when a big hit lands
   if (G.hitStop > 0) { G.hitStop -= dt; if (!Net.active) dt *= 0.12; } // (no hit-stop online: it would slow the fight for everyone)
   if (G.state !== 'paused') G.time += dt;
   update(G.state === 'paused' ? 0 : dt);
   { const s = G.state !== 'menu' && G.camSubject; Sfx.listen(camera, s ? { x: s.pos.x, y: s.pos.y + 1.65, z: s.pos.z } : null); }
-  Perf.detail(); Gfx.render();
+  Crowd.update(dt); Perf.detail(); Gfx.render();
 }
 function update(dt) {
   G.map.update(dt, G.time);
@@ -1380,7 +1392,7 @@ function update(dt) {
   Purse.tick(dt); Tex.tidy(performance.now());
   if (Net.isClient && G.state !== 'menu' && G.state !== 'matchEnd') { Net.clientUpdate(dt); return; }
   if (G.state === 'menu' || G.state === 'paused' || G.state === 'matchEnd') { G.fx.update(dt); updateCamera(dt); if (G.state !== 'menu') updateHud(0); return; }
-  if (!(G.state === 'countdown' && typeof Warm !== 'undefined' && Warm.wait(dt))) G.stateT -= dt;
+  if (!(G.state === 'countdown' && typeof Warm !== 'undefined' && Warm.wait(G.realDt))) G.stateT -= G.state === 'countdown' ? G.realDt : dt; // (the countdown goes by the clock: slow pictures while things still load used to stretch its seconds. user, 2026-12-27)
   if (G.state === 'countdown') {
     const n = Math.ceil(G.stateT);
     if (n < G.lastTick && n > 0 && n <= 3) { G.lastTick = n; Sfx.play('tick', 1); $('bigMsg').className = ''; G.msg(String(n), 'Get ready', 1); }

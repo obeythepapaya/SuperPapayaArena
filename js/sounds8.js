@@ -48,7 +48,7 @@ Object.assign(Samples.sets, { y_gsword: 5, y_gswordH: 4, y_gaxe: 5, y_gaxeH: 4, 
   // ---- which cut it is: the act says so as it starts (on the host, or alone)
   const start = Fighter.prototype.startAct;
   Fighter.prototype.startAct = function (a) {
-    if (CUT[this.wid] && a.snds && (a.kind === 'light' || a.kind === 'heavy')) { const last = a.anim === 'chop' || a.dur >= 0.55 && this.wid !== 'hammer', n = a.kind === 'heavy' ? 'cutH_' : last ? 'cut3_' : this.combo % 2 ? 'cut_' : 'cut2_'; for (const s of a.snds) if (SWING_LEAD[s.name]) s.name = n + this.wid; }
+    if (CUT[this.wid] && a.snds && (a.kind === 'light' || a.kind === 'heavy')) { const last = a.anim === 'chop' || !!a.last, n = a.kind === 'heavy' ? 'cutH_' : last ? 'cut3_' : this.combo % 2 ? 'cut_' : 'cut2_'; for (const s of a.snds) if (SWING_LEAD[s.name]) s.name = n + this.wid; }
     return start.call(this, a);
   };
   // ---- wind-up, whip, settling: called each frame from Fighter.moves
