@@ -36,11 +36,15 @@ const Perf = (() => {
     if (before && avg > before * 0.93) { level--; settled = true; before = 0; apply(); return; } // no better: back to the nicer picture
     before = 0; if (avg > SLOW && level < 2) { before = avg; level++; apply(); }
   }
+  // How fast the screen is: the quickest average of 24 pictures in a row so far (a 144 Hz screen: 6.9 ms). On such a screen a picture has half the time, and in a fight with many fighters it does not need all of the work 144 times a second:
+  // shadows then come every second picture, and whoever is not near takes a new pose 72 or 36 times a second and glides in between (below). A 60 Hz screen gets what it always got. (user, 2026-12-27: "lots of games and see when stutters pop up": ten against ten took 9 ms a picture)
+  let quick = 99, qs = 0, qn = 0; const tempo = (ms) => { if (!(ms > 2 && ms < 60)) { qs = qn = 0; return; } qs += ms; if (++qn >= 24) { quick = Math.min(quick, qs / qn); qs = qn = 0; } };
+  const fast = () => quick < 10.5 && G.fighters.length > 2;
   addEventListener('resize', () => { if (renderer) renderer.setPixelRatio(ratio(level)); });
   return {
-    LEVELS, measure, detail, get mode() { return mode; }, get level() { return level; },
+    LEVELS, measure, detail, get fast() { return fast(); }, get beat() { return n; }, set quick(v) { quick = v; }, get quick() { return quick; }, get mode() { return mode; }, get level() { return level; },
     set(m) { mode = ['auto', '0', '1', '2', '3'].includes(String(m)) ? String(m) : 'auto'; level = mode === 'auto' ? 0 : +mode; before = 0; settled = false; apply(); },
-    frame(ms) { shadows(); if (LEVELS[level].every > 1 && ++n % LEVELS[level].every === 0) renderer.shadowMap.needsUpdate = true; if (G.state === 'fight' && !document.hidden) measure(ms); }
+    frame(ms) { shadows(); tempo(ms); const e = Math.max(LEVELS[level].every, fast() ? 2 : 1), S = renderer.shadowMap; if (S.autoUpdate !== (e === 1)) S.autoUpdate = e === 1; if (++n % e === 0) S.needsUpdate = true; if (G.state === 'fight' && !document.hidden) measure(ms); }
   };
 })();
 
@@ -49,11 +53,12 @@ const Perf = (() => {
   const old = Fighter.prototype.animate, V = new THREE.Vector3(), F = new THREE.Vector3();
   const every = (f) => { // how many pictures one pose lasts
     if (!G.war || f.isPlayer || f === G.camSubject || f._roll || !f.group.visible) return 1; V.copy(f.pos).sub(camera.position); const d = V.length() * camera.fov / 70, low = Perf.level === 1 || Perf.level === 2 ? 1 : 0;
-    camera.getWorldDirection(F); const seen = d < 6 || V.dot(F) > d * 0.35; if (d < 13) return seen ? 1 : 2; return Math.min(f.act ? 3 : 6, (seen ? 0 : 3) + (d < 24 ? 2 : d < 42 ? 3 : 4) + low);
+    camera.getWorldDirection(F); const seen = d < 6 || V.dot(F) > d * 0.35; if (Perf.fast) { if (d < 4.5 && seen) return 1; if (d < 13) return 2; return Math.min(f.act ? 5 : 10, (seen ? 0 : 5) + (d < 24 ? 4 : d < 42 ? 6 : 8) + low); } if (d < 13) return seen ? 1 : 2; return Math.min(f.act ? 3 : 6, (seen ? 0 : 3) + (d < 24 ? 2 : d < 42 ? 3 : 4) + low);
   };
   Fighter.prototype.animate = function (dt) {
     const n = every(this); this._lazyT = (this._lazyT || 0) + dt; this._lazyN = (this._lazyN || 0) + 1;
-    if (n > 1 && this._lazyN < n && this._lazyT < 0.12 && this._prev) { const g = this.group; g.position.copy(this.pos); if (this.seenYaw != null) g.rotation.y = this.seenYaw += clamp(wrapAngle(this.yaw - this.seenYaw), -9 * dt, 9 * dt); return; }
+    // (on a fast screen they take turns, or every second picture would do the work for all of them)
+    if (n > 1 && (Perf.fast ? (Perf.beat + this.id) % n !== 0 : this._lazyN < n) && this._lazyT < 0.12 && this._prev) { const g = this.group; g.position.copy(this.pos); if (this.seenYaw != null) g.rotation.y = this.seenYaw += clamp(wrapAngle(this.yaw - this.seenYaw), -9 * dt, 9 * dt); return; }
     const t = Math.min(0.12, this._lazyT); this._lazyT = 0; this._lazyN = 0; return old.call(this, n > 1 ? t : dt);
   };
 }

@@ -60,7 +60,7 @@ const Net = (() => {
     evs.push([type, ...args.map(enc)]);
   };
   // every visual effect call made on the host is repeated on friends' screens (only the outer call: an explosion's own sparks come with it)
-  const FXN = ['particle', 'burst', 'slash', 'cone', 'ring', 'explosion', 'tracer', 'shot', 'tell', 'gritHit', 'telegraph', 'pillar', 'flame', 'smoke', 'dust', 'heal', 'zone', 'spike', 'blizzard', 'tether', 'rift', 'howl', 'crack', 'rocks', 'quake', 'crater', 'erupt', 'hitStar', 'whirl', 'vortex', 'gravPuck', 'gravBall', 'gravPop', 'reap', 'chain', 'shards', 'healPool', 'pylonHit', 'iceCrust', 'megaSpike', 'hail', 'meteor', 'gale'];
+  const FXN = ['particle', 'burst', 'slash', 'cone', 'ring', 'explosion', 'tracer', 'shot', 'tell', 'gritHit', 'telegraph', 'pillar', 'flame', 'smoke', 'dust', 'heal', 'zone', 'spike', 'blizzard', 'tether', 'rift', 'howl', 'crack', 'rocks', 'quake', 'crater', 'erupt', 'hitStar', 'whirl', 'vortex', 'gravPuck', 'gravBall', 'gravPop', 'reap', 'chain', 'shards', 'healPool', 'pylonHit', 'iceCrust', 'megaSpike', 'hail', 'meteor', 'gale', 'fireRing'];
   let depth = 0;
   for (const m of FXN) {
     const orig = Effects.prototype[m]; if (!orig) continue;
@@ -331,8 +331,10 @@ const Net = (() => {
   N.hostTick = (dt) => {
     if (friends.length) Fair.tick();
     if (G.state === 'matchEnd') return;
-    sendAcc += dt; if (sendAcc < (G.war ? 1 / 20 : 1 / 30)) return; // (20 fighters are a lot to send)
-    sendAcc = 0;
+    // how often everyone hears where everybody is: 60 times a second in a duel, 30 in an arena, 18 in a war (20 fighters are a lot to send). By the real clock, and what is over counts for the next one:
+    // it used to miss its picture by a hair at 60 a second and sent only 20 (user, 2026-12-27: "laggy")
+    const gap = G.war ? 1 / 18 : G.fighters.length > 2 ? 1 / 30 : 1 / 60; sendAcc += G.realDt || dt; if (sendAcc < gap - 0.002) return;
+    sendAcc = clamp(sendAcc - gap, -0.002, gap * 0.5);
     flush();
   };
 
@@ -796,6 +798,11 @@ const Net = (() => {
       if (!qPeer && q.k && now > (q.look || 0)) { // people waiting for each other in different places: the higher number goes over, with everyone in it (seen twice in a row)
         q.look = now + 2500; const n = 1 + hf().length, r = (rooms(q.mode) || []).filter(x => x.k < q.k && x.free >= n && okRoom(q.mode, x.k))[0], m = q.mode;
         if (r && (n === 1 || q.seen === r.k)) { for (const fr of hf()) try { fr.conn.send({ t: 'go', mode: m, k: r.k }); } catch (e) { } leave(); N.findMatch(m, { k: r.k, note: 'Found somebody, joining…' }); return; } q.seen = r ? r.k : 0;
+      } else if (qPeer && q.k && !q.asking && now > (q.look || 0)) { // friends who wait in a place of their own while somebody waits in another one: they go over too, if there is room for all of them on one team
+        q.look = now + 2500; const n = 1 + hf().length, r = n <= 3 && hf().every(f => f.team === 0 && !f.pub) ? (rooms(q.mode) || []).filter(x => x.k < q.k && x.free >= n && okRoom(q.mode, x.k))[0] : null;
+        if (r && q.seen === r.k) { q.asking = true; const tok = wTok, party = code, still = () => tok === wTok && N.qu === q && !q.go && !inMatch() && 1 + hf().length === n; askRoom(r.k, n).then(a => {
+          q.asking = false; if (a !== 'ok') { badRooms.set(q.mode + '/' + r.k, performance.now() + 30000); return; } if (!still()) return; for (const fr of hf()) try { fr.conn.send({ t: 'go', mode: 3, k: r.k, party }); } catch (e) { }
+          setTimeout(() => { if (!still()) return; leave(); N.findMatch(3, { k: r.k, party, note: 'Found somebody, joining…' }); }, 400); }); } q.seen = r ? r.k : 0;
       }
       return;
     }

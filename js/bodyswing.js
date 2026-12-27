@@ -71,7 +71,21 @@ const BodySwing = {
     thHurl: { w: [-0.6, 0.12, -0.14, 0.5], m: [0.12, 0, 0.07, 0.8], e: [0.54, -0.14, 0.19, 1.35], L: [[0.22, 1.5, 0.5], [0.54, 1.06, -0.34]] },
     thSpin: { w: [-0.6, 0.12, -0.1, 0.5], m: [0.1, 0, 0.06, 0.7], e: [0.6, -0.14, 0.15, 1.1], L: [[0.24, 1.44, 0.5], [0.54, 1.08, -0.3]] },
     thUnder: { w: [-0.5, 0.12, -0.08, 1.1], m: [0.06, 0, 0.06, 0.7], e: [0.42, -0.1, 0.1, 0.3], L: [[0.28, 1.3, 0.46], [0.52, 1.2, -0.24]] }
+  }, fire: {
+    // the staff in both hands: every fireball is thrown from the hips, in turns over the shoulder and from the side; the charged one is wound up low beside the back leg (studied 2026-12-27)
+    castA: { w: [-0.6, 0.12, -0.12, 0.55], m: [0.06, -0.02, 0.06, 0.8], e: [0.5, -0.12, 0.18, 1.15] },
+    castB: { w: [-0.72, -0.08, -0.1, 0.8], m: [0.1, 0.02, 0.06, 0.9], e: [0.58, 0.08, 0.17, 1.05] },
+    castH: { w: [-0.8, 0.2, -0.17, 1.7], m: [0.1, 0, 0.08, 1.2], e: [0.62, -0.12, 0.24, 1.4] },
+    fUplift: { w: [-0.46, 0.14, 0.05, 2.1], m: [0, 0, 0.08, 1.2], e: [0.3, -0.06, -0.02, 0.25], f: [0.1, 0, 0, 0.5] },
+    fSky: { w: [-0.3, 0.06, -0.06, 0.4], m: [0, 0, 0, 0.3], e: [0.3, -0.06, 0.12, 0.9] },
+    fHurl: { w: [-0.72, 0.16, -0.18, 1.0], m: [0.1, 0, 0.08, 1.0], e: [0.62, -0.16, 0.26, 1.6] },
+    fSlam: { w: [-0.3, 0, -0.04, 0.2], m: [0, 0, 0.04, 0.9], e: [0.2, 0, 0.08, 1.5] }
   } },
+  // the staff's shots have no path: this is called from the arm (handcast.js). load = how far a charged one is wound up while you hold it
+  staff(f, a, at, side, load) {
+    if (a) return this.aim(f, a.kind === 'heavy' ? 'castH' : side > 0 ? 'castA' : 'castB', a.t, at, a.dur) || 0;
+    const w = this.SKILL.fire.castH.w, q = f._bsT || (f._bsT = [0, 0, 0, 0]); for (let i = 0; i < 4; i++) q[i] = w[i] * load; f._bsN = G.time; return q[3];
+  },
   more(f) { const L = MLIGHT[f.wid]; return L && this.KEYS[L.s[0].anim] ? 0.94 : 0.6; }, // (in a chain the blade goes straight on into the next blow; the others still come a little way back up first)
   LEAD: 0.045, // (the hips are this much ahead of the blade, in the move's own clock)
   at(K, t, at, dur, cut, out, next, F) {

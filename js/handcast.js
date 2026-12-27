@@ -23,25 +23,27 @@ function palmPose(f, dt, P) { // P: the pose of this frame {U, H, aL, eL, head};
   const g = isPalm(f), s = isStaff(f), a = f.act; f._bleed = lerp(f._bleed || 0, g && f.wid === 'void' && f.channeling && !a ? 1 : 0, 1 - Math.exp(-dt * 11)); if (f._bleed < 0.004) f._bleed = 0;
   f._palmDeep = 0; f._staffSw = 0; if (!g && !s) { f._palm = 0; return 0; }
   f._load = lerp(f._load || 0, f.charging ? 1 : 0, 1 - Math.exp(-dt * (f.charging ? 9 : 14))); // (a charged shot: the whole body drawn back and low while you hold it)
-  const at = a && a.events && a.events.length ? a.events[0].at : 0, own = a && (a.anim === 'palm' || (s && a.anim === 'cast')), out = a && REACH_OUT.has(a.anim) && a.t > at - 0.09 && a.t < at + (a.anim === 'vOrb' ? 0.3 : 0.1);
+  const jet = s && a && a.flames, at = a && a.events && a.events.length ? a.events[0].at : 0, own = a && (a.anim === 'palm' || jet || (s && a.anim === 'cast')), low = s && f.wid === 'fire' && (f.charging || (a && a.kind === 'heavy')), out = a && REACH_OUT.has(a.anim) && a.t > at - 0.09 && a.t < at + (a.anim === 'vOrb' ? 0.3 : 0.1);
   if (own || ((f.prep || f.charging) && !a)) f._palmT = PALM.hold; else f._palmT = Math.max(0, (f._palmT || 0) - dt);
-  const dy = wrapAngle(aimYawOf(f) - (f.seenYaw ?? f.yaw)), want = f.alive && !f.blocking && !f.channeling && !f._roll && !f.has('down') && !f.has('stun') && (out || own || (!a && f._palmT > 0)) && Math.abs(dy) < 1.5 ? 1 : 0;
+  const dy = wrapAngle(aimYawOf(f) - (f.seenYaw ?? f.yaw)), want = f.alive && !f.blocking && (!f.channeling || jet) && !f._roll && !f.has('down') && !f.has('stun') && (out || own || (!a && f._palmT > 0)) && Math.abs(dy) < 1.5 ? 1 : 0;
   f._palm = lerp(f._palm || 0, want, 1 - Math.exp(-dt * (want ? PALM.up : a || f.blocking ? 16 : PALM.down))); if (f._palm < 0.004) { f._palm = 0; f._kick = 0; return 0; }
   const w = f._palm, pitch = Math.asin(clamp(f.aimDir.y || 0, -0.9, 0.9)), k = own || out ? a.t - at : 9, big = a && a.kind === 'heavy' ? 1.5 : 1;
   // the elbow draws back a little, snaps straight as the shot goes, is thrown up by it and settles
   // (as mages in action games do it, studied 2026-12-24: the body coils and sinks, everything goes into the shot in a tenth of a second, and it stays there for a moment)
-  const u = own && k < 0 ? clamp(a.t / Math.max(at, 0.05), 0, 1) : 0, pull = Math.max(own && k < 0 ? (u < 0.5 ? palmSm(u, 0, 0.5) : 1 - Math.pow((u - 0.5) / 0.5, 2)) : 0, f._load * (own ? (k < 0 ? 0.95 * (1 - Math.max(0, u - 0.5) * 2) : 0) : 0.9)), into = own && k >= 0 ? 1 - palmSm(k, 0.16, Math.max(0.3, a.dur - at)) : 0, kick = k >= 0 && k < 0.7 ? Math.min(1, k / 0.03) * Math.exp(-k * 8.5) * Math.cos(k * 8) * big : 0; f._kick = kick;
-  const charge = f.charging ? 0.012 * Math.sin(G.time * 47) : 0;
+  if (a && own && f._pullN !== a.n) { f._pullN = a.n; f._pull0 = f._load; } // (a charged one is wound up already: it only goes forward from there)
+  const u = own && k < 0 ? clamp(a.t / Math.max(at, 0.05), 0, 1) : 0, wound = own && a.kind === 'heavy' && f._pull0 > 0.35, pull = wound ? (k < 0 ? lerp(f._pull0 * 0.9, 1, palmSm(u, 0, 0.3)) * (1 - Math.pow(palmSm(u, 0.25, 1), 1.3)) : 0) : Math.max(own && k < 0 ? (u < 0.5 ? palmSm(u, 0, 0.5) : 1 - Math.pow((u - 0.5) / 0.5, 2)) : 0, f._load * (own ? (k < 0 ? 0.95 * (1 - Math.max(0, u - 0.5) * 2) : 0) : 0.9)), into = own && k >= 0 ? 1 - palmSm(k, 0.16, Math.max(0.3, a.dur - at)) : 0, kick = k >= 0 && k < 0.7 ? Math.min(1, k / 0.03) * Math.exp(-k * 8.5) * Math.cos(k * 8) * big : 0; f._kick = kick;
+  const charge = f.charging ? 0.012 * Math.sin(G.time * 47) : jet ? 0.014 * Math.sin(G.time * 61) + 0.008 * Math.sin(G.time * 37) : 0; // (a jet pushes back: the staff trembles in the hands)
   if (g) {
     f._palmAt = [0, 0.2 * Math.max(0, kick - 0.35) + charge, 0.6 - 0.27 * pull - 0.12 * Math.max(0, kick)];
     P.U.y += (0.42 - 0.85 * pull + 0.16 * into * big - 0.16 * kick) * w; P.U.x += (0.05 - 0.1 * pull + 0.17 * into * big - 0.09 * kick) * w; P.U.z += -0.03 * w; // the shoulder goes into the shot
     P.aL.x = lerp(P.aL.x, 0.42 - 1.35 * pull + 0.35 * into + 0.25 * kick, w); P.aL.z = lerp(P.aL.z, 0.3 + 0.3 * into, w); P.eL.x = lerp(P.eL.x, -1.45 + 0.7 * Math.max(pull, into), w); // the other arm draws back as a counterweight
   } else {
     const H = P.H, l = (o, key, v) => { o[key] = lerp(o[key], v, w); }; // the staff comes down level, along the aim
-    l(H.position, 'x', -0.25); if (a && own && f._swN !== a.n) { f._swN = a.n; f._swS = -(f._swS || 1); } const side = a && a.kind === 'light' ? f._swS || 1 : 1; f._staffSw = pull; f._staffSd = side; // (whipped over the shoulder, then from the side, in turns)
-    l(H.position, 'y', 1.4 + Math.sin(pitch) * 0.12 + 0.12 * pull * side); l(H.position, 'z', 0.29 - 0.3 * pull + 0.1 * into - 0.13 * kick); l(H.rotation, 'x', -pitch - 0.16 * kick - charge); l(H.rotation, 'y', clamp(dy, -1.2, 1.2)); P.U.y += (0.25 - 0.8 * pull + 0.2 * into * big) * w; P.U.x += (0.05 - 0.12 * pull + 0.2 * into * big - 0.07 * kick) * w;
+    l(H.position, 'x', -0.25); if (a && own && f._swN !== a.n) { f._swN = a.n; f._swS = -(f._swS || 1); } const side = a && a.kind === 'light' ? f._swS || 1 : 1; f._staffSw = pull; f._staffSd = side; f._staffLow = low; if (f.wid === 'fire' && !jet) { const d = a ? own ? BodySwing.staff(f, a, at, side, 0) : 0 : f._load > 0.02 ? BodySwing.staff(f, null, 0, 1, f._load) : 0; f._staffDp = d; } else f._staffDp = 0; // (whipped over the shoulder, then from the side, in turns)
+    l(H.position, 'y', (jet ? 1.24 : 1.4) + Math.sin(pitch) * 0.12 + (low ? -0.36 * pull : 0.12 * pull * side)); l(H.position, 'z', 0.29 - (low ? 0.4 : 0.3) * pull + 0.1 * into - 0.13 * kick); // (the jet comes from the hip, both hands behind it)
+    l(H.rotation, 'x', -pitch - 0.16 * kick - charge); l(H.rotation, 'y', clamp(dy, -1.2, 1.2)); P.U.y += (0.25 - 0.8 * pull + 0.2 * into * big) * w; P.U.x += (0.05 - 0.12 * pull + 0.2 * into * big - 0.07 * kick) * w;
   }
-  f._palmDeep = (0.6 * pull + 0.55 * into) * Math.min(1.3, big) * w; return Math.max(0.55, pull, into) * w;
+  f._palmDeep = Math.max((0.6 * pull + (jet ? 1.05 : 0.55) * into) * Math.min(1.3, big), s ? f._staffDp || 0 : 0) * w; return Math.max(0.55, pull, into) * w;
 }
 // ---------- the weapon points at what is under the crosshair ----------
 // Worked out after the pose has settled, from the real place of the shoulder, so that the barrel, the staff or the arm is on the very line the shot takes
@@ -72,7 +74,7 @@ function pointGun(f, dt) {
     turnTo(H.rotation, 'x', -p - k * (big ? 0.6 : 0.3), w); turnTo(H.rotation, 'y', y, w); turnTo(H.rotation, 'z', 0, w); f._lineH = [H.position.x, H.position.y, H.position.z, H.rotation.x, H.rotation.y]; return;
   }
   f._lineW = 0; if (off) return;
-  if (f._palm > 0 && isStaff(f)) { const [y, p] = aimSoft(f, H.position.x, H.position.y, H.position.z), k = f._kick || 0; const q = f._staffSw || 0, up = f._staffSd > 0; turnTo(H.rotation, 'x', -p - 0.16 * k - q * (up ? 1.75 : 0.35), f._palm); turnTo(H.rotation, 'y', y - q * (up ? 0.25 : 1.35), f._palm); }
+  if (f._palm > 0 && isStaff(f)) { const [y, p] = aimSoft(f, H.position.x, H.position.y, H.position.z), k = f._kick || 0; const q = f._staffSw || 0, up = f._staffSd > 0; const lo = f._staffLow; turnTo(H.rotation, 'x', -p - 0.16 * k + (lo ? q * 0.5 : -q * (up ? 2.0 : 0.25)), f._palm); turnTo(H.rotation, 'y', y - q * (lo ? 2.15 : up ? 0.35 : 1.7), f._palm); } // (lo: the charged one, its head low behind you)
   // throwing: the free hand points at the target until the weapon leaves, and the throwing arm swings along that line
   const a = f.act, th = a && isThrow(a.anim) && a.events.length, at = th ? a.events[0].at : 0, tw = th ? clamp(a.t / 0.08, 0, 1) * (1 - clamp((a.t - at - 0.04) / 0.2, 0, 1)) : 0, want = f._point || (th && a.t < at) ? 1 : 0; f._point = 0;
   f._pointW = lerp(f._pointW || 0, want, 1 - Math.exp(-dt * (want ? 18 : 12))); if (f._pointW < 0.01) f._pointW = 0;

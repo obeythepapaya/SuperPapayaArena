@@ -741,7 +741,7 @@ function startRound() {
   G.roundTime = G.war ? warTime() : G.ROUND_LEN; G.state = 'countdown'; G.stateT = 3.5; G.lastTick = 4;
   if (G.practice) { G.camYaw = 0; G.msg('PRACTICE', 'Nothing here hurts you, not even the beast · hit the Cooldown Dummy in the blue light on your right to turn cooldowns off, or the Switch Weapons bot in the gold light on your left to try every weapon · Esc to leave', 3.4); }
   else if (G.war) G.msg(warName(), warRules(), 3.4);
-  else if (G.warm) { G.stateT = 2; G.lastTick = 0; G.msg('WARM-UP', 'Nothing counts, you come back when you fall · the match starts when everyone is here', 3); }
+  else if (G.warm) { G.stateT = 1; G.lastTick = 0; G.msg('WARM-UP', 'Nothing counts, you come back when you fall · the match starts when everyone is here', 4); }
   else G.msg('ROUND ' + G.round, G.ffa ? `Free for all · last one standing · first to ${G.WIN_ROUNDS}` : `${G.scores[0]} - ${G.scores[1]}  ·  first to ${G.WIN_ROUNDS}`, 3.4);
   if (Net.isHost) Net.roundStart();
 }
@@ -1150,16 +1150,16 @@ function fxList(f) {
 }
 // Draws the boxes into `el`. size: 'big' (your HUD / target frame) or 'small' (nameplates). Only rebuilt when something changed.
 function fxRender(el, f, size) {
-  if (!el) return;
-  const list = f.alive ? fxList(f) : [];
-  const html = list.map(x => {
-    const pct = x.max > 0 ? clamp(x.t / x.max, 0, 1) * 100 : 100;
-    const secs = x.max > 0 ? (x.t < 1 ? x.t.toFixed(1) : Math.ceil(x.t)) : '';
-    return `<div class="fx ${x.bad ? 'bad' : 'good'}" title="${x.name}: ${x.tip}"><span class="fxi">${x.icon}</span>${x.val ? `<span class="fxv">${x.val}</span>` : ''}${secs !== '' && size === 'big' ? `<span class="fxt">${secs}</span>` : ''}<i style="width:${pct.toFixed(0)}%"></i></div>`;
-  }).join('');
-  if (!el._fxInit) { el._fxInit = true; el.classList.add('fxrow', size); } // add, never replace: nameplates find this box by its own class
-  if (el._fx !== html) { el._fx = html; el.innerHTML = html; }
+  if (!el) return; if (!el._fxInit) { el._fxInit = true; el.classList.add('fxrow', size); } // add, never replace: nameplates find this box by its own class
+  const list = f.alive ? fxList(f) : [], big = size === 'big'; let key = ''; for (const x of list) key += x.k + (x.bad ? '-' : '+') + (x.val ? 'v' : '') + (x.max > 0 ? 't' : '') + ' ';
+  const secs = (x) => (x.max > 0 && big ? (x.t < 1 ? x.t.toFixed(1) : String(Math.ceil(x.t))) : ''), step = big ? 2 : 5, pct = (x) => (x.max > 0 ? Math.ceil(clamp(x.t / x.max, 0, 1) * 100 / step) * step : 100);
+  // (the boxes stay, only their number and bar move on. They used to be built anew in every picture, for everybody: the browser painted for up to a quarter of the time in a big fight. User, 2026-12-27: stutters)
+  if (el._fxKey !== key) { el._fxKey = key; el.innerHTML = list.map(x => `<div class="fx ${x.bad ? 'bad' : 'good'}" title="${x.name}: ${x.tip}"><span class="fxi">${x.icon}</span>${x.val ? `<span class="fxv">${x.val}</span>` : ''}${x.max > 0 && big ? `<span class="fxt">${secs(x)}</span>` : ''}<i style="width:${pct(x)}%"></i></div>`).join(''); el._fxB = [...el.children].map(d => ({ v: d.querySelector('.fxv'), t: d.querySelector('.fxt'), i: d.lastChild })); return; }
+  for (let i = 0; i < list.length; i++) { const x = list[i], o = el._fxB[i]; if (o.v) setTxt(o.v, x.val); if (o.t) setTxt(o.t, secs(x)); setPct(o.i, 'width', pct(x)); }
 }
+// The display is painted by the browser itself, and it paints whatever is written, also if it is the same as before: so nothing is written that has not changed
+function setTxt(el, v) { v = String(v); if (el.textContent !== v) el.textContent = v; }
+function setPct(el, prop, v, fine = 1) { v = Math.round(v * fine) / fine; const k = '_p' + prop; if (el[k] === v) return; el[k] = v; el.style[prop] = v + '%'; }
 // Target frame (top of the screen): the enemy under your crosshair, else the last one you hit (for 6 s)
 function updateTargetFrame(f) {
   let t = f.softTarget && f.softTarget.alive ? f.softTarget : null;
@@ -1172,12 +1172,12 @@ function updateTargetFrame(f) {
     $('tgName').innerHTML = `<span style="color:${cssOf(t)}">${t.name}</span> <span class="tgw">${t.beast ? '' : t.wids.map((w, i) => `<span class="${i === t.wi ? 'on' : ''}">${wIc(w)}</span>`).join('')}</span>`;
   }
   $('tgName').querySelectorAll('.tgw > span').forEach((s, i) => s.classList.toggle('on', i === t.wi));
-  $('tgFill').style.width = (t.hp / t.maxHp * 100) + '%';
-  $('tgChip').style.width = ((t.chip ?? t.hp) / t.maxHp * 100) + '%';
-  $('tgHp').textContent = `${Math.ceil(t.hp)} / ${t.maxHp} · ${d2(f.pos, t.pos).toFixed(0)} m${t.beast ? '' : ' · 🧪' + t.potions}`;
+  setPct($('tgFill'), 'width', t.hp / t.maxHp * 100, 4);
+  setPct($('tgChip'), 'width', (t.chip ?? t.hp) / t.maxHp * 100, 4);
+  setTxt($('tgHp'), `${Math.ceil(t.hp)} / ${t.maxHp} · ${d2(f.pos, t.pos).toFixed(0)} m${t.beast ? '' : ' · 🧪' + t.potions}`);
   fxRender($('tgFx'), t, 'big');
   const list = fxList(t);
-  $('tgTips').textContent = list.map(x => `${x.name}${x.tip ? ': ' + x.tip : ''}`).join('  ·  ');
+  setTxt($('tgTips'), list.map(x => `${x.name}${x.tip ? ': ' + x.tip : ''}`).join('  ·  '));
 }
 
 // The weapon in hand changed: redraw the ability slots and the weapon pair
@@ -1277,28 +1277,26 @@ function updateHud(dt) {
   HoldCast.draw(); for (const q of G.fighters) staminaSpent(q); // (also those who are off the screen)
   Again.update(dt); const f = G.player; if (!f) return;
   if (!G.bloodDone) { G.bloodDone = true; paintBlood(); } $('blood').classList.toggle('on', f.alive && f.hp > 0 && f.hp < f.maxHp * LOW_HP);
-  $('hpFill').style.width = (f.hp / f.maxHp * 100) + '%';
-  $('hpChip').style.width = ((f.chip ?? f.hp) / f.maxHp * 100) + '%';
-  $('hpTxt').textContent = HudEdit.num('hpBar', Math.ceil(f.hp), f.maxHp); $('stTxt').textContent = HudEdit.num('stBar', Math.floor(f.stamina), 100); $('mpTxt').textContent = HudEdit.num('mpBar', Math.floor(f.mana), 100);
-  $('healFill').style.width = (f.healing ? Math.min(f.maxHp, f.hp + f.healing.left) / f.maxHp * 100 : 0) + '%';
-  $('stFill').style.width = f.stamina + '%';
+  setPct($('hpFill'), 'width', f.hp / f.maxHp * 100, 5);
+  setPct($('hpChip'), 'width', (f.chip ?? f.hp) / f.maxHp * 100, 5);
+  setTxt($('hpTxt'), HudEdit.num('hpBar', Math.ceil(f.hp), f.maxHp)); setTxt($('stTxt'), HudEdit.num('stBar', Math.floor(f.stamina), 100)); setTxt($('mpTxt'), HudEdit.num('mpBar', Math.floor(f.mana), 100));
+  setPct($('healFill'), 'width', f.healing ? Math.min(f.maxHp, f.hp + f.healing.left) / f.maxHp * 100 : 0, 5);
+  setPct($('stFill'), 'width', f.stamina, 5);
   $('stFill').classList.toggle('spent', !!f._spent);
-  $('manaFill').style.width = f.mana + '%'; { const on = !!f.channeling && f.wid === 'void'; if (on !== G._bleeds) { G._bleeds = on; $('hpBar').classList.toggle('bleeds', on); $('mpBar').classList.toggle('fills', on); } }
+  setPct($('manaFill'), 'width', f.mana, 5); { const on = !!f.channeling && f.wid === 'void'; if (on !== G._bleeds) { G._bleeds = on; $('hpBar').classList.toggle('bleeds', on); $('mpBar').classList.toggle('fills', on); } }
   for (const k of ['q', 'r', 'f']) {
     const ab = f.kit[f.wid][k]; const s = $('slot_' + k);
-    const cd = waitFor(f, k), many = usesOf(f, ab) > 1; if (many) { const c = s.querySelector('.sCount'); if (c) c.textContent = usesLeft(f, k); }
-    s.querySelector('.sCd').style.height = (cd / ab.cd * 100) + '%';
-    s.querySelector('.sCdT').textContent = cd > 0 ? (cd < 1 ? cd.toFixed(1) : Math.ceil(cd)) : '';
+    const cd = waitFor(f, k), many = usesOf(f, ab) > 1; if (many) { const c = s.querySelector('.sCount'); if (c) setTxt(c, usesLeft(f, k)); }
     s.classList.toggle('nomana', lacksMana(f, ab));
     if (cd > 0) s._cd = true; else if (s._cd) { s._cd = false; Again.go(s, 'back', 0.65); } s.classList.toggle('ready', cd <= 0); s.classList.toggle('queued', f.lineKeys().includes(k)); s.classList.toggle('loaded', !!(ab.loads && f.has(ab.loads)));
     const fu = ab.follow && f.has('fu_' + k) && !(ab.follow.wait && f.act && f.act.t < ab.follow.wait); const lit = !!fu || bladeOut(f, ab); if (s._fu !== lit) { s._fu = lit; s.classList.toggle('follow', lit); /* (lit up: press it again) */ s.querySelector('.sIcon').innerHTML = fu ? ab.follow.icon : ab.icon; }
-    if (fu) { s.querySelector('.sCdT').textContent = ''; s.querySelector('.sCd').style.height = '0%'; }
+    setPct(s.querySelector('.sCd'), 'height', fu ? 0 : cd / ab.cd * 100); setTxt(s.querySelector('.sCdT'), fu || !(cd > 0) ? '' : cd < 1 ? cd.toFixed(1) : Math.ceil(cd));
     s.classList.toggle('cool', cd > 0 && !fu);
   }
   const ps = $('slot_e');
-  ps.querySelector('.sCd').style.height = (f.potionCd / 12 * 100) + '%';
-  ps.querySelector('.sCdT').textContent = f.potionCd > 0 ? Math.ceil(f.potionCd) : '';
-  ps.querySelector('.sCount').textContent = f.potions;
+  setPct(ps.querySelector('.sCd'), 'height', f.potionCd / 12 * 100);
+  setTxt(ps.querySelector('.sCdT'), f.potionCd > 0 ? Math.ceil(f.potionCd) : '');
+  setTxt(ps.querySelector('.sCount'), f.potions);
   ps.classList.toggle('drinking', !!f.healing);
   const ow = f.wids[1 - f.wi]; if (ow) for (const k of ['q', 'r', 'f']) { const el = $('alt_' + k), c = f.cdsBy[ow][k]; if (!el) continue; const x = c > 0 ? String(Math.ceil(c)) : ''; if (el._x !== x) { el._x = x; el.lastChild.textContent = x; el.classList.toggle('cool', c > 0); if (c > 0) el._cd = true; else if (el._cd) { el._cd = false; Again.go(el, 'back', 0.65); } } }
   ps.classList.toggle('empty', f.potions <= 0); ps.classList.toggle('cool', f.potionCd > 0);
@@ -1316,17 +1314,17 @@ function updateHud(dt) {
   const sts = [];
   if (f.has('down')) sts.push('KNOCKED DOWN'); else if (f.has('stun')) sts.push('STUNNED');
   if (f.reeling()) sts.push('STAGGERED'); if (f.has('root')) sts.push('ROOTED'); if (f.has('exhaust')) sts.push('EXHAUSTED');
-  $('myStatus').textContent = sts.join(' · ');
+  setTxt($('myStatus'), sts.join(' · '));
   fxRender($('myFx'), f, 'big');
   updateTargetFrame(f);
   // timer & score
   const t = Math.max(0, Math.ceil(G.roundTime));
-  $('timer').textContent = G.practice || G.warm || emptyWar() ? '∞' : `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
+  setTxt($('timer'), G.practice || G.warm || emptyWar() ? '∞' : `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`);
   if (G.practice) { const now = G.time; G.dpsLog = G.dpsLog.filter(x => now - x.t < 5); const s = G.dpsLog.reduce((a, x) => a + x.d, 0); const span = G.dpsLog.length ? Math.max(1, now - G.dpsLog[0].t) : 1; $('dps').innerHTML = `<b>DPS</b> ${Math.round(s / span)} · <b>last hit</b> ${G.lastHitDmg || 0} · <b>total</b> ${Math.round(G.dpsTotal)} <span class="rs">(T resets)</span>`; }
   $('timer').classList.toggle('low', t <= 20 && G.state === 'fight');
-  if (G.ffa) { const mine = f.team; $('sBlue').textContent = G.scores[mine] || 0; $('sRed').textContent = Math.max(0, ...G.scores.filter((s, t) => t !== mine)); }
-  else { $('sBlue').textContent = G.scores[0]; $('sRed').textContent = G.scores[1]; }
-  $('roundNum').textContent = G.world && G.state === 'roundEnd' ? `NEXT WAR IN ${Math.max(0, Math.ceil(G.stateT))}` : emptyWar() ? (n => n > 1 ? n + ' PLAYERS HERE' : 'WAITING FOR PLAYERS')(G.fighters.filter(x => x.human).length) : G.war ? 'FIRST TO ' + warGoal() : G.warm ? 'WARM-UP' : 'ROUND ' + G.round; if (G.world && G.state === 'roundEnd' && $('bdT')) $('bdT').textContent = Math.max(0, Math.ceil(G.stateT));
+  if (G.ffa) { const mine = f.team; setTxt($('sBlue'), G.scores[mine] || 0); setTxt($('sRed'), Math.max(0, ...G.scores.filter((s, t) => t !== mine))); }
+  else { setTxt($('sBlue'), G.scores[0]); setTxt($('sRed'), G.scores[1]); }
+  setTxt($('roundNum'), G.world && G.state === 'roundEnd' ? `NEXT WAR IN ${Math.max(0, Math.ceil(G.stateT))}` : emptyWar() ? (n => n > 1 ? n + ' PLAYERS HERE' : 'WAITING FOR PLAYERS')(G.fighters.filter(x => x.human).length) : G.war ? 'FIRST TO ' + warGoal() : G.warm ? 'WARM-UP' : 'ROUND ' + G.round); if (G.world && G.state === 'roundEnd' && $('bdT')) $('bdT').textContent = Math.max(0, Math.ceil(G.stateT));
   // nameplates
   for (const e of G.fighters) {
     if (e === G.player || e.gone) continue;
@@ -1336,13 +1334,13 @@ function updateHud(dt) {
     const dist = camera.position.distanceTo(e.pos);
     if (!s || dist > 60) { el.style.display = 'none'; continue; }
     el.style.display = 'block'; el.style.transform = `translate(${s.x}px, ${s.y}px) translate(-50%,-100%) scale(${plateScale(e)})`;
-    el.querySelector('.plFill').style.width = (e.hp / e.maxHp * 100) + '%';
-    el.querySelector('.plChip').style.width = ((e.chip ?? e.hp) / e.maxHp * 100) + '%';
-    el.querySelector('.plHeal').style.width = (e.healing ? Math.min(e.maxHp, e.hp + e.healing.left) / e.maxHp * 100 : 0) + '%';
-    el.querySelectorAll('.plPots i').forEach((x, i) => x.classList.toggle('used', i >= e.potions));
-    fxRender(el.querySelector('.plSt'), e, 'small'); el.classList.toggle('grit', e.hasGrit()); el.classList.toggle('reel', e.reeling());
+    const pb = el._pb || (el._pb = { f: el.querySelector('.plFill'), c: el.querySelector('.plChip'), h: el.querySelector('.plHeal'), s: el.querySelector('.plSt'), st: el.querySelector('.plMini.st i'), mp: el.querySelector('.plMini.mp i'), pots: [...el.querySelectorAll('.plPots i')] }); setPct(pb.f, 'width', e.hp / e.maxHp * 100, 2);
+    setPct(pb.c, 'width', (e.chip ?? e.hp) / e.maxHp * 100, 2);
+    setPct(pb.h, 'width', e.healing ? Math.min(e.maxHp, e.hp + e.healing.left) / e.maxHp * 100 : 0, 1);
+    pb.pots.forEach((x, i) => x.classList.toggle('used', i >= e.potions));
+    fxRender(pb.s, e, 'small'); el.classList.toggle('grit', e.hasGrit()); el.classList.toggle('reel', e.reeling());
     el.classList.toggle('targeted', e === f.softTarget);
-    { const st = el.querySelector('.plMini.st i'); st.style.width = e.stamina + '%'; st.classList.toggle('spent', !!e._spent); } const mp = el.querySelector('.plMini.mp i'); if (mp) mp.style.width = e.mana + '%';
+    { setPct(pb.st, 'width', e.stamina); pb.st.classList.toggle('spent', !!e._spent); } if (pb.mp) setPct(pb.mp, 'width', e.mana);
     if (el._w !== e.wid) { el._w = e.wid; el.querySelector('.plIcon').innerHTML = wIc(e.wid) + e.wids.filter(w => w !== e.wid).map(w => wIc(w, 'sm')).join(''); } // the weapon in hand, and small: the other one it carries
   }
   if (G.swapPopT > 0) { G.swapPopT -= dt; placeSwapPop(); }
@@ -1416,7 +1414,7 @@ function update(dt) {
   }
   if (G.state === 'fight') {
     playerControl(dt);
-    for (const f of G.fighters) if (f.ctrl) f.ctrl.update(dt);
+    for (const f of G.fighters) if (f.ctrl) { if (G.war && Perf.fast && !f.human && !f.boss) { f._think = (f._think || 0) + dt; if ((Perf.beat + f.id) % 2) continue; const t = f._think; f._think = 0; f.ctrl.update(t); } else f.ctrl.update(dt); } // (on a fast screen the bots of a war think 72 times a second, in turns)
     if (G.warm) { /* no clock */ } else if (!G.practice) G.roundTime -= dt;
     else { const pl = G.player; if (pl.potions < 3 && pl.potionCd <= 0) pl.potions = 3; if (pl.hp < pl.maxHp * 0.3) pl.hp = pl.maxHp; if (G.noCds) G.noCooldowns(pl); }
   } else if (G.player) { G.player.moveDir.set(0, 0, 0); for (const f of G.fighters) { f.moveDir.set(0, 0, 0); f.rmb = false; } }

@@ -278,10 +278,10 @@ const Human = (() => {
     this._shaft = (this._sh3 || (this._sh3 = new THREE.Vector3())).set(0, 0, 1).applyQuaternion(this.hold.quaternion);
     reach.call(this);
     // still out of reach (a very long swing): the weapon itself comes to the hands, so they never let go of it
-    const P0 = K.h0.copy(this.hold.position), mk = 1 - Math.exp(-clamp(G.time - (this._msT || 0), 0, 0.2) * 30); this._msT = G.time;
+    const P0 = K.h0.copy(this.hold.position), md = clamp(G.time - (this._msT || 0), 0, 0.2), mk = 1 - Math.exp(-md * 30); this._msT = G.time;
     if (this.twohand && this.grips && !(this.free && (this.free.R || this.free.L))) for (let i = 0; i < 9; i++) { const a = this.armR.userData.miss, b = this.armL.userData.miss, m = this.handPot.visible || this._one > 0.05 || a.lengthSq() > b.lengthSq() ? a : b; if (m.length() < 0.012) break; this.hold.position.sub(m); reach.call(this); }
     // (outside a blow that comes and goes gently: at the edge of the reach it would tremble from frame to frame)
-    { const d = K.h1.copy(this.hold.position).sub(P0), e = this._ms || (this._ms = d.clone()); const held = this._palm > 0.02; if ((this.act && !held) || this.gun) e.copy(d); else { e.lerp(d, held ? mk * 0.22 : mk); if (K.h2.copy(d).sub(e).lengthSq() > 2.5e-7) { this.hold.position.copy(P0).add(e); reach.call(this); } } }
+    { const d = K.h1.copy(this.hold.position).sub(P0), e = this._ms || (this._ms = d.clone()); const held = this._palm > 0.02, e0 = this._ms0 || (this._ms0 = d.clone()); if (this.gun) { e.copy(d); e0.copy(d); } else if (this.act && !held) { /* (in a blow too, only quicker: with both arms at the end of their reach the weapon flickered by a hand's width from picture to picture. User, 2026-12-27: "the hammer is kinda glitchy") */ const q = 1 - Math.exp(-md * 60); e0.lerp(d, q); e.lerp(e0, q); if (K.h2.copy(d).sub(e).lengthSq() > 2.5e-7) { this.hold.position.copy(P0).add(e); reach.call(this); } } else { e0.copy(e); e.lerp(d, held ? mk * 0.22 : mk); if (K.h2.copy(d).sub(e).lengthSq() > 2.5e-7) { this.hold.position.copy(P0).add(e); reach.call(this); } } }
     this._shaft = null;
     // feet stay level on the ground as far as an ankle allows
     const air = this._roll || this.has('down') || this.yOff > 0.1; const tp = this._toe; for (const l of [this.legL, this.legR]) { const t = l.rotation.x + l.userData.low.rotation.x; l.userData.foot.rotation.x = air ? 0.35 : clamp(-(t + this.body.rotation.x * 0.8) * (this.act ? 0.85 : 0.96) + (tp && !this.act ? tp[l === this.legL ? 0 : 1] : 0), this.act ? -0.75 : -0.92, 0.85); }

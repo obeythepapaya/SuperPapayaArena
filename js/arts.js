@@ -308,7 +308,7 @@ art('fire:Cinder Comet', { cd: 15, desc: 'Hurl a huge fireball that sinks a litt
   } });
 ups('fire:Cinder Comet', ['fi_cat', 'Slow Burn', '⏱️', 'The ground burns for 9 s.', {}], ['fi_cat2', 'Well Aimed', '🫴', 'When it hits you get 15 mana back and 10% off your fire cooldowns.', { hit: (f) => { if (every(f, 'cat', 1)) { mana(f, 15); cut(f, 0.1, true); } } }]);
 {
-  const wave = (f, dmg, r = 3.8) => { G.fx.ring(f.pos, r, 0xff6a1a); G.fx.explosion(f.chest(), 2.1, 0xff6a1a); Sfx3(f, 'boom'); G.shakeAt(f, 0.25); G.aoe(f, f.pos, r, dmg, { knock: 4, stagger: true, burn: { dps: 20, t: 4 }, kind: 'magic' }); };
+  const wave = (f, dmg, r = 3.8) => { G.fx.ring(f.pos, r, 0xff6a1a); G.fx.fireRing(f.pos, r); Sfx3(f, 'boom'); G.shakeAt(f, 0.25); G.aoe(f, f.pos, r, dmg, { knock: 4, stagger: true, burn: { dps: 20, t: 4 }, kind: 'magic' }); };
   art('fire:Combustion Wave', { cd: 14, desc: 'Erupt in flame: 130% damage to everyone within 3.8 m. They burn and are thrown back 3 m.',
     use: (f) => { const two = up(f, 'fi_scr2'), ev = [{ at: 0.24, fn: () => wave(f, pc('fire', 130)) }]; if (two) ev.push({ at: 0.56, fn: () => wave(f, pc('fire', 65), 5.6) }); f.startAct({ kind: 'ability', grit: true, dur: two ? 0.86 : 0.66, anim: 'cast2', moveMul: 0.3, lockFace: true, range: 3.8, events: ev }); return true; } });
 }

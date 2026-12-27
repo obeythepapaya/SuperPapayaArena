@@ -130,8 +130,9 @@ function landMesh(p, r0, r, mat, lift, free, seg = 60) {
   for (let j = 0; j < n; j++) for (let i = 0; i < seg; i++) { const a = j * (seg + 1) + i, b = a + seg + 1; ix.push(a, a + 1, b, b, a + 1, b + 1); }
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geo.setIndex(ix);
   const m = new THREE.Mesh(geo, mat), c = { x: p.x, z: p.z }; m.frustumCulled = false; let lim = free ? null : Phys.reach(p, r, seg), ls = -1, la = 0; const py = p.y != null ? p.y + 0.05 : -1e9; // (cast on top of a wall it lies up there)
+  const turn = landMesh.n = (landMesh.n || 0) + 1; let put = 0;
   m.lay = (s, a = 0) => {
-    if (s === ls && a === la) return; const move = s !== ls; ls = s; la = a;
+    if (s === ls && a === la) return; if (ls >= 0 && G.war && Perf.fast && (Perf.beat + turn) % 2 && put) { put = 0; return; } put = 1; /* (a ring that spreads or turns: every second picture will do in a big fight on a fast screen) */ const move = s !== ls; ls = s; la = a;
     for (let j = 0, k = 0; j <= n; j++) for (let i = 0; i <= seg; i++, k++) {
       const an = i / seg * TAU, cs = Math.cos(an), sn = Math.sin(an); let d = (r0 + (r - r0) * j / n) * s;
       if (lim && lim[i] < r * s) d = thin ? d * lim[i] / (r * s) : Math.min(d, lim[i]);

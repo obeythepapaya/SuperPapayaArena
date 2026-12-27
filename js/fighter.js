@@ -13,6 +13,12 @@ const turnStep = (d, dt, k) => clamp(d * (1 - Math.exp(-(k || TURN) * dt)), -TUR
 const LOW = { gaxe: 0.8, hammer: 0.75, hatchet: 0.8, gsword: 0.7, sns: 0.6, spear: 0.55 }; // (how low the body goes into a basic hit and stays there until the next one: knees bent, the chest over the front leg, as on the user's clips, 2026-12-27)
 const CASTING = new Map(Object.entries({ cast2: 0.8, vOpen: 0.9, vScream: 0.7, vOrb: 0.8, vTether: 0.6, vClaw: 0.8, iWave: 0.5, iSky: 0.4, iFan: 0.7, iTotem: 0.2, iSlam: 0.2, iWind: 0.35, fUplift: 0.9, fSky: 0.3, fHurl: 0.9, fSlam: 0.2, fBolt: 0.8 })); // (casting poses, and how deep the hips drop)
 const SLAMS = new Set(['iSlam', 'fSlam']);
+// How far the head of a heavy weapon may go into the ground (m): a hammer lies on it, the edge of a great axe bites a little. (With the knees bent as deep as they are, a slam used to go a foot down into the floor.)
+const FLOOR_IN = { hammer: 0, gaxe: 0.12 };
+function aboveFloor(f, H, deep) {
+  const v = f._flrA || (f._flrA = new THREE.Vector3()), w = f._flrB || (f._flrB = new THREE.Vector3()), y0 = f.group.position.y;
+  for (let i = 0; i < 2; i++) { H.updateWorldMatrix(true, true); f.tipMark.getWorldPosition(v); const need = y0 + 0.06 - deep - v.y; if (need <= 0) return; H.getWorldPosition(w); H.rotation.x -= Math.min(0.6, need / Math.max(0.7, Math.hypot(v.x - w.x, v.z - w.z))); }
+}
 const HEAD_POSES = new Set(['drink', 'roll', 'wheel', 'vScream', 'iSky', 'iShell', 'iMole', 'fSky']); // (these move the head themselves)
 const ease2 = (x) => 1 - Math.pow(1 - clamp(x * 1.5, 0, 1), 3);
 const TIRED = { t: 1, fill: 28, speed: 0.85 }; // out of stamina: how long the bar stands empty (s), and how fast it fills (a second). No roll, no block, and a little slower on your feet until it is FULL again (user, 2026-12-27: "you MUST wait for stamina to go back to 100 first"): 4.6 s in all
@@ -849,7 +855,7 @@ class Fighter {
       let up = clamp(p / w0, 0, 1), down = p < w0 ? 0 : p < w ? HIT_D * (p - w0) / Math.max(0.01, w - w0) : HIT_D + (1 - HIT_D) * clamp((p - w) / Math.max(0.05, 1 - w), 0, 1);
       if (CASTING.has(anim) && ev.length) { // a spell: gathered low, thrown out in a tenth of a second right as it leaves, then held in the open pose (timing as studied, 2026-12-24)
         const go = Math.min(0.1, sg.at * 0.45), s0 = sg.at - go, T = sg.t + 0.045 * clamp(sg.t / Math.max(0.05, sg.at), 0, 1); /* (the body follows its pose about 0.045 s late: so the pose goes ahead by as much, and the hands are where they should be when the spell leaves) */ up = clamp(T / Math.max(0.05, s0 * 0.8), 0, 1); up = up * up * (3 - 2 * up); const full = SLAMS.has(anim) ? 1 : 0.62; /* (hands or staff on the ground: they are down when it breaks open, not a moment later) */ down = T < s0 ? 0 : T < sg.at ? full * Math.pow((T - s0) / go, 1.4) : full + (1 - full) * clamp((T - sg.at) / 0.14, 0, 1);
-        const out = sm(T, s0, sg.at + 0.03), back = 1 - sm(T, sg.at + 0.55 * (sg.dur - sg.at), sg.dur); deep = CASTING.get(anim) * (0.75 * sm(T, 0, s0 * 0.7) * (1 - out) + 0.55 * out * back);
+        const out = sm(T, s0, sg.at + 0.03), back = 1 - sm(T, sg.at + 0.55 * (sg.dur - sg.at), sg.dur); deep = CASTING.get(anim) * (0.75 * sm(T, 0, s0 * 0.7) * (1 - out) + 0.55 * out * back); if (this.wid === 'fire') deep = BodySwing.aim(this, anim, sg.t, sg.at, sg.dur) || deep;
       }
       const ease = (x) => 1 - Math.pow(1 - x, 3);
       const key = a.n + sg.i / 100;
@@ -1160,7 +1166,7 @@ class Fighter {
       if (g.l < g.r && !this.has('down')) { const u = (Fighter._gu || (Fighter._gu = new V3())).set(0, 0, 1).applyQuaternion(H.quaternion), z = H.position.z + u.z * this.gripL; if (z < 0.1) H.position.z += 0.1 - z; } } // (the lower hand stays in front of the hip: a thrust is drawn back beside the body, not behind it)
     // (the hands slide along the shaft)
     if (this._lo > 1 && !(this._prone > 0)) this._prone = 0.001; pronePose(this, dt, { b, H, speed, along, M }); Moves.arm(this, speed);
-    this.flowBody(dt); pointGun(this, dt); this.reachGrips(); Guard.hands(this, dt); tossHeld(this); this.settleArms(dt); this.flowHand(); Guard.eyes(this, this._eyes * (1 - (this._prone || 0)), this._eyeT || 0); Guard.neck(this); this.moveSkirt(dt, speed);
+    this.flowBody(dt); pointGun(this, dt); if (a && FLOOR_IN[this.wid] != null && this.tipMark && !this._roll) aboveFloor(this, H, FLOOR_IN[this.wid]); this.reachGrips(); Guard.hands(this, dt); tossHeld(this); this.settleArms(dt); this.flowHand(); Guard.eyes(this, this._eyes * (1 - (this._prone || 0)), this._eyeT || 0); Guard.neck(this); this.moveSkirt(dt, speed);
     // a thrown weapon is gone from the hand for a moment, then the next one is drawn
     const gone = (up && a.anim === 'climb' && !this.twohand) || !!(a && isThrow(a.anim) && (this.wid === 'hatchet' || this.wid === 'spear') && a.events.length && a.t > a.events[0].at && a.t < a.events[0].at + 0.22) || (this.wid === 'hatchet' && this.axeCd > AXE_NEXT - 0.02 && this.aiming && !(a && (a.kind === 'ability' || (a.events.length && a.t <= a.events[0].at)))); // (the hand is empty until the next axe is ready)
     if (M) for (const r of this.wsets[this.wid].roots) if (r.parent !== this.armL.userData.anchor) r.visible = !gone;
