@@ -408,18 +408,29 @@
   /* the reminder to pick your class (user, 2026-12-27) */
   #clsAsk { position:fixed; inset:0; z-index:60; display:flex; align-items:center; justify-content:center; background:rgba(8,5,3,.72); } #clsAsk.hidden { display:none; } .caBox { width:min(460px,92vw); padding:26px 28px 22px; border-radius:14px; border:1px solid rgba(232,198,106,.55); background:rgba(18,13,9,.97); text-align:center; box-shadow:0 18px 60px rgba(0,0,0,.6); } .caBox h2 { margin:0 0 8px; font:700 25px Cinzel,serif; color:var(--gold); } .caBox p { margin:0 0 10px; color:var(--dim); }
   #clsAskB { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:6px 12px; font:700 20px Cinzel,serif; color:var(--gold); } #clsAskB .wpic { width:84px; height:46px; } #clsAskB small { flex-basis:100%; font:500 14px system-ui,sans-serif; color:var(--ink); } .caBtn { display:flex; gap:10px; margin:18px 0 14px; } .caBtn .btn { flex:1; } .caBox .mpChk { justify-content:center; font-size:14px; }
-  /* your class, shown over the game modes, and its own page (user, 2026-12-27) */
-  #preBtn { display:flex; align-items:center; justify-content:center; gap:12px; width:min(420px,92vw); margin:0 auto 14px; padding:12px 20px; border:0; border-radius:10px; cursor:pointer; font:700 18px Cinzel,serif; letter-spacing:.04em; color:#1d1206; background:linear-gradient(#f6cf62,#d79a2b); box-shadow:0 4px 14px rgba(0,0,0,.45); } #preBtn:hover { filter:brightness(1.08); } #preBtn i { width:10px; height:10px; border:solid #1d1206; border-width:0 3px 3px 0; transform:translateY(-3px) rotate(45deg); transition:transform .15s; } #preBtn.open i { transform:translateY(3px) rotate(-135deg); }
-  #pgGear > #classes { display:none; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); margin-bottom:18px; } #pgGear > #classes.open { display:grid; }
-  #pgGear:not(.simple) > #wslots { display:grid; grid-template-columns:1fr 1fr; gap:18px; width:100%; max-width:860px; margin:0 auto; } #pgGear:not(.simple) #wslots .pickB { position:relative; display:flex; flex-direction:column; align-items:center; gap:6px; min-width:0; padding:14px 16px 16px; border-radius:14px; border:2px solid rgba(232,198,106,.45); background:rgba(24,17,11,.95); cursor:pointer; transition:border-color .12s, transform .12s; } #pgGear:not(.simple) #wslots .pickB:hover { border-color:var(--gold); transform:translateY(-2px); } #pgGear:not(.simple) #wslots .pickB.cur { border-color:var(--gold); background:rgba(74,54,20,.95); }
-  .pickB .pbN { font:800 15px system-ui,sans-serif; letter-spacing:.14em; color:var(--gold); } #pgGear:not(.simple) .pickB span .wpic { width:170px; height:84px; } .pickB .pbW { font:700 25px Cinzel,serif; color:var(--ink); } .pickB .pbGo { margin-top:4px; padding:9px 22px; border-radius:8px; font:700 14px system-ui,sans-serif; color:#1d1206; background:linear-gradient(#f0c45a,#cf922a); } .pickB.pick .pbGo { color:var(--gold); background:none; box-shadow:inset 0 0 0 1px rgba(232,198,106,.6); }
-  #pgGear:not(.simple) > #wrow { display:none; } #pgGear:not(.simple) > #wrow.open { display:grid; grid-template-columns:repeat(5,1fr); gap:10px; width:100%; max-width:860px; margin:14px auto 0; padding:14px; border-radius:14px; border:2px solid var(--gold); background:rgba(18,13,9,.97); } #wrow .wrT { grid-column:1/-1; font:700 18px Cinzel,serif; color:var(--gold); text-align:center; } #wrow .wc { min-width:0; } #pgGear > #trees { margin-top:18px; } @media (max-width:640px){ #pgGear:not(.simple) > #wrow.open { grid-template-columns:repeat(3,1fr); } #pgGear:not(.simple) .pickB span .wpic { width:110px; height:56px; } .pickB .pbW { font-size:19px; } }
-  #clsGo { display:none; position:sticky; top:14px; z-index:6; align-self:flex-end; margin:-46px 0 6px auto; width:max-content; } #clsGo .btn { min-width:190px; padding:12px 26px; box-shadow:0 6px 24px rgba(0,0,0,.6); } #pgGear.pickCls > #clsGo { display:block; }
-  #pgGear.botsOnly > :not(#gearBack):not(#gearT):not(#clsSlotGear):not(#modeSlotGear):not(#startBtn) { display:none !important; } #pgGear.botsOnly #modeSum { display:none !important; } #pgGear.botsOnly #modeRow { display:flex !important; max-width:720px; padding:18px; border-radius:12px; border:1px solid rgba(232,198,106,.35); background:rgba(18,13,9,.94); }
+  /* your class, shown over the game modes, and its own page (user, 2026-12-27): all of it on one screen, no title over it, the lists open over the page */
+  #menu.gear > h1, #menu.gear > .tag { display:none; } #menu.gear { padding-top:14px; padding-bottom:14px; }
+  #clsTop { display:grid; grid-template-columns:1fr auto 1fr; align-items:center; gap:14px; width:100%; margin-bottom:10px; } #clsTop .btn.back { margin:0; justify-self:start; } #clsTop .ctM { display:flex; align-items:center; gap:18px; } #clsTop .pgT { margin:0; font-size:25px; white-space:nowrap; } #clsGo { display:none; justify-self:end; } #clsGo .btn { min-width:150px; padding:10px 24px; } #pgGear.pickCls #clsGo { display:block; }
+  #preBtn { display:flex; align-items:center; justify-content:center; gap:12px; padding:9px 18px; border:0; border-radius:9px; cursor:pointer; font:700 16px Cinzel,serif; letter-spacing:.03em; white-space:nowrap; color:#1d1206; background:linear-gradient(#f6cf62,#d79a2b); box-shadow:0 3px 10px rgba(0,0,0,.45); } #preBtn:hover { filter:brightness(1.08); } #preBtn i { width:9px; height:9px; border:solid #1d1206; border-width:0 3px 3px 0; transform:translateY(-3px) rotate(45deg); transition:transform .15s; } #preBtn.open i { transform:translateY(3px) rotate(-135deg); }
+  #pgGear { position:relative; } #pgGear > #classes { display:none; position:absolute; top:52px; left:0; right:0; z-index:9; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); max-width:none; margin:0; padding:12px; border-radius:14px; border:2px solid var(--gold); background:rgba(18,13,9,.98); box-shadow:0 18px 50px rgba(0,0,0,.7); } #pgGear > #classes.open { display:grid; }
+  #wBox { position:relative; width:100%; } #pgGear:not(.simple) #wslots { display:grid; grid-template-columns:1fr 1fr; gap:12px; width:100%; max-width:940px; margin:0 auto; } #pgGear:not(.simple) #wslots .pickB { display:grid; grid-template-columns:auto 1fr auto; align-items:center; gap:2px 14px; min-width:0; padding:8px 16px; text-align:left; border-radius:12px; border:2px solid rgba(232,198,106,.45); background:rgba(24,17,11,.95); box-shadow:none; cursor:pointer; } #pgGear:not(.simple) #wslots .pickB:hover { border-color:var(--gold); } #pgGear:not(.simple) #wslots .pickB.cur { border-color:var(--gold); background:rgba(74,54,20,.95); }
+  .pickB .pbP { margin:0 !important; line-height:0; } #pgGear:not(.simple) .pickB .pbP .wpic { width:112px; height:54px; } .pickB .pbN { font:800 12px system-ui,sans-serif; letter-spacing:.14em; color:var(--gold); } .pickB .pbW { font:700 21px/1.15 Cinzel,serif; color:var(--ink); } .pickB .pbGo { padding:9px 16px; border-radius:8px; font:700 13px system-ui,sans-serif; white-space:nowrap; color:#1d1206; background:linear-gradient(#f0c45a,#cf922a); } .pickB.pick .pbGo { color:var(--gold); background:none; box-shadow:inset 0 0 0 1px rgba(232,198,106,.6); }
+  #pgGear:not(.simple) #wrow { display:none; } #pgGear:not(.simple) #wrow.open { display:grid; position:absolute; top:100%; left:0; right:0; z-index:8; grid-template-columns:repeat(5,1fr); gap:10px; max-width:940px; margin:8px auto 0; padding:12px 14px 14px; border-radius:14px; border:2px solid var(--gold); background:rgba(18,13,9,.98); box-shadow:0 18px 50px rgba(0,0,0,.7); } #wrow .wrT { grid-column:1/-1; font:700 17px Cinzel,serif; color:var(--gold); text-align:center; } #wrow .wc { min-width:0; } #wrow #moreW { grid-column:1/-1; justify-self:center; } #pgGear > #trees { margin-top:10px; }
+  @media (min-width:900px) and (min-height:540px) {
+    #menu.gear:not(.more) #pgGear:not(.simple):not(.botsOnly) { height:calc(100vh - 28px); max-width:1320px; } #menu.gear:not(.more) #pgGear:not(.simple) > #trees { flex:1; min-height:0; max-width:none; display:flex; flex-direction:column; padding:8px 12px 10px; } #menu.gear:not(.more) .trB { flex:1; min-height:0; margin-top:6px; } #menu.gear:not(.more) .branch { display:flex; flex-direction:column; min-height:0; padding:6px 8px; } #menu.gear:not(.more) .brA { flex:1; height:auto; min-height:0; } #menu.gear:not(.more) .trF { margin-top:8px; min-height:66px; }
+  }
+  @media (min-width:900px) and (min-height:540px) and (max-height:830px) { /* (a laptop: smaller marks, the names in one line) */
+    #menu.gear .nd { transform:translate(-50%,-24px); font-size:10.5px; line-height:1.1; } #menu.gear .nd .ndI { width:34px; height:34px; font-size:17px; margin:0 auto 2px; border-width:2px; } #menu.gear .nd i { margin-left:8px; } #menu.gear .trT { padding:4px 12px; } #menu.gear .trF { min-height:54px; } #menu.gear .kS { padding:3px; font-size:18px; } #menu.gear .trI { font-size:24px; } #menu.gear .trD { font-size:12px; line-height:1.3; } #menu.gear #pgGear:not(.simple) .pickB .pbP .wpic { width:88px; height:40px; } #menu.gear .pickB .pbW { font-size:18px; } #menu.gear .pickB .pbGo { padding:7px 14px; }
+  }
+  @media (min-width:1750px) and (min-height:950px) { #menu.gear:not(.more) #pgGear:not(.simple):not(.botsOnly) { height:calc((100vh - 28px) / 1.28); } } /* (the page is drawn 1.28 times as large there) */
+  @media (min-width:2200px) and (min-height:1200px) { #menu.gear #pgGear:not(.simple):not(.botsOnly) { zoom:1.7; } #menu.gear:not(.more) #pgGear:not(.simple):not(.botsOnly) { height:calc((100vh - 28px) / 1.7); } }
+  @media (min-width:3300px) and (min-height:1800px) { #menu.gear #pgGear:not(.simple):not(.botsOnly) { zoom:2.5; } #menu.gear:not(.more) #pgGear:not(.simple):not(.botsOnly) { height:calc((100vh - 28px) / 2.5); } } /* (4K) */
+  @media (max-width:899px) { #clsTop { grid-template-columns:1fr 1fr; } #clsTop .ctM { grid-column:1/-1; grid-row:2; flex-wrap:wrap; justify-content:center; } #pgGear > #classes { position:static; } #pgGear:not(.simple) #wslots { grid-template-columns:1fr; } #pgGear:not(.simple) #wrow.open { position:static; grid-template-columns:repeat(3,1fr); } }
+  #pgGear.botsOnly > :not(#clsTop):not(#clsSlotGear):not(#modeSlotGear):not(#startBtn), #pgGear.botsOnly #preBtn { display:none !important; } #pgGear.botsOnly #modeSum { display:none !important; } #pgGear.botsOnly #modeRow { display:flex !important; max-width:720px; padding:18px; border-radius:12px; border:1px solid rgba(232,198,106,.35); background:rgba(18,13,9,.94); }
   .stepT { margin:8px 0 10px; } #myCls { display:flex; align-items:center; gap:14px; justify-content:center; flex-wrap:wrap; padding:8px 16px; margin:0 auto 4px; border-radius:10px; border:1px solid rgba(232,198,106,.35); background:rgba(18,13,9,.9); width:max-content; max-width:100%; } #myClsB { display:flex; align-items:center; gap:10px; font:700 17px Cinzel,serif; color:var(--gold); } #myClsB small { font:500 13px system-ui,sans-serif; color:var(--ink); } #myClsB .wpic { width:62px; height:34px; }
   .ipNote { max-width:640px; margin:2px auto 8px; text-align:center; font-size:12px; opacity:.7; }
   /* the simple weapon screen */
-  .simple > #wslots, .simple > #wrow, .simple > #trees, .simple > .hint, .simple > #moreW, .simple > #picks, .simple > #classGrid { display:none; }
+  .simple #wslots, .simple #wrow, .simple > #trees, .simple > .hint, .simple > #moreW, .simple > #picks, .simple > #classGrid { display:none; }
   #pgGear:not(.simple) > #load, #pgGear:not(.simple) > #gearPick { display:none; }
   #load { display:grid; grid-template-columns:1fr 1fr; gap:16px; width:100%; max-width:860px; }
   #load button, #gearPick .tl, #modeSum { font:inherit; color:var(--ink); cursor:pointer; }
@@ -453,7 +464,7 @@
 
 <div id="menu">
   <h1>PAPAYA ARENA</h1>
-  <div class="tag">Free in your browser · nothing to download · <span id="ver">v102-all</span></div>
+  <div class="tag">Free in your browser · nothing to download · <span id="ver">v103-all</span></div>
   <div id="devMenu" style="display:none"></div>
   <button class="btn" id="newVer" type="button" style="display:none;margin:8px auto 0">New version is out: click to update</button>
   <!-- 1. start screen -->
@@ -549,15 +560,11 @@
   </div>
   <!-- 3. weapons and skills -->
   <div class="page hidden" id="pgGear">
-    <button class="btn back" id="gearBack">&larr; Back</button>
-    <div id="clsGo"><button class="btn go" id="clsNext">DONE</button></div>
-    <h2 class="pgT" id="gearT"></h2>
-    <button id="preBtn" type="button" aria-expanded="false" aria-controls="classes">Premade classes<i></i></button>
+    <div id="clsTop"><button class="btn back" id="gearBack">&larr; Back</button><div class="ctM"><h2 class="pgT" id="gearT"></h2><button id="preBtn" type="button" aria-expanded="false" aria-controls="classes">Premade classes<i></i></button></div><div id="clsGo"><button class="btn go" id="clsNext">DONE</button></div></div>
     <div id="classes"></div>
     <div id="load"></div>
     <div id="gearPick"></div>
-    <div id="wslots"></div>
-    <div id="wrow"></div>
+    <div id="wBox"><div id="wslots"></div><div id="wrow"></div></div>
     <div id="trees"></div>
     <button class="btn sm" id="moreW">More weapons</button>
     <div id="picks"><div class="pick" id="pick0"></div><div class="pick" id="pick1"></div></div>
@@ -665,50 +672,50 @@
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="js/util.js?v=422a"></script>
-<script src="js/sound.js?v=422a"></script>
-<script src="js/music.js?v=422a"></script><script src="js/crowd.js?v=422a"></script>
-<script src="js/map.js?v=422a"></script>
-<script src="js/arenas.js?v=422a"></script>
-<script src="js/crags.js?v=422a"></script>
-<script src="js/swing.js?v=422a"></script><script src="js/gait.js?v=422a"></script>
-<script src="js/weapons.js?v=422a"></script>
-<script src="js/weapons2.js?v=422a"></script>
-<script src="js/weapons3.js?v=422a"></script>
-<script src="js/trees.js?v=422a"></script>
-<script src="js/arts.js?v=422a"></script>
-<script src="js/bigtree.js?v=422a"></script>
-<script src="js/fighter.js?v=422a"></script>
-<script src="js/models2.js?v=422a"></script>
-<script src="js/outfit.js?v=422a"></script>
-<script src="js/paintdata.js?v=422a"></script><script src="js/mapdata.js?v=422a"></script><script src="js/gfx.js?v=422a"></script><script src="js/surf.js?v=422a"></script><script src="js/rocks.js?v=422a"></script><script src="js/firs.js?v=422a"></script><script src="js/paint.js?v=422a"></script>
-<script src="js/movesdata.js?v=422a"></script><script src="js/moves.js?v=422a"></script>
-<script src="js/humandata.js?v=422a"></script>
-<script src="js/human.js?v=422a"></script><script src="js/real.js?v=422a"></script><script src="js/cloth.js?v=422a"></script>
-<script src="js/ai.js?v=422a"></script>
-<script src="js/skillfx.js?v=422a"></script>
-<script src="js/power.js?v=422a"></script>
-<script src="js/samples.js?v=422a"></script>
-<script src="js/poise.js?v=422a"></script>
-<script src="js/effects.js?v=422a"></script><script src="js/sparks.js?v=422a"></script>
-<script src="js/throws.js?v=422a"></script>
-<script src="js/voidfx.js?v=422a"></script><script src="js/fireshell.js?v=422a"></script>
-<script src="js/greatarms.js?v=422a"></script>
-<script src="js/pylon.js?v=422a"></script>
-<script src="js/terrain.js?v=422a"></script>
-<script src="js/climb.js?v=422a"></script>
-<script src="js/noclip.js?v=422a"></script>
-<script src="js/icefx.js?v=422a"></script><script src="js/icons.js?v=422a"></script>
-<script src="js/net.js?v=422a"></script>
-<script src="js/perf.js?v=422a"></script>
-<script src="js/game.js?v=422a"></script>
-<script src="js/low.js?v=422a"></script><script src="js/bodyshape.js?v=422a"></script><script src="js/hitfeel.js?v=422a"></script><script src="js/stow.js?v=422a"></script><script src="js/guard.js?v=422a"></script><script src="js/fall.js?v=422a"></script><script src="js/flow.js?v=422a"></script><script src="js/grit.js?v=422a"></script>
-<script src="js/musket.js?v=422a"></script><script src="js/handcast.js?v=422a"></script><script src="js/reel.js?v=422a"></script><script src="js/sounds3.js?v=422a"></script><script src="js/sounds4.js?v=422a"></script><script src="js/sounds5.js?v=422a"></script><script src="js/sounds6.js?v=422a"></script><script src="js/sounds7.js?v=422a"></script><script src="js/sounds8.js?v=422a"></script><script src="js/sounds9.js?v=422a"></script><script src="js/ccfeel.js?v=422a"></script><script src="js/sounds10.js?v=422a"></script><script src="js/fair.js?v=422a"></script><script src="js/beast.js?v=422a"></script><script src="js/beastwar.js?v=422a"></script><script src="js/tourbot.js?v=422a"></script>
-<script src="js/skins.js?v=422a"></script>
-<script src="js/options.js?v=422a"></script>
-<script src="js/treeui.js?v=422a"></script>
-<script src="js/hudedit.js?v=422a"></script>
-<script src="js/warm.js?v=422a"></script>
-<script src="js/version.js?v=422a"></script>
+<script src="js/util.js?v=423a"></script>
+<script src="js/sound.js?v=423a"></script>
+<script src="js/music.js?v=423a"></script><script src="js/crowd.js?v=423a"></script>
+<script src="js/map.js?v=423a"></script>
+<script src="js/arenas.js?v=423a"></script>
+<script src="js/crags.js?v=423a"></script>
+<script src="js/swing.js?v=423a"></script><script src="js/gait.js?v=423a"></script>
+<script src="js/weapons.js?v=423a"></script>
+<script src="js/weapons2.js?v=423a"></script>
+<script src="js/weapons3.js?v=423a"></script>
+<script src="js/trees.js?v=423a"></script>
+<script src="js/arts.js?v=423a"></script>
+<script src="js/bigtree.js?v=423a"></script>
+<script src="js/fighter.js?v=423a"></script>
+<script src="js/models2.js?v=423a"></script>
+<script src="js/outfit.js?v=423a"></script>
+<script src="js/paintdata.js?v=423a"></script><script src="js/mapdata.js?v=423a"></script><script src="js/gfx.js?v=423a"></script><script src="js/surf.js?v=423a"></script><script src="js/rocks.js?v=423a"></script><script src="js/firs.js?v=423a"></script><script src="js/paint.js?v=423a"></script>
+<script src="js/movesdata.js?v=423a"></script><script src="js/moves.js?v=423a"></script>
+<script src="js/humandata.js?v=423a"></script>
+<script src="js/human.js?v=423a"></script><script src="js/real.js?v=423a"></script><script src="js/cloth.js?v=423a"></script>
+<script src="js/ai.js?v=423a"></script>
+<script src="js/skillfx.js?v=423a"></script>
+<script src="js/power.js?v=423a"></script>
+<script src="js/samples.js?v=423a"></script>
+<script src="js/poise.js?v=423a"></script>
+<script src="js/effects.js?v=423a"></script><script src="js/sparks.js?v=423a"></script>
+<script src="js/throws.js?v=423a"></script>
+<script src="js/voidfx.js?v=423a"></script><script src="js/fireshell.js?v=423a"></script>
+<script src="js/greatarms.js?v=423a"></script>
+<script src="js/pylon.js?v=423a"></script>
+<script src="js/terrain.js?v=423a"></script>
+<script src="js/climb.js?v=423a"></script>
+<script src="js/noclip.js?v=423a"></script>
+<script src="js/icefx.js?v=423a"></script><script src="js/icons.js?v=423a"></script>
+<script src="js/net.js?v=423a"></script>
+<script src="js/perf.js?v=423a"></script>
+<script src="js/game.js?v=423a"></script>
+<script src="js/low.js?v=423a"></script><script src="js/bodyshape.js?v=423a"></script><script src="js/hitfeel.js?v=423a"></script><script src="js/stow.js?v=423a"></script><script src="js/guard.js?v=423a"></script><script src="js/fall.js?v=423a"></script><script src="js/flow.js?v=423a"></script><script src="js/grit.js?v=423a"></script>
+<script src="js/musket.js?v=423a"></script><script src="js/handcast.js?v=423a"></script><script src="js/reel.js?v=423a"></script><script src="js/sounds3.js?v=423a"></script><script src="js/sounds4.js?v=423a"></script><script src="js/sounds5.js?v=423a"></script><script src="js/sounds6.js?v=423a"></script><script src="js/sounds7.js?v=423a"></script><script src="js/sounds8.js?v=423a"></script><script src="js/sounds9.js?v=423a"></script><script src="js/ccfeel.js?v=423a"></script><script src="js/sounds10.js?v=423a"></script><script src="js/fair.js?v=423a"></script><script src="js/beast.js?v=423a"></script><script src="js/beastwar.js?v=423a"></script><script src="js/tourbot.js?v=423a"></script>
+<script src="js/skins.js?v=423a"></script>
+<script src="js/options.js?v=423a"></script>
+<script src="js/treeui.js?v=423a"></script>
+<script src="js/hudedit.js?v=423a"></script>
+<script src="js/warm.js?v=423a"></script>
+<script src="js/version.js?v=423a"></script>
 </body>
 </html>

@@ -514,6 +514,7 @@ function showPage(id) {
   $('gearBack').innerHTML = G.world ? '&larr; Back to the fight' : G.state === 'matchEnd' ? '&larr; Back to the results' : Net.q || Net.looking ? '&larr; Back to the search' : Net.active ? '&larr; Back to the lobby' : '&larr; Back to the game modes';
   document.querySelectorAll('.modeBtn[data-n="0"]').forEach(b => b.style.display = online ? 'none' : '');
   $('modeSum').style.display = $('modeRow').style.display; $('modeFold').style.display = Net.isHost ? '' : 'none'; modeSum();
+  $('menu').classList.toggle('gear', id === 'pgGear' && G.step !== 'bots');
   if (id === 'pgGear') { TreeUI.premade(false); if (TreeUI.pick) { TreeUI.pick = false; refreshCards(); } }
   G.menuPage = id; $('menu').scrollTop = 0;
   if (id === 'pgOnline') Net.openList();
@@ -560,7 +561,10 @@ function setupMenu() {
   $('startBtn').onclick = () => { Sfx.init(); if (Net.active) return; startMatch(); };
   const calm = () => { Sfx.init(); if (G.warPick) { Net.leave(); G.warPick = false; } G.quickPick = 0; $('warMsg').textContent = ''; }; // (still looking for the war, and now something else)
   $('goBots').onclick = () => { calm(); G.step = 'bots'; showPage('pgGear'); };
-  $('clsNext').onclick = () => { Sfx.init(); showPage('pgHome'); }; $('preBtn').onclick = () => { Sfx.init(); Sfx.play('tick', 0.5); TreeUI.premade(!$('classes').classList.contains('open')); }; $('clsChange').onclick = () => { calm(); G.step = 'class'; showPage('pgGear'); };
+  $('clsNext').onclick = () => { Sfx.init(); showPage('pgHome'); }; $('preBtn').onclick = () => { Sfx.init(); Sfx.play('tick', 0.5); TreeUI.premade(!$('classes').classList.contains('open')); };
+  // the two lists lie over the page: a click beside them, or Escape, closes them
+  const shutLists = (e) => { if ($('pgGear').classList.contains('hidden')) return; const at = e.target; if ($('classes').classList.contains('open') && !(at.closest && at.closest('#classes, #preBtn'))) TreeUI.premade(false); if (TreeUI.pick && !(at.closest && at.closest('#wBox'))) { TreeUI.pick = false; refreshCards(); } };
+  document.addEventListener('pointerdown', shutLists); document.addEventListener('keydown', (e) => { if (e.key === 'Escape') shutLists({ target: document }); }); $('clsChange').onclick = () => { calm(); G.step = 'class'; showPage('pgGear'); };
   // "make sure you pick your class": over every PLAY button of the main menu, with a box to be rid of it for good
   const askClass = (go) => {
     let no = false; try { no = localStorage.getItem('emberfall.clsAsk') === 'no'; } catch (e) { } if (no) return go(); const box = $('clsAsk'); $('clsAskB').innerHTML = $('myClsB').innerHTML; $('clsAskNo').checked = false; box.classList.remove('hidden');
