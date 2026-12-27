@@ -7,15 +7,16 @@
 const DUCK = {
   speed: [1, 0.5, 0.22], turn: [1, 0.8, 0.4], loud: [1, 0.35, 0.5], cam: [0, 0.45, 0.72], back: [0, 0.2, 0.9], chest: [1.35, 0.9, 0.24],
   top: [1.82, 1.02, 0.2], melee: [0, 1.2, 0.85], // (how high the body reaches; for a blade someone lying counts as a bit higher, or a level cut could never reach them)
-  down: [0.24, 0.34], up: [0.2, 0.26], snap: 0.07 // (s for each half of the way: standing <-> crouched <-> lying; snap = a blow out of it)
+  down: [0.24, 0.34], up: [0.2, 0.4], rise: 0.12, snap: 0.07 // (s for each half of the way: standing <-> crouched <-> lying; snap = a blow out of it; rise = how fast you still move while you get up from lying)
 };
 // Z while you run: a dive forward that lands flat on the belly (user, 2026-12-25). It gets you down fast; it does not dodge anything. Diving, crouching and lying down never take stamina (user, 2026-12-26), only a roll does
 const DIVE = { dur: 0.72, free: 0.62, dist: 3.9, to: 0.6, up: 4.7, run: 3.6 }, isDive = (a) => !!a && a.anim === 'dive';
 const FLAT = { cost: 30, dur: 0.64, safe: 0.64, free: 0.5, dist: 2.5, to: 0.56 }, flatRoll = (a) => !!a && a.anim === 'flatroll';
 const lowSm = (x, a, b) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
 Object.assign(Fighter.prototype, {
-  low: 0, _lo: 0,
+  low: 0, _lo: 0, _rise: 0, _wasLow: 0,
   goLow(n) { // n: 1 = the crouch key, 2 = the prone key
+    if (isDive(this.act) && this.act.t < DIVE.free) return false; // (a dive goes its whole way)
     if (this.low === n || !(n === 1 || n === 2)) { this.low = 0; return true; }
     if (!this.alive || G.state !== 'fight' || this.has('stun') || this.has('stagger') || this.has('down') || this.has('stance') || this.has('tomb') || this.yOff > 0.05 || this.boss) return false;
     if (this.act && !['drink', 'swap'].includes(this.act.kind) && !this.recovered() && !this.lightDone()) return false;
@@ -37,6 +38,11 @@ Object.assign(Fighter.prototype, {
     this.startAct({ kind: 'dodge', dur: FLAT.dur, anim: 'flatroll', moveMul: 0, iframes: [0, FLAT.safe], update(dt) { this.f.faceYaw = to; this.f.yaw += wrapAngle(to - this.f.yaw) * (1 - Math.exp(-dt * 12)); }, f: this, dash: { dist: FLAT.dist, from: 0, to: FLAT.to, dirVec: new V3(dir.x, 0, dir.z).normalize(), ease: true } });
     if (this.mvV) this.mvV.set(0, 0, 0); Sfx3(this, 'roll', 0.6); Tree.dodge(this); return true;
   },
+  // Getting up from the ground takes its time: until you stand you hardly move and cannot jump, whatever got you up (user, 2026-12-27: diving and jumping out of it again and again was faster than running). Only a roll, which costs stamina, brings you up and away at once
+  riseStep(dt) {
+    const a = this.act; if (this.low === 2) this._rise = 0; else if (this._wasLow === 2) { this._rise = DUCK.up[1] + (this.low ? 0 : DUCK.up[0]); this._half = this.low === 1; } else if (this._rise > 0) { if (this._half && !this.low) { this._half = false; this._rise += DUCK.up[0]; } /* (up to a crouch first, then the rest: once, however often C is pressed) */ if (!isDive(a)) this._rise -= dt; } // (the clock waits for the end of the dive)
+    if (a && a.kind === 'dodge' && !isDive(a)) this._rise = 0; this._wasLow = this.low;
+  },
   lowCheck() { // (every frame: what stands you up)
     if (!this.low) return; const a = this.act; if (isDive(a) && ['stun', 'stagger', 'down'].some(k => this.has(k))) this.act = null;
     if (!this.alive || G.state !== 'fight' && G.state !== 'roundEnd' || (this.yOff > 0.25 && !isDive(a)) || this.rmb || this.blocking || this.aiming || this.charging || this.prep || this.channeling || (a && !['drink', 'swap'].includes(a.kind) && !flatRoll(a) && !isDive(a)) || ['stun', 'stagger', 'down', 'stance', 'tomb'].some(k => this.has(k)) || this.knock.lengthSq() > 9) this.low = 0;
@@ -45,7 +51,7 @@ Object.assign(Fighter.prototype, {
 // (what can be hit: bodyshape.js)
 // ---- how it looks. First half (before the joints are smoothed): the crouch
 function crouchPose(f, dt, J) {
-  const to = f.low, v = f._lo, hit = f.act && !['drink', 'swap'].includes(f.act.kind) || f.blocking || f.aiming || f.charging || f.has('stagger');
+  const to = f.low, v = f._lo, hit = f.act && !['drink', 'swap'].includes(f.act.kind) && !(isDive(f.act) && !f.low) || f.blocking || f.aiming || f.charging || f.has('stagger');
   if (v !== to) { const half = Math.max(v, to) > 1 + 1e-6 ? 1 : 0, sec = to > v ? (isDive(f.act) ? 0.15 : DUCK.down[half]) : hit ? DUCK.snap : DUCK.up[half], n = v + Math.sign(to - v) * dt / sec; f._lo = to > v ? Math.min(to, n) : Math.max(to, n); }
   const c = f._crouch = (isDive(f.act) ? 0 : 1 - clamp((1 - (f._pf ?? 1)) / 0.9, 0, 1)) * lowSm(f._lo, 0, 1) * (1 - 0.6 * lowSm(f._lo, 1.6, 2)); if (c < 0.002) return; // (a dive goes straight out of the run, not through a crouch)
   const { b, U, LL, LR, KL, KR, go, cs, amp } = J, still = 1 - go;

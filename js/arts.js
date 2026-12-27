@@ -115,7 +115,7 @@ ups('spear:Low Spin',
   ['sp_fin', 'Pin Them', '🗡️', 'Drive the spear into the ground in front of you right after it: 130 damage.', {}],
   ['sp_fin2', 'Rooted Feet', '🗿', 'Nothing can interrupt the sweep.', {}]);
 art('spear:Spear Wheel', { cd: 12, desc: 'Whirl the spear overhead: 120% damage to everyone within 2.2 m. They are pushed 3 m away and slowed by 50% for 3 s.',
-  use: (f) => ringHit(f, { r: 2.2, dmg: pc('spear', 120), at: 0.24, dur: 0.7, anim: 'wheel', color: 0xffe0a0, sound: 'heavySwing', grit: up(f, 'sp_mom2'), opts: { knock: 4, slow: { mul: 0.5, t: 3 } } }) });
+  use: (f) => { ringHit(f, { r: 2.2, dmg: pc('spear', 120), at: 0.24, dur: 0.7, anim: 'wheel', color: 0xffe0a0, sound: 'heavySwing', grit: up(f, 'sp_mom2'), opts: { knock: 4, slow: { mul: 0.5, t: 3 } } }); G.fx.whirl(f, 2.2, 0.17, 0.5, 1.4, 0xbfe6ff, false, 1.7); return true; } });
 ups('spear:Spear Wheel',
   ['sp_mom', 'Fresh Wind', '🌬️', 'Every enemy hit gives you 25 stamina.', { hit: (f) => stamina(f, 25) }],
   ['sp_mom2', 'Unstopped', '🗿', 'Nothing can interrupt the whirl.', {}]);

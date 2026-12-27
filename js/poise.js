@@ -75,7 +75,7 @@ Fighter.prototype.makeGrit = function () {
       s.uniforms.uGrit = U.uGrit; s.uniforms.uGT = U.uGT; s.uniforms.uRage = U.uRage;
       s.vertexShader = s.vertexShader.replace('void main() {', 'varying vec3 vGW;\nvoid main() {').replace('#include <project_vertex>', '#include <project_vertex>\n vGW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
       s.fragmentShader = s.fragmentShader.replace('void main() {', `varying vec3 vGW; uniform float uGrit; uniform float uGT; uniform float uRage; ${GRIT_GLSL}\nvoid main() {`)
-        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n if (uGrit > 0.01) { float gr = 1.0 - abs(dot(normalize(vViewPosition), normal)); totalEmissiveRadiance += vec3(0.72, 0.77, 0.84) * uGrit * (smoothstep(0.45, 1.0, gW(vGW, uGT)) * 0.5 + gr * gr * 0.16); }\n if (uRage > 0.01) { diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.03, 0.015) * (0.25 + dot(diffuseColor.rgb, vec3(0.4, 0.5, 0.1))), min(0.72, uRage * 0.72)); float rr = 1.0 - abs(dot(normalize(vViewPosition), normal)); totalEmissiveRadiance += vec3(1.0, 0.02, 0.005) * uRage * (0.07 + 0.95 * rr * rr + 0.12 * smoothstep(0.2, 1.0, sin(vGW.y * 9.0 - uGT * 7.0 + sin(vGW.x * 5.0 + uGT * 2.0)))); }');
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n if (uGrit > 0.01) { float gr = 1.0 - abs(dot(normalize(vViewPosition), normal)); totalEmissiveRadiance += vec3(0.72, 0.77, 0.84) * uGrit * (smoothstep(0.45, 1.0, gW(vGW, uGT)) * 0.5 + gr * gr * 0.16); }\n if (uRage > 0.01) { diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.03, 0.015) * (0.25 + dot(diffuseColor.rgb, vec3(0.4, 0.5, 0.1))), min(0.4, uRage * 0.4)); float rr = 1.0 - abs(dot(normalize(vViewPosition), normal)); totalEmissiveRadiance += vec3(1.0, 0.02, 0.005) * uRage * (0.018 + 1.5 * rr * rr * rr + (0.03 + 0.5 * rr) * smoothstep(0.35, 1.0, sin(vGW.y * 9.0 - uGT * 7.0 + sin(vGW.x * 5.0 + uGT * 2.0)))); }');
     };
     m.customProgramCacheKey = () => 'gritwaves' + pk; m.needsUpdate = true;
   }
@@ -87,7 +87,7 @@ void main() { float r = sqrt(max(0.0, 1.0 - vF * vF)); float w = sin(r * 13.0 - 
   float a = (smoothstep(0.35, 1.0, w) * (0.25 + 0.45 * r) + pow(r, 6.0) * 0.5) * (1.0 - smoothstep(0.95, 1.0, r)) * min(uGrit, 1.5) * uVeil; gl_FragColor = vec4(vec3(0.80, 0.85, 0.92) * a, a); }` });
   const v = this.gritVeil = new THREE.Mesh(Fighter.veilGeo || (Fighter.veilGeo = new THREE.SphereGeometry(1, 24, 18)), sm); v.visible = false; this.gritR = 0; this.armR.userData.anchor.add(v);
 };
-// Bloodrage: the fighter swells up and glows red from head to foot, red sparks rising off them, until it is over
+// Bloodrage: the fighter swells up and burns red along every edge, waves of it running up the body (not filled in flat: the armor stays readable; 2026-12-27), red sparks rising off them, until it is over
 function rageSize(f, dt) {
   const s = f.st.berserk, on = f.alive && s && s.t > 0; f._rageT = on ? (f._rageT || 0) + dt : 0; f._rage = lerp(f._rage || 0, on ? 1 : 0, 1 - Math.exp(-dt * (on ? 9 : 5))); if (f._rage < 0.004) f._rage = 0;
   return 1 + f._rage * (0.06 + (on ? 0.09 * Math.exp(-Math.pow((f._rageT - 0.45) / 0.3, 2)) : 0));

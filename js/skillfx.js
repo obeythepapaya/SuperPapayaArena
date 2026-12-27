@@ -7,25 +7,25 @@
 //   cue   a sound the moment it starts, before anything can hit
 //   map   its own sounds in place of the shared ones, so they play exactly when the shared one would have
 const SKILLFX = {
-  gsword_2: { col: 0xffc26a, map: { heavySwing: 'sk_cuts' } },
-  gsword_6: { col: 0x9fe0ff, map: { heavySwing: 'sk_rend' } },
+  gsword_2: { col: 0xffc26a, hit: true, map: { heavySwing: 'sk_cuts' } },
+  gsword_6: { col: 0x9fe0ff, hit: true, map: { heavySwing: 'sk_rend' } },
   gsword_7: { col: 0xff9a50, map: { charge: 'sk_reap' } },
   gsword_1: { col: 0x5ab4ff, map: { ironwill: 'sk_guard', heavySwing: 'sk_counter' } },
-  gsword_8: { col: 0xff6a5a, map: { stab: 'sk_impale' } },
-  gsword_9: { col: 0xffd36b, cue: 'sk_roarUp', map: { slam: 'sk_earth' } },
-  hatchet_0: { col: 0xff4030, flo: ['roar', 0.9], map: { ironwill: 'sk_blood' } },
-  hatchet_1: { col: 0xff8a4a, cue: 'sk_pounce' },
-  hatchet_3: { col: 0xffb070, map: { dagger: 'sk_whirl' } },
-  hatchet_2: { col: 0xffc048, pose: 'thHurl', map: { javelin: 'sk_axe' } },
-  hatchet_5: { col: 0xff3a34, pose: 'thUnder' },
-  hatchet_7: { col: 0x5ab8ff, pose: 'thAxe', map: { javelin: 'sk_axeFast' } },
-  hatchet_8: { col: 0x8aff5a, pose: 'thSpin', map: { javelin: 'sk_axeRot' } },
-  spear_0: { col: 0xffe9b0, cue: 'sk_draw', map: { javelin: 'sk_spearThrow' } },
-  spear_3: { col: 0xd8b070, pose: 'lowspin', cue: 'sk_scrape' },
-  spear_6: { col: 0xa0e8ff, pose: 'wheel', cue: 'sk_wheel', map: { heavySwing: 'sk_wheelHit' } },
-  spear_5: { col: 0xffd76a, map: { charge: 'sk_rush' } },
-  spear_2: { col: 0xff7060, map: { stab: 'sk_flurry' } },
-  spear_1: { col: 0xbfffb0, cue: 'sk_vault' },
+  gsword_8: { col: 0xff6a5a, hit: true, map: { stab: 'sk_impale' } },
+  gsword_9: { col: 0xffd36b, small: true, cue: 'sk_roarUp', map: { slam: 'sk_earth' } },
+  hatchet_0: { col: 0xff4030, small: true, flo: ['roar', 0.9], map: { ironwill: 'sk_blood' } },
+  hatchet_1: { col: 0xff8a4a, hit: true, cue: 'sk_pounce' },
+  hatchet_3: { col: 0xffb070, hit: true, map: { dagger: 'sk_whirl' } },
+  hatchet_2: { col: 0xffc048, small: true, pose: 'thHurl', map: { javelin: 'sk_axe' } },
+  hatchet_5: { col: 0xff3a34, small: true, pose: 'thUnder' },
+  hatchet_7: { col: 0x5ab8ff, small: true, pose: 'thAxe', map: { javelin: 'sk_axeFast' } },
+  hatchet_8: { col: 0x8aff5a, small: true, pose: 'thSpin', map: { javelin: 'sk_axeRot' } },
+  spear_0: { col: 0xffe9b0, small: true, cue: 'sk_draw', map: { javelin: 'sk_spearThrow' } },
+  spear_3: { col: 0xd8b070, hit: true, pose: 'lowspin', cue: 'sk_scrape' },
+  spear_6: { col: 0xa0e8ff, hit: true, pose: 'wheel', cue: 'sk_wheel', map: { heavySwing: 'sk_wheelHit' } },
+  spear_5: { col: 0xffd76a, hit: true, map: { charge: 'sk_rush' } },
+  spear_2: { col: 0xff7060, hit: true, map: { stab: 'sk_flurry' } },
+  spear_1: { col: 0xbfffb0, hit: true, cue: 'sk_vault' },
   sns_1: { col: 0xcfe4ff, map: { cyclone: 'sk_cyclone' } },
   sns_6: { col: 0xffffff, map: { heavySwing: 'sk_edge' } },
   sns_7: { col: 0xffb050, cue: 'sk_leap', map: { slam: 'sk_leapHit' } },
@@ -73,11 +73,13 @@ const POSE_COL = {}; for (const k in SKILLFX) if (SKILLFX[k].pose) POSE_COL[SKIL
 // Called right after a skill has started
 function skillTell(f, ab, second) {
   const s = SKILLFX[ab.id]; if (!s || f.has('vanish')) return;
-  if (second) { G.fx.tell(f, '', 0.25, s.col); return; } // (the second press has its own swing and sound; the color says which skill it belongs to)
+  // hit: the light belongs to the blow, not to the start of the move (user, 2026-12-27: a big star at the start hid the fighter). At the start only a small glint, so the other one can still read what is coming; where the blade lands: hitStar (swing.js)
+  const k = s.hit || s.small ? 0.42 : 1; if (s.hit && f.act) f.act.glow = s.col;
+  if (second) { G.fx.tell(f, '', 0.25, s.col, k); return; } // (the second press has its own swing and sound; the color says which skill it belongs to)
   if (s.pose && f.act) f.act.anim = s.pose;
   if (s.cue) Sfx3(f, s.cue);
   if (f.act && TOSS[f.act.anim]) return; // (you see the thing in the hand: no flash on the gun)
-  G.fx.tell(f, s.flo ? s.flo[0] : '', s.flo ? s.flo[1] * 1.25 : 0.35, s.col);
+  G.fx.tell(f, s.flo ? s.flo[0] : '', s.flo ? s.flo[1] * 1.25 : 0.35, s.col, k);
 }
 // A buff shows an emblem under whoever gets it, on every screen by itself (they all know who has what): shield = protected, arrows up = stronger or faster
 const BUFF_MARK = { brace: ['shield', 0x6aa8ff], defiant: ['shield', 0xffd36b], fortify: ['shield', 0x6aa8ff], guard: ['shield', 0x6aa8ff], riposte: ['shield', 0xf2f6ff], berserk: ['power', 0xff4a30], fury: ['power', 0xff6a2a], overload: ['power', 0xffb03a], emberload: ['power', 0xff6a2a], focusbuff: ['power', 0xa8f08a], venomblade: ['power', 0x7dff5a], voidblade: ['eye', 0xc090ff] };

@@ -2,17 +2,17 @@
 // The looks of the great axe and the war hammer: cracked ground, rock, the turning blade, the pit, the hook and its chain.
 Object.assign(Effects.prototype, {
   // Broken floor: dark cracks with light in them, lying on the ground, that cool down and fade
-  crack(p, r, color, dur) {
+  crack(p, r, color, dur, lit = 0) { // (lit = how long the light in them takes to go out, for cracks that stay on after it: those are fine lines, or they would look like branches lying there)
     if (!this._crack) {
       const seeds = []; for (let i = 0; i < 19; i++) { let a = i / 19 * TAU + rand(-0.13, 0.13), d = 6; const L = rand(150, 246), l = [[a, d]]; while (d < L) { d += rand(16, 38); a += rand(-0.13, 0.13); l.push([a, d]); if (Math.random() < 0.3) seeds.push([[a, d], [a + rand(-0.4, 0.4), d + rand(20, 46)]]); } seeds.push(l); }
       const mk = (w, blur, col) => { const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d'); g.lineJoin = 'round'; g.strokeStyle = col; g.shadowColor = col; g.shadowBlur = blur; for (const l of seeds) for (let i = 1; i < l.length; i++) { const [a0, d0] = l[i - 1], [a1, d1] = l[i]; g.lineWidth = Math.max(1, w * (1 - d1 / 290)); g.beginPath(); g.moveTo(256 + Math.cos(a0) * d0, 256 + Math.sin(a0) * d0); g.lineTo(256 + Math.cos(a1) * d1, 256 + Math.sin(a1) * d1); g.stroke(); } return new THREE.CanvasTexture(c); };
-      this._crack = [mk(9, 2, '#0c0704'), mk(5, 9, '#fff')];
+      this._crack = [mk(9, 2, '#0c0704'), mk(5, 9, '#fff'), mk(3.6, 1, '#0c0704')];
     }
     const y = groundH(p.x, p.z), turn = rand(0, TAU);
     [[0xffffff, 0.92, false], [color, 1, true]].forEach(([c, o, add], i) => {
-      const m = this.mat(c, o, add); m.map = this._crack[i]; const q = new THREE.Mesh(groundRing({ x: p.x, z: p.z }, 0.01, r, 12, 40), m); q.rotation.x = -Math.PI / 2; q.position.set(p.x, y + 0.05 + i * 0.012, p.z);
+      const m = this.mat(c, o, add); m.map = this._crack[lit && !i ? 2 : i]; const q = new THREE.Mesh(groundRing({ x: p.x, z: p.z }, 0.01, r, 12, 40), m); q.rotation.x = -Math.PI / 2; q.position.set(p.x, y + 0.05 + i * 0.012, p.z);
       const uv = q.geometry.attributes.uv, c1 = Math.cos(turn), s1 = Math.sin(turn); for (let k = 0; k < uv.count; k++) { const u = uv.getX(k) - 0.5, v = uv.getY(k) - 0.5; uv.setXY(k, 0.5 + u * c1 - v * s1, 0.5 + u * s1 + v * c1); }
-      this.add(q, dur, (e, u) => { const t = u * dur; m.opacity = o * (i ? Math.max(0, 1 - u * 1.5) : u > 0.6 ? (1 - u) / 0.4 : 1) * Math.min(1, t / 0.05); }, true);
+      this.add(q, dur, (e, u) => { const t = u * dur; m.opacity = o * (i ? Math.max(0, 1 - t / (lit || dur / 1.5)) : u > 0.6 ? (1 - u) / 0.4 : 1) * Math.min(1, t / 0.05); }, true);
     });
   },
   // A burning rock comes down out of the sky, all of them on the same slant, and bursts where it lands (dur = s in the air, k = size)
@@ -47,17 +47,31 @@ Object.assign(Effects.prototype, {
   },
   // A crater: a sunken dark floor with a sharp glowing rim and broken slabs along it, cracks running through it; the light in it swells until it bursts after `wait` s
   crater(p, r, wait) {
-    const y = groundH(p.x, p.z), at = { x: p.x, z: p.z }, dur = wait + 1.5, lay = (ri, ro, m, up, n) => { const q = new THREE.Mesh(groundRing(at, ri, ro, n || 1, 72), m); q.rotation.x = -Math.PI / 2; q.position.set(p.x, y + up, p.z); return q; };
+    const y = groundH(p.x, p.z), at = { x: p.x, z: p.z }, dur = wait + 1.5, stay = wait + 3.8, lay = (ri, ro, m, up, n) => { const q = new THREE.Mesh(groundRing(at, ri, ro, n || 1, 72), m); q.rotation.x = -Math.PI / 2; q.position.set(p.x, y + up, p.z); return q; };
     const dm = this.mat(0x0b0705, 0, false), gm = this.mat(0xff9a30, 0), em = this.mat(0xffdc8a, 0), late = (t) => (t < wait ? 1 : Math.max(0, 1 - (t - wait) / 1.5)), pop = (t) => Math.min(1, t / 0.07);
     this.add(lay(0.01, r, dm, 0.035, 12), dur, (e, u) => { const t = u * dur; dm.opacity = 0.5 * pop(t) * late(t); }, true);
-    this.crack(p, r, 0xffa030, dur); this.crack(p, r * 0.97, 0xffd070, dur);
+    this.crack(p, r, 0xffa030, stay, wait + 1.3); this.crack(p, r * 0.97, 0xffd070, wait + 0.5, wait + 0.6); // (the broken floor stays a while after the burst, dark, its light going out)
     this.add(lay(0.01, r, gm, 0.055, 12), wait + 0.12, (e, u) => { gm.opacity = 0.05 + 0.26 * u * u; }, true); // (the warning: it gets brighter up to the burst)
     this.add(lay(r - 0.13, r, em, 0.09), dur, (e, u) => { const t = u * dur; em.opacity = (t < wait ? 0.75 + 0.25 * Math.sin(t * 30) : 0.9 * late(t)) * pop(t); }, true);
     if (!this._slabM) { this._slabM = [0x2b251e, 0x352e26, 0x211c17].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.95, flatShading: true })); this._slabG = new THREE.BoxGeometry(1, 1, 1); this._slabM.forEach(m => (m.userData.keep = true)); }
     const g = new THREE.Group(); for (let i = 0; i < 16; i++) { const a = i / 16 * TAU + rand(-0.12, 0.12), d = r * rand(0.93, 1.02), q = new THREE.Mesh(this._slabG, this._slabM[i % 3]), x = p.x + Math.sin(a) * d, z = p.z + Math.cos(a) * d; q.scale.set(rand(0.4, 0.75), 0.14, rand(0.3, 0.5)); q.rotation.set(-rand(0.35, 0.7), a, rand(-0.15, 0.15), 'YXZ'); q.position.set(x, groundH(x, z) + 0.08, z); q.castShadow = true; g.add(q); }
-    this.add(g, dur, (e, u) => { const t = u * dur; g.position.y = -0.35 * (1 - pop(t)) - (t > dur - 0.5 ? (t - dur + 0.5) * 0.8 : 0); }, true);
+    this.add(g, stay, (e, u) => { const t = u * stay; g.position.y = -0.35 * (1 - pop(t)) + (t > wait ? 0.12 * Math.exp(-(t - wait) * 7) : 0) - (t > stay - 0.6 ? (t - stay + 0.6) * 0.7 : 0); }, true);
     for (let i = 0; i < 12; i++) { const a = rand(0, TAU), d = r * rand(0.1, 0.6); this.particle(new V3(p.x + Math.sin(a) * d, y + 0.1, p.z + Math.cos(a) * d), new V3(Math.sin(a) * 1.5, rand(2, 4), Math.cos(a) * 1.5), pick([0x8d8272, 0xb8ab94, 0x6f6658]), rand(0.05, 0.11), 0.6, 12, false); }
     this.dust(p);
+  },
+  // Roaring Quake goes off: the waves of a quake, and a moment later the floor itself: light shoots up through the cracks round the fighter and slabs are thrown out (never on the fighter: you should see them kneel in it)
+  erupt(p, r) {
+    this.quake(p, r); const y = groundH(p.x, p.z), D = 0.09;
+    for (let i = 0; i < 12; i++) {
+      const a = i / 12 * TAU + rand(-0.2, 0.2), d = r * (i % 2 ? 0.82 : 0.5) * rand(0.92, 1.08), x = p.x + Math.sin(a) * d, z = p.z + Math.cos(a) * d, y0 = groundH(x, z), h = rand(1.7, 2.7) * (i % 2 ? 0.75 : 1), wait = D + (i % 2 ? 0.07 : 0), L = wait + 0.42;
+      const jm = this.wall(this.mat(i % 2 ? 0xff7a1c : 0xffa040, 0)), jet = new THREE.Mesh(this._jetG || (this._jetG = new THREE.CylinderGeometry(0.34, 0.13, 1, 10, 1, true)), jm); jet.rotation.set(Math.cos(a) * 0.3, 0, -Math.sin(a) * 0.3); jet.position.set(x, y0, z);
+      this.add(jet, L, (e, u) => { const t = (u * L - wait) / 0.42; jet.visible = t > 0; if (t <= 0) return; const s = h * (1 - Math.pow(1 - Math.min(1, t * 2.2), 3)); jet.scale.set(1 + t * 0.7, Math.max(0.01, s), 1 + t * 0.7); jet.position.y = y0 + s / 2; jm.opacity = 1 - t * t; });
+      if (!this._slabM) continue; // (the crater before it makes them)
+      const q = new THREE.Mesh(this._chunkG || (this._chunkG = new THREE.DodecahedronGeometry(0.6, 0)), this._slabM[i % 3]), v = new V3(Math.sin(a) * rand(0.8, 2), rand(4.2, 6.4), Math.cos(a) * rand(0.8, 2)), wx = rand(-9, 9), wz = rand(-9, 9), sz = rand(0.13, 0.27), T = D + v.y / 6.5 + 0.1; q.scale.set(sz * 1.3, sz * 0.65, sz); q.castShadow = true;
+      this.add(q, T + 0.25, (e, u) => { const t = u * (T + 0.25) - D; q.visible = t > 0; if (t <= 0) return; q.position.set(x + v.x * t, Math.max(y0 - 0.3, y0 + v.y * t - 6.5 * t * t), z + v.z * t); q.rotation.set(wx * t, a, wz * t); });
+    }
+    for (let i = 0; i < 7; i++) { const a = i / 7 * TAU + rand(-0.3, 0.3), d = r * rand(0.5, 0.85), m = this.puff(pick([0x8d8272, 0x9c917f, 0x6f6658]), 0, 'blast', false), up = rand(1.2, 2.2), s0 = rand(0.35, 0.6), gx = Math.sin(a), gz = Math.cos(a); m.position.set(p.x + gx * d, y + 0.2, p.z + gz * d);
+      this.add(m, 0.85, (e, u, dt) => { const t = Math.max(0, u - 0.1) / 0.9; m.position.x += gx * 0.7 * dt; m.position.z += gz * 0.7 * dt; m.position.y += up * (1 - t) * dt; m.scale.setScalar(s0 + 1.1 * t); m.material.opacity = 0.6 * Math.min(1, t * 9) * (1 - t); }); }
   },
   // Three waves that roll out to the real edge of the blow, over broken ground
   quake(p, r) {
@@ -70,12 +84,12 @@ Object.assign(Effects.prototype, {
     for (let i = 0; i < 9; i++) { const a = i / 9 * TAU + rand(-0.2, 0.2), d = r * rand(0.5, 0.9), q = new V3(p.x + Math.cos(a) * d, y, p.z + Math.sin(a) * d); q.y = groundH(q.x, q.z); for (let j = 0; j < 2; j++) this.particle(new V3(q.x, q.y + 0.1, q.z), new V3(rand(-0.6, 0.6), rand(3, 5), rand(-0.6, 0.6)), pick([0x8d8272, 0xb8ab94, 0x6f6658]), rand(0.07, 0.13), 0.7, 13, false); }
   },
   // The blade going round: a bright arc chasing itself at the real reach, `n` turns between t0 and t1 (seconds of the move, before its pace). pull = rings that close in
-  whirl(f, r, t0, t1, n, color, pull) {
+  whirl(f, r, t0, t1, n, color, pull, h) { // (h = how high the arc runs, for a weapon swung overhead; then without the ring on the ground)
     if (!f) return; const k = slowOf(f.wid, 'ability'), a0 = t0 / k, a1 = t1 / k, L = a1 + 0.22, g = new THREE.Group(), guest = Net.active && !Net.isHost; let my = null;
     if (!this._arc) { const c = document.createElement('canvas'); c.width = 256; c.height = 32; const x = c.getContext('2d'), l = x.createLinearGradient(0, 0, 256, 0); l.addColorStop(0, 'rgba(255,255,255,0)'); l.addColorStop(0.6, 'rgba(255,255,255,.3)'); l.addColorStop(0.9, 'rgba(255,255,255,.75)'); l.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = l; x.fillRect(0, 0, 256, 32); this._arc = new THREE.CanvasTexture(c); }
     const strip = (ri, ro, yy, len) => { const N = 40, pos = [], uv = [], ix = []; for (let i = 0; i <= N; i++) { const a = -len + len * i / N, s = Math.sin(a), c = Math.cos(a); pos.push(s * ri, yy, c * ri, s * ro, yy, c * ro); uv.push(i / N, 0, i / N, 1); if (i < N) { const q = i * 2; ix.push(q, q + 1, q + 2, q + 1, q + 3, q + 2); } } const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(ix); return geo; };
-    const ms = [[r * 0.5, r, 0.95, 4.2, color, 0.6], [r * 0.93, r, 0.96, 3.2, 0xffffff, 0.8]].map(([ri, ro, y, len, c, o]) => { const m = this.mat(c, o); m.map = this._arc; const q = new THREE.Mesh(strip(ri, ro, y, len), m); q.frustumCulled = false; g.add(q); return [m, o]; });
-    const em = this.mat(color, 0), edge = landMesh(f.pos, r - 0.1, r, em, 0.3, true), all = new THREE.Group(); all.add(g, edge);
+    const ms = [[r * 0.5, r, h || 0.95, 4.2, color, 0.6], [r * 0.93, r, (h || 0.95) + 0.01, 3.2, 0xffffff, 0.8]].map(([ri, ro, y, len, c, o]) => { const m = this.mat(c, o); m.map = this._arc; const q = new THREE.Mesh(strip(ri, ro, y, len), m); q.frustumCulled = false; g.add(q); return [m, o]; });
+    const em = this.mat(color, 0), edge = landMesh(f.pos, r - 0.1, r, em, 0.3, true), all = new THREE.Group(); all.add(g, edge); edge.visible = !h;
     const rings = pull ? [0, 1, 2].map(() => { const m = this.mat(color, 0), q = landMesh(f.pos, r * 0.93, r, m, 0.2, true); all.add(q); return [q, m]; }) : [];
     let end = null;
     this.add(all, L, (e, u) => {

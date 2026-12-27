@@ -61,7 +61,9 @@ const SPELL_HIT = { fire: 'hitFire', ice: 'hitIce', void: 'hitVoid' }, spellHit 
 const HIT_SOUND = { gsword: 'hitGreat', gaxe: 'hitGaxe', sns: 'hitSword', hatchet: 'hitAxe', spear: 'hitSpear', rapier: 'hitSpear', daggers: 'hitSpear', hammer: 'hitHammer', flail: 'hitHammer' };
 // Calamity Guard: nothing from in front gets through while it is up (as wide as a block)
 const guarded = (tgt, src) => tgt.has('brace') && !!tgt.act && tgt.act.kind === 'stance' && Math.abs(wrapAngle(yawTo(tgt.pos, src.pos) - tgt.yaw)) < Math.PI * 0.42;
-G.damage = (src, tgt, amt, o) => { const was = G.hitSrc; G.hitSrc = src; try { return strike(src, tgt, amt, o || {}); } finally { G.hitSrc = was; } };
+// (G.hitWhat: what this blow is, for the list you see when you fall: readfight.js)
+const whatHit = (src, o) => (G.curSkill && G.curSkill.id) || ((o.hard || o.heavy || (src && src.act && src.act.kind === 'heavy')) ? 'heavy' : 'light');
+G.damage = (src, tgt, amt, o) => { o = o || {}; const was = G.hitSrc, w = G.hitWhat; G.hitSrc = src; G.hitWhat = whatHit(src, o); try { return strike(src, tgt, amt, o); } finally { G.hitSrc = was; G.hitWhat = w; } };
 function strike(src, tgt, amt, o) {
   if (tgt.pylon) return hurtPylon(src, tgt, amt);
   if (!tgt.alive || !src || tgt.team === src.team || G.state !== 'fight') return false;
@@ -124,8 +126,9 @@ function strike(src, tgt, amt, o) {
   { const big = (amt >= 140 || o.stun || o.heavy) ? 1 : 0; mark = far | (big && !o.quiet ? HIT.BIG : 0) | (o.quiet ? HIT.QUIET : 0) | (crit ? HIT.CRIT : 0) | (tgt.hp <= 0 ? HIT.KILL : 0); Net.rec('hit', src, tgt, 0, big, mark); if (!o.quiet) jolt(src, tgt, false, big); }
   if (!o.quiet) Sfx3(tgt, o.kind === 'melee' ? HIT_SOUND[src.wid] || 'hit' : o.kind === 'magic' ? spellHit(src) : o.kind === 'ranged' ? (src.wid === 'musket' || src.wid === 'blunder' ? 'hitBullet' : src.wid === 'hatchet' || src.wid === 'spear' ? 'hitStick' : 'hitPierce') : 'hit', 0.85);
   if (!o.quiet && o.kind === 'melee' && (crit || o.heavy || amt >= 140)) Sfx3(tgt, 'hitCrunch', 0.75); // (you hear a big one)
+  { const g = o.kind === 'melee' && !o.quiet && src.act && src.act.glow && !src.act.sweeps && !src.act.sweep; if (g) { const c = tgt.chest(); G.fx.hitStar(c.addScaledVector(new V3(src.pos.x - c.x, 0, src.pos.z - c.z).normalize(), HIT_R), src.act.glow, big2(amt, o) ? 1.3 : 0.9); } } // (skills that do not strike along a path; the others: swing.js)
   if (src === G.player) { G.hitmarker(mark, tgt); G.playerTarget = tgt; G.playerTargetT = G.time; if (amt >= 140 || o.stun || o.heavy) G.hitStop = Math.max(G.hitStop, o.stun ? 0.09 : 0.06); else if (o.kind === 'melee') G.hitStop = Math.max(G.hitStop, 0.025); }
-  if (tgt === G.player) { G.shake = Math.min(1, G.shake + 0.3); G.hurtFlash(); }
+  if (tgt === G.player) { G.shake = Math.min(1, G.shake + 0.3); G.hurtFlash(src, dmg); }
   if (src.has('vanish')) delete src.st.vanish;
   if (tgt.has('defiant') && (o.kind === 'melee' || o.stagger) && !o.noStagger) tgt.gritHolds();
   if (!tgt.has('defiant')) {
@@ -178,7 +181,7 @@ G.dot = (src, tgt, amt, kind) => { if (tgt.pylon) return;
   if (!tgt.alive || G.state !== 'fight' || !src || tgt.has('tomb') || tgt.safeT > G.time || (tgt.untouchable && tgt.untouchable()) || guarded(tgt, src)) return;
   const dmg = Math.max(1, Math.round(amt * (tgt.has('defiant') ? 0.5 : 1) * (src.dmgMul || 1)));
   tgt.hp -= dmg; if (!tgt.boss) src.stats.dmg += dmg; tgt.hurtBy[src.id] = G.time; tgt.lastDmgT ??= G.time;
-  G.float(tgt, String(dmg), kind === 'burn' ? 'burn' : 'bleed', src);
+  { const w = G.hitWhat; G.hitWhat = kind || 'bleed'; G.float(tgt, String(dmg), kind === 'burn' ? 'burn' : 'bleed', src); G.hitWhat = w; }
   G.practiceHit(src, tgt, dmg);
   if (tgt.hp <= 0 && !Tree.lethal(tgt)) G.kill(tgt, src);
 };
@@ -206,10 +209,11 @@ G.giveUp = (f) => {
 function jolt(src, tgt, blocked, big) {
   if (!src || src === tgt || !tgt.pos) return;
   let x = tgt.pos.x - src.pos.x, z = tgt.pos.z - src.pos.z; const l = Math.hypot(x, z) || 1, s = Math.sin(tgt.yaw), c = Math.cos(tgt.yaw); x /= l; z /= l;
-  if (!blocked) tgt.jolt = { t: 0, f: x * s + z * c, s: x * c - z * s, a: (big ? 1 : 0.55) * (tgt.has('defiant') ? 0.3 : 1) };
+  if (!blocked) tgt.jolt = { t: big ? -0.055 : 0, f: x * s + z * c, s: x * c - z * s, a: (big ? 1 : 0.55) * (tgt.has('defiant') ? 0.3 : 1) };
   else if (l < 5 && src.act && MELEE[src.wid]) src.bounce = 1;
 }
 
+const big2 = (amt, o) => amt >= 140 || !!(o.stun || o.heavy || o.launch);
 // ---------- hitboxes ----------
 // Every fighter is a vertical capsule (a pill shape): radius 0.42, from ankles to the top of the head.
 // Knocked down, it is low and flat; mid-roll it is shorter.
@@ -397,7 +401,8 @@ G.firePatch = (owner, pos, r, dur, dps) => {
 // ================= UI helpers =================
 G.float = (f, text, cls, src) => {
   src = src || G.hitSrc || null; // (whose blow this word belongs to)
-  Net.rec('fl', f, text, cls, src || null);
+  const num = cls !== 'heal' && /^✦?\d+$/.test(text); if (num) Net.rec('fl', f, text, cls, src || null, f.human ? G.hitWhat || '' : ''); else Net.rec('fl', f, text, cls, src || null);
+  if (num && f === G.player) Recap.add(src, parseInt(text.replace('✦', ''), 10), G.hitWhat);
   if (!G.player || !Nums.mine(f, src) || !Opt.shows(f, text, cls)) return; // (other people's fights show no numbers: hitfeel.js)
   if (text === 'EXHAUSTED' && f !== G.player) return; // a friend's own warning
   Nums.add(f, text, cls);
@@ -418,12 +423,13 @@ function paintBlood() {
     g.restore();
   }
 }
-G.hurtFlash = () => { Again.go($('hurt'), 'on', 0.5); };
+G.hurtFlash = (src, dmg) => { Again.go($('hurt'), 'on', 0.5); Sting.hit(src, dmg || 80); };
 G.feed = (src, tgt) => {
   Net.rec('feed', src || null, tgt);
   const el = document.createElement('div'); el.className = 'feedItem';
   const sn = src ? `<span style="color:${cssOf(src)}">${src.name}</span> ${src.beast ? '' : wIc(src.wid)}` : '';
   el.innerHTML = `${sn} ☠ <span style="color:${cssOf(tgt)}">${tgt.name}</span>`;
+  if (tgt === G.player) Recap.show(src);
   $('feed').prepend(el); setTimeout(() => el.remove(), 6000);
 };
 let msgTimer = 0;
@@ -711,7 +717,7 @@ function clearArena() {
   for (const p of G.projectiles) dropMesh(p.mesh);
   for (const h of G.hazards) dropMesh(h.mesh);
   G.projectiles = []; G.hazards = []; G.timers = []; G.fx.clear();
-  Nums.clear(); IceBars.clear();
+  Nums.clear(); IceBars.clear(); Sting.clear(); Catches.clear(); Recap.clear();
 }
 function startRound() {
   if (Net.q) Net.seatWaiting();
@@ -1227,7 +1233,7 @@ function buildSlots() {
   for (const k of ['q', 'r', 'f']) {
     const ab = f.kit[f.wid][k];
     const s = document.createElement('div'); s.className = 'slot'; s.id = 'slot_' + k; s.style.setProperty('--w', W.color || '#a08050');
-    s.innerHTML = `<div class="sIcon">${ab.icon}</div><div class="sKey">${Keys.label('Key' + k.toUpperCase())}</div><div class="sCd"></div><div class="sCdT"></div>${usesOf(f, ab) > 1 ? '<div class="sCount"></div>' : ''}<div class="tip"><b>${ab.name}</b>${ab.mana ? ` · ${ab.mana} mana` : ''} · ${ab.cd}s<br>${ab.desc}</div>`;
+    s.innerHTML = `<div class="sIcon">${ab.icon}</div><div class="sKey">${Keys.label('Key' + k.toUpperCase())}</div><div class="sCd"></div><div class="sCdT"></div><div class="sUp"></div>${usesOf(f, ab) > 1 ? '<div class="sCount"></div>' : ''}<div class="tip"><b>${ab.name}</b>${ab.mana ? ` · ${ab.mana} mana` : ''} · ${ab.cd}s<br>${ab.desc}</div>`;
     slots.appendChild(s);
   }
   const pot = document.createElement('div'); pot.className = 'slot pot'; pot.id = 'slot_e';
@@ -1278,7 +1284,7 @@ function updateHud(dt) {
     s.querySelector('.sCd').style.height = (cd / ab.cd * 100) + '%';
     s.querySelector('.sCdT').textContent = cd > 0 ? (cd < 1 ? cd.toFixed(1) : Math.ceil(cd)) : '';
     s.classList.toggle('nomana', lacksMana(f, ab));
-    s.classList.toggle('ready', cd <= 0); s.classList.toggle('queued', f.lineKeys().includes(k)); s.classList.toggle('loaded', !!(ab.loads && f.has(ab.loads)));
+    if (cd > 0) s._cd = true; else if (s._cd) { s._cd = false; Again.go(s, 'back', 0.65); } s.classList.toggle('ready', cd <= 0); s.classList.toggle('queued', f.lineKeys().includes(k)); s.classList.toggle('loaded', !!(ab.loads && f.has(ab.loads)));
     const fu = ab.follow && f.has('fu_' + k) && !(ab.follow.wait && f.act && f.act.t < ab.follow.wait); const lit = !!fu || bladeOut(f, ab); if (s._fu !== lit) { s._fu = lit; s.classList.toggle('follow', lit); /* (lit up: press it again) */ s.querySelector('.sIcon').innerHTML = fu ? ab.follow.icon : ab.icon; }
     if (fu) { s.querySelector('.sCdT').textContent = ''; s.querySelector('.sCd').style.height = '0%'; }
     s.classList.toggle('cool', cd > 0 && !fu);
@@ -1288,7 +1294,7 @@ function updateHud(dt) {
   ps.querySelector('.sCdT').textContent = f.potionCd > 0 ? Math.ceil(f.potionCd) : '';
   ps.querySelector('.sCount').textContent = f.potions;
   ps.classList.toggle('drinking', !!f.healing);
-  const ow = f.wids[1 - f.wi]; if (ow) for (const k of ['q', 'r', 'f']) { const el = $('alt_' + k), c = f.cdsBy[ow][k]; if (!el) continue; const x = c > 0 ? String(Math.ceil(c)) : ''; if (el._x !== x) { el._x = x; el.lastChild.textContent = x; el.classList.toggle('cool', c > 0); } }
+  const ow = f.wids[1 - f.wi]; if (ow) for (const k of ['q', 'r', 'f']) { const el = $('alt_' + k), c = f.cdsBy[ow][k]; if (!el) continue; const x = c > 0 ? String(Math.ceil(c)) : ''; if (el._x !== x) { el._x = x; el.lastChild.textContent = x; el.classList.toggle('cool', c > 0); if (c > 0) el._cd = true; else if (el._cd) { el._cd = false; Again.go(el, 'back', 0.65); } } }
   ps.classList.toggle('empty', f.potions <= 0); ps.classList.toggle('cool', f.potionCd > 0);
   // charge bar
   const ch = $('charge');
@@ -1334,7 +1340,7 @@ function updateHud(dt) {
     if (el._w !== e.wid) { el._w = e.wid; el.querySelector('.plIcon').innerHTML = wIc(e.wid) + e.wids.filter(w => w !== e.wid).map(w => wIc(w, 'sm')).join(''); } // the weapon in hand, and small: the other one it carries
   }
   if (G.swapPopT > 0) { G.swapPopT -= dt; placeSwapPop(); }
-  Nums.update(dt); IceBars.update();
+  Nums.update(dt); IceBars.update(); Sting.update(dt); Catches.update(dt); Recap.update(dt); if (QuickArm.on) QuickArm.tick(dt);
   hudSlow -= dt; if (hudSlow > 0) return; hudSlow = 0.1;
   for (const e of G.fighters) {
     if (G.war) break; if (e.gone || e.boss) continue; const r = $('tm_' + e.id);
@@ -1467,7 +1473,7 @@ function updateProjectiles(dt) {
         // the whole path flown this frame is tested, so a fast projectile can't skip through someone
         if (G.segCapsule(prev, p.pos, G.capsule(e), p.o.radius * 0.8)) {
           p.hit.add(e); if (p.o.trap) { if (G.trapHit(p, e)) { dead = true; break; } continue; }
-          { const hd = headHit(prev, p, e); if (hd) G.float(e, 'HEADSHOT', 'crit', p.owner); const did = G.damage(p.owner, e, hd ? Math.round(p.o.dmg * 1.3) : p.o.dmg, hd ? Object.assign({}, p.o.opts, { head: true }) : p.o.opts || {}); if (did && p.o.onHit) p.o.onHit(e); }
+          { const hd = headHit(prev, p, e); if (hd) G.float(e, 'HEADSHOT', 'crit', p.owner); const did = G.damage(p.owner, e, hd ? Math.round(p.o.dmg * 1.3) : p.o.dmg, hd ? Object.assign({}, p.o.opts, { head: true }) : p.o.opts || {}); if (did && !(e.blockHit > 0.99) && (THROWN[p.o.model] || p.o.model === 'javelin')) G.fx.hitStar(p.pos, THROWN[p.o.model] ? THROWN[p.o.model].streak : 0xffe9b0, 0.95); if (did && p.o.onHit) p.o.onHit(e); }
           if (p.o.stick) { p.stuck = { on: e, ang: yawTo(e.pos, prev) - e.yaw }; p.life = p.o.stick; p.vel.set(0, 0, 0); Sfx3At(p.pos, 'trapSet'); break; }
           if (e.pylon && p.o.back) { p.held = true; break; } // (the pylon is solid: the orb sticks to it like to a wall)
           if (!p.o.pierce || e.pylon) { dead = true; break; }

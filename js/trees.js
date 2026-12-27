@@ -55,7 +55,7 @@ function plantSword(f, o) {
   f.addStatus('planted', real(PLANT.burst) + 0.1);
   f.startAct({ kind: 'ability', grit: true, dur: PLANT.dur, anim: 'plant', moveMul: 0, lockFace: true, range: o.r, tail: { from: PLANT.burst + 0.16, mul: 0.6 }, events: [
     { at: PLANT.stab, fn: () => { at.copy(f.pos); G.fx.crater(at, o.r, real(PLANT.burst - PLANT.stab)); Sfx3(f, 'block'); G.shakeAt(f, 0.15); } },
-    { at: PLANT.burst, fn: () => { G.fx.quake(at, o.r); Sfx3(f, 'slam'); G.shakeAt(f, 0.3); G.aoe(f, at, o.r, o.dmg, Object.assign({ kind: 'melee' }, o.opts)); o.after(); } }] });
+    { at: PLANT.burst, fn: () => { G.fx.erupt(at, o.r); Sfx3(f, 'slam'); G.shakeAt(f, 0.42); G.aoe(f, at, o.r, o.dmg, Object.assign({ kind: 'melee' }, o.opts)); o.after(); } }] });
   return true;
 }
 // ================= new skills =================

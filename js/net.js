@@ -59,7 +59,7 @@ const Net = (() => {
     evs.push([type, ...args.map(enc)]);
   };
   // every visual effect call made on the host is repeated on friends' screens (only the outer call: an explosion's own sparks come with it)
-  const FXN = ['particle', 'burst', 'slash', 'cone', 'ring', 'explosion', 'tracer', 'shot', 'tell', 'gritHit', 'telegraph', 'pillar', 'flame', 'smoke', 'dust', 'heal', 'zone', 'spike', 'blizzard', 'tether', 'rift', 'howl', 'crack', 'rocks', 'quake', 'crater', 'whirl', 'vortex', 'gravPuck', 'gravBall', 'gravPop', 'reap', 'chain', 'shards', 'healPool', 'pylonHit', 'iceCrust', 'megaSpike', 'hail', 'meteor', 'gale'];
+  const FXN = ['particle', 'burst', 'slash', 'cone', 'ring', 'explosion', 'tracer', 'shot', 'tell', 'gritHit', 'telegraph', 'pillar', 'flame', 'smoke', 'dust', 'heal', 'zone', 'spike', 'blizzard', 'tether', 'rift', 'howl', 'crack', 'rocks', 'quake', 'crater', 'erupt', 'hitStar', 'whirl', 'vortex', 'gravPuck', 'gravBall', 'gravPop', 'reap', 'chain', 'shards', 'healPool', 'pylonHit', 'iceCrust', 'megaSpike', 'hail', 'meteor', 'gale'];
   let depth = 0;
   for (const m of FXN) {
     const orig = Effects.prototype[m]; if (!orig) continue;
@@ -507,7 +507,7 @@ const Net = (() => {
     for (const p of cProj.values()) dropMesh(p.mesh);
     for (const h of cHaz.values()) dropMesh(h.mesh);
     cProj.clear(); cHaz.clear(); G.fx.clear();
-    Nums.clear(); IceBars.clear();
+    Nums.clear(); IceBars.clear(); Sting.clear(); Catches.clear(); Recap.clear();
     pending = [];
   }
   function fromHost(m) {
@@ -665,18 +665,18 @@ const Net = (() => {
       }
       case 'snd': if (a[2] && Cry.names.has(a[0])) for (const f of G.fighters) if (d2(f.pos, a[2]) < 0.8) f._gruntT = G.time; if (a[2] && me && me._ownRoll && /^roll/.test(a[0]) && d2(me.pos, a[2]) < 3) break; if (a[2]) sfxPlay.call(Sfx, a[0], a[1], a[2]); break; // (your own roll was heard as you pressed)
       case 'fl': {
-        const [f, text, cls0, src] = a; if (!f) return;
+        const [f, text, cls0, src, what] = a; if (!f) return;
         let cls = cls0;
         if (cls === 'mine' || cls === 'taken' || cls === 'other') cls = src === me ? 'mine' : f === me ? 'taken' : 'other';
-        G.float(f, text, cls, src);
+        G.hitWhat = typeof what === 'string' ? what : ''; G.float(f, text, cls, src); G.hitWhat = '';
         break;
       }
       case 'hit': {
         const [src, tgt, blocked, big, mark = 0] = a; if (!tgt || (tgt === me && Fair.unheard(me))) return; jolt(src, tgt, blocked, big);
-        tgt.flash = 1; if (blocked) tgt.blockHit = 1; tgt.lastDmgT = G.time; if (src && src.act && src.act.kind !== 'ability' && MELEE[src.wid]) src._bite = 0.04; // the blade bites on a friend's screen too
+        tgt.flash = 1; if (blocked) tgt.blockHit = 1; tgt.lastDmgT = G.time; if (src && src.act && MELEE[src.wid] && (src.act.kind !== 'ability' || src._blow)) src._bite = big && src.act.kind !== 'light' ? 0.07 : 0.04; // the blade bites on a friend's screen too
         if (src && !blocked && !(mark & HIT.QUIET)) Oomph.hit(src, tgt, big);
         if (src === me) { G.hitmarker(mark, tgt); G.playerTarget = tgt; G.playerTargetT = G.time; }
-        if (tgt === me) { G.shake = Math.min(1, G.shake + (blocked ? 0.1 : 0.3)); if (blocked !== 2) G.hurtFlash(); }
+        if (tgt === me) { G.shake = Math.min(1, G.shake + (blocked ? 0.1 : 0.3)); if (blocked !== 2) G.hurtFlash(src, big ? 200 : 90); }
         break;
       }
       case 'feed': {
@@ -904,6 +904,7 @@ const Net = (() => {
   function sendSeat(f) { const i = G.fighters.indexOf(f); for (const fr of friends) if (fr.f && fr.live && fr.conn.open) fr.conn.send({ t: 'seat', i, r: rosterOf(fr, f), p: [r2(f.pos.x), r2(f.pos.y), r2(f.pos.z), r2(f.yaw)] }); }
   function sendRanks() { friends.filter(fr => fr.live).forEach((fr, r) => { if (fr.conn.open) fr.conn.send({ t: 'rank', r }); }); }
   function say(x) { G.msg('', x, 2); for (const fr of friends) if (fr.live && fr.conn.open) fr.conn.send({ t: 'say', x }); }
+  N.reseat = (i, f) => { flush(); replaceFighter(i, f, true); sendSeat(f); }; // (quickarm.js: the test server only)
   function sitDown(i, f, keep) { flush(); replaceFighter(i, f, keep); const s = G.map.spawns(campOf(f.team), Math.floor(Math.random() * 10)); f.reset(s.p, s.yaw); f.safeT = G.time + WAR.safe; }
   function botSeat(i, bot = !emptyWar()) {
     if (!bot) { const f = vacant(G.fighters[i].team); sitDown(i, f); sendSeat(f); return; }

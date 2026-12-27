@@ -30,13 +30,13 @@ function meleeAct(f, o) {
 // hit = seconds until the blade passes straight ahead, next = until the next attack can start, both in real seconds. The heavier the weapon, the longer; and since a blow takes about twice as long as before, it hurts more (about 30 %: bot duels against the ranged weapons, dev/duel.code). cut = how quick the blade itself is (it did not change).
 const MLIGHT = {
   hatchet: { cut: 0.06, base: { lunge: 0.9, range: 2.4, arc: 100, moveMul: 0.5 }, s: [
-    { dmg: 104, anim: 'slash', hit: 0.33, next: 0.75 }, { dmg: 104, anim: 'slash2', hit: 0.33, next: 0.79 }, { dmg: 112, anim: 'slash', hit: 0.33, next: 0.81 }, { dmg: 142, anim: 'chop', hit: 0.37, next: 1.07 }] },
+    { dmg: 104, anim: 'haA', hit: 0.33, next: 0.75 }, { dmg: 104, anim: 'haB', hit: 0.33, next: 0.79 }, { dmg: 112, anim: 'haC', hit: 0.33, next: 0.81 }, { dmg: 142, anim: 'haD', hit: 0.37, next: 1.07 }] },
   sns: { cut: 0.077, base: { range: 2.6, arc: 110 }, s: [
     { dmg: 126, anim: 'slash', hit: 0.33, next: 0.79, lunge: 1.1 }, { dmg: 132, anim: 'slash2', hit: 0.33, next: 0.81, lunge: 1.1 }, { dmg: 168, anim: 'chop', hit: 0.38, next: 1.07, lunge: 1.8 }] },
-  spear: { cut: 0.088, base: { anim: 'poke', range: 3.7, arc: 40, lunge: 0.6 }, s: [
-    { dmg: 130, hit: 0.34, next: 0.81 }, { dmg: 130, hit: 0.34, next: 0.83 }, { dmg: 176, hit: 0.39, next: 1.09, lunge: 1.5 }] },
+  spear: { cut: 0.088, base: { range: 3.7, arc: 40, lunge: 0.6 }, s: [
+    { dmg: 130, anim: 'spA', hit: 0.34, next: 0.81 }, { dmg: 130, anim: 'spB', hit: 0.34, next: 0.83 }, { dmg: 176, anim: 'spC', hit: 0.39, next: 1.09, lunge: 1.5 }] },
   gsword: { cut: 0.088, base: { lunge: 1, range: 3.2, arc: 120 }, s: [
-    { dmg: 136, anim: 'sweep', hit: 0.39, next: 0.93 }, { dmg: 142, anim: 'sweep2', hit: 0.39, next: 0.95 }, { dmg: 184, anim: 'chop', hit: 0.44, next: 1.19, lunge: 1.6 }] },
+    { dmg: 136, anim: 'gsA', hit: 0.39, next: 0.93 }, { dmg: 142, anim: 'gsB', hit: 0.39, next: 0.95 }, { dmg: 184, anim: 'gsC', hit: 0.44, next: 1.19, lunge: 1.6 }] },
   gaxe: { cut: 0.093, base: { lunge: 1.2, range: 3.1, arc: 140 }, s: [
     { dmg: 138, anim: 'sweep', hit: 0.42, next: 1.0 }, { dmg: 144, anim: 'sweep2', hit: 0.42, next: 1.02 }, { dmg: 180, anim: 'chop', hit: 0.47, next: 1.25, lunge: 1.6 }] },
   hammer: { cut: 0.1, base: { range: 3.0, arc: 100, lunge: 1 }, s: [

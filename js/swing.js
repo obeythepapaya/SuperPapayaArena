@@ -14,9 +14,18 @@ const SWINGS = {
   poke: { w: [-0.28, 1.16, -0.3, 0.05, 0.02, 0, -0.55, -0.04], s: [[-0.24, 1.2, 0.05, 0.03, 0.02, 0, -0.2, 0.08], [-0.16, 1.24, 0.5, 0, 0.01, 0, 0.35, 0.2], [-0.12, 1.25, 0.72, 0, 0, 0, 0.55, 0.26], [-0.13, 1.25, 0.66, 0, 0, 0, 0.5, 0.24]] },
   rise: { w: [-0.34, 0.92, 0.02, -0.75, -0.7, 0, -0.55, 0.3], s: [[-0.24, 1.02, 0.36, -0.35, -0.35, 0, -0.25, 0.24], [-0.1, 1.3, 0.5, 0, 0.3, 0, 0.1, 0.08], [-0.02, 1.62, 0.38, 0.2, 1.1, 0, 0.35, -0.08], [0.02, 1.8, 0.16, 0.3, 1.75, 0, 0.45, -0.14]] },
   // the greatsword's uppercut: scooped up off the ground in one line straight ahead, ending high over the head
-  upper: { w: [-0.24, 0.94, 0.1, -0.22, -0.95, 0, -0.35, 0.36], s: [[-0.16, 1.0, 0.38, -0.08, -0.6, 0, -0.18, 0.3], [-0.08, 1.24, 0.54, 0, 0.12, 0, 0.02, 0.12], [-0.03, 1.6, 0.42, 0.02, 1.0, 0, 0.12, -0.1], [0, 1.86, 0.18, 0.04, 1.75, 0, 0.18, -0.2]] },
+  upper: { w: [-0.24, 0.94, 0.1, -0.22, -0.95, 0, -0.35, 0.36], s: [[-0.16, 1.0, 0.38, -0.08, -0.6, 0, -0.18, 0.3], [-0.08, 1.24, 0.54, 0, 0.12, 0, 0.02, 0.12], [-0.03, 1.6, 0.42, 0.02, 1.0, 0, 0.12, -0.1], [0, 1.86, 0.18, 0.04, 1.75, 0, 0.18, -0.2]],
+    f: [-0.24, 1.62, 0.05, -0.2, 2.58, 0, -0.4, -0.02] }, // (f = the finish: its own weight carries the blade on over the shoulder, from where Skyfall comes down)
   // a diagonal blow with both hands: from high over the right shoulder down to the left knee
   cleave: { w: [-0.3, 1.76, 0, -0.9, 1.75, 0, -0.55, -0.12], s: [[-0.24, 1.72, 0.28, -0.6, 0.95, 0, -0.3, 0.06], [-0.1, 1.36, 0.48, 0, 0.05, 0, 0.08, 0.22], [0.1, 1.08, 0.42, 0.7, -0.5, 0, 0.45, 0.32], [0.16, 1.0, 0.28, 1.15, -0.62, 0, 0.6, 0.34]] },
+  // the greatsword's three light attacks, with the whole body (user, 2026-12-27; bodyswing.js): from high behind the right shoulder through to low on the left; back up from there to the right; and straight down from overhead
+  gsA: { w: [-0.36, 1.42, -0.04, -2.2, 0.62, 0, -1.3, -0.02], s: [[-0.3, 1.34, 0.34, -1.1, 0.25, 0, -0.6, 0.1], [-0.04, 1.18, 0.48, 0, -0.04, 0, 0.15, 0.2], [0.22, 1.06, 0.42, 1.1, -0.2, 0, 0.75, 0.26], [0.36, 1.04, 0.24, 1.95, -0.16, 0, 1.1, 0.24]] },
+  gsB: { w: [0.3, 1.06, 0.16, 2.1, -0.12, 0, 1.15, 0.22], s: [[0.14, 1.1, 0.4, 1.05, -0.08, 0, 0.55, 0.2], [-0.08, 1.24, 0.48, 0, 0.02, 0, -0.1, 0.13], [-0.28, 1.38, 0.34, -1.1, 0.18, 0, -0.75, 0.05], [-0.36, 1.48, 0.06, -1.95, 0.4, 0, -1.15, -0.03]] },
+  gsC: { w: [-0.12, 1.84, -0.08, -0.14, 2.4, 0, -0.55, -0.26], s: [[-0.11, 1.88, 0.24, -0.1, 1.45, 0, -0.25, -0.04], [-0.07, 1.48, 0.5, 0, 0.36, 0, 0.08, 0.28], [-0.03, 1.12, 0.5, 0.05, -0.42, 0, 0.3, 0.46], [-0.01, 1.0, 0.42, 0.08, -0.6, 0, 0.36, 0.52]] },
+  // the spear's three thrusts, with the whole body (user, 2026-12-27; bodyswing.js): from the back hip; from the shoulder, a little downward; and a deep lunge with everything behind it
+  spA: { w: [-0.28, 1.14, -0.32, 0.05, 0.03, 0, -0.95, -0.02], s: [[-0.24, 1.19, 0.05, 0.03, 0.02, 0, -0.35, 0.1], [-0.16, 1.24, 0.5, 0, 0.01, 0, 0.42, 0.24], [-0.12, 1.25, 0.72, 0, 0, 0, 0.8, 0.32], [-0.13, 1.25, 0.66, 0, 0, 0, 0.74, 0.3]] },
+  spB: { w: [-0.3, 1.42, -0.24, 0.1, -0.08, 0, -0.9, -0.08], s: [[-0.26, 1.41, 0.05, 0.05, -0.05, 0, -0.35, 0.06], [-0.18, 1.35, 0.5, 0, -0.03, 0, 0.4, 0.22], [-0.13, 1.29, 0.72, 0, -0.04, 0, 0.78, 0.36], [-0.14, 1.27, 0.66, 0, -0.05, 0, 0.72, 0.34]] },
+  spC: { w: [-0.3, 1.04, -0.38, 0.05, 0.05, 0, -1.1, 0.04], s: [[-0.24, 1.1, 0.04, 0.03, 0.04, 0, -0.4, 0.16], [-0.16, 1.18, 0.52, 0, 0.03, 0, 0.5, 0.32], [-0.11, 1.21, 0.75, 0, 0.02, 0, 0.92, 0.44], [-0.12, 1.21, 0.69, 0, 0.02, 0, 0.86, 0.42]] },
   // reaching out with the axe at full arm's length, then raking it back past the hip
   reap: { w: [-0.3, 1.12, -0.16, 0.16, 0.2, 0, -0.5, 0.1], s: [[-0.22, 0.98, 0.34, 0.08, -0.22, 0, -0.1, 0.34], [-0.1, 0.8, 0.74, 0, -0.27, 0, 0.42, 0.5], [-0.18, 0.84, 0.4, -0.04, -0.36, 0, 0.05, 0.3], [-0.3, 0.96, -0.02, -0.1, -0.36, 0, -0.42, 0.06]] },
   // a slap shot: drawn back behind the shoulder, the head skims the ground in front of the feet and flies up on the other side
@@ -25,6 +34,11 @@ const SWINGS = {
   rise1: { w: [-0.48, 0.96, -0.02, -0.7, -0.75, 0, -0.55, 0.28], s: [[-0.38, 1.06, 0.34, -0.32, -0.35, 0, -0.25, 0.22], [-0.2, 1.36, 0.54, 0, 0.3, 0, 0.15, 0.08], [-0.1, 1.68, 0.42, 0.2, 1.1, 0, 0.4, -0.06], [-0.08, 1.86, 0.18, 0.3, 1.8, 0, 0.5, -0.12]] },
   slash: { w: [-0.46, 1.72, -0.06, -1.5, 1.15, 0, -0.6, -0.04], s: [[-0.4, 1.58, 0.28, -0.9, 0.6, 0, -0.3, 0.06], [-0.1, 1.3, 0.52, 0, 0, 0, 0.15, 0.16], [0.16, 1.1, 0.42, 1.1, -0.42, 0, 0.5, 0.16], [0.24, 1.04, 0.24, 1.8, -0.5, 0, 0.65, 0.1]] },
   slash2: { w: [0.2, 1.46, 0.22, 2.2, 0.3, 0, 0.65, 0], s: [[0.08, 1.42, 0.42, 1.2, 0.12, 0, 0.35, 0.06], [-0.18, 1.34, 0.54, 0, 0, 0, -0.05, 0.12], [-0.44, 1.3, 0.36, -1.1, 0, 0, -0.45, 0.08], [-0.54, 1.28, 0.14, -1.8, 0.1, 0, -0.6, 0.03]] },
+  // the hatchet's four light attacks, with the whole body (user, 2026-12-27; bodyswing.js): down across from high behind the right shoulder to the left hip; backhand up again from there; flat and low through the middle; and down from overhead, the chest going after it
+  haA: { w: [-0.5, 1.74, -0.16, -1.9, 1.2, 0, -1.0, -0.08], s: [[-0.42, 1.6, 0.26, -1.0, 0.62, 0, -0.5, 0.08], [-0.1, 1.29, 0.54, 0, 0, 0, 0.2, 0.24], [0.18, 1.04, 0.42, 1.15, -0.48, 0, 0.75, 0.3], [0.28, 0.96, 0.18, 1.95, -0.58, 0, 1.05, 0.28]] },
+  haB: { w: [0.26, 1.02, 0.16, 2.2, -0.35, 0, 1.05, 0.24], s: [[0.12, 1.1, 0.42, 1.15, -0.2, 0, 0.55, 0.2], [-0.18, 1.32, 0.55, 0, 0.02, 0, -0.1, 0.12], [-0.46, 1.5, 0.34, -1.15, 0.33, 0, -0.7, 0.02], [-0.56, 1.58, 0.04, -1.95, 0.55, 0, -1.05, -0.06]] },
+  haC: { w: [-0.54, 1.38, -0.16, -2.0, 0.35, 0, -1.05, 0.04], s: [[-0.44, 1.28, 0.28, -1.05, 0.15, 0, -0.5, 0.14], [-0.1, 1.18, 0.55, 0, -0.03, 0, 0.2, 0.26], [0.2, 1.1, 0.42, 1.15, -0.14, 0, 0.75, 0.28], [0.3, 1.12, 0.16, 1.95, -0.05, 0, 1.05, 0.22]] },
+  haD: { w: [-0.36, 1.9, -0.2, -0.2, 2.5, 0, -0.7, -0.24], s: [[-0.32, 1.92, 0.16, -0.14, 1.5, 0, -0.35, 0], [-0.22, 1.52, 0.51, 0, 0.4, 0, 0.15, 0.28], [-0.14, 1.08, 0.52, 0.06, -0.48, 0, 0.45, 0.46], [-0.1, 0.96, 0.42, 0.1, -0.7, 0, 0.52, 0.5]] },
   chop1: { w: [-0.36, 1.84, -0.14, -0.2, 2.3, 0, -0.5, -0.12], s: [[-0.32, 1.88, 0.16, -0.14, 1.5, 0, -0.25, 0.02], [-0.22, 1.52, 0.5, 0, 0.42, 0, 0.1, 0.2], [-0.14, 1.14, 0.5, 0.06, -0.45, 0, 0.35, 0.34], [-0.1, 1.04, 0.42, 0.1, -0.7, 0, 0.4, 0.36]] },
   // the hatchet's windmill: down past the knee, round behind the back, over the top and down in front, one full turn for every hit (pitch runs on past a full circle)
   mill: { w: [-0.4, 1.78, -0.16, -0.12, -3.98, 0, -0.5, -0.14], s: [[-0.32, 1.9, 0.16, -0.08, -4.78, 0, -0.25, 0.02], [-0.22, 1.52, 0.5, 0, -5.86, 0, 0.1, 0.2], [-0.16, 1.12, 0.5, 0.04, -6.75, 0, 0.35, 0.34], [-0.16, 0.98, 0.38, 0.06, -7.25, 0, 0.42, 0.38]] },
@@ -49,7 +63,7 @@ const MELEE = {
 };
 const bladeR = (f, more = 0) => ((MELEE[f.wid] ? MELEE[f.wid].reach : 1.8) + more) / MELEE_REACH; // the same reach for G.melee and fx.slash (which add the bonus themselves)
 // The path a move uses with this weapon, or null (a move with its own old-style animation: casts, shots, dagger stabs)
-const SWING_SEQ = { lungeswipe: ['poke', 'sweep'] }; // (moves made of different swings)
+const SWING_SEQ = { lungeswipe: ['poke', 'sweep'], pokes: ['spA', 'spB', 'spC', 'spB'] }; // (moves made of different swings)
 function swingName(wid, anim) {
   const m = MELEE[wid]; if (!m) return null; if (SWING_SEQ[anim]) anim = SWING_SEQ[anim][0];
   if (anim === 'chop' && !m.two) return 'chop1';
@@ -70,7 +84,7 @@ function swingSeg(a, t) {
   const bnd = (k) => (k <= 0 ? 0 : k >= nh ? a.dur : ev[k - 1].at + (ev[k].at - ev[k - 1].at) * 0.4);
   let i = 0; while (i < nh - 1 && t >= bnd(i + 1)) i++;
   const s0 = bnd(i), s1 = Math.max(s0 + 0.01, bnd(i + 1));
-  let anim = a.anim === 'pokes' ? 'poke' : a.anim;
+  let anim = a.anim;
   if (SWING_SEQ[anim]) anim = SWING_SEQ[anim][i] || anim; else if (i % 2 === 1) anim = SWING_ALT[anim] || anim;
   return { i, anim, t: t - s0, at: ev[i].at - s0, dur: s1 - s0 };
 }
@@ -97,6 +111,7 @@ function swingPose(name, t, at, dur, from, rest, out, hard, cut) {
     if (Math.abs(SWINGS[name].w[3] - from[3]) > 1.2) out[4] += Math.sin(Math.PI * Math.min(1, k * 1.4)) * 0.6; // a big turn goes up over the shoulder, not across the front
     return out; }
   if (t <= s1) return strikePose(name, (t - s0) / (s1 - s0), out);
+  if (SWINGS[name].f) { const F = SWINGS[name].f, u = clamp((t - s1) / Math.max(0.05, dur - s1), 0, 1); if (u < 0.45) { const q = 1 - u / 0.45; poseMix(SWINGS[name].s[3], F, 1 - q * q, out); return out; } const q = clamp((u - 0.58) / 0.42, 0, 1); return poseMix(F, rest, q * q * (3 - 2 * q), out); }
   let k = clamp((t - s1) / Math.max(0.05, dur - s1), 0, 1); const hang = hard ? 0.42 : cut ? 0.36 : 0.25; k = clamp((k - hang) / (1 - hang), 0, 1); // hangs in the follow-through a moment
   return poseMix(SWINGS[name].s[3], rest, k * k * (3 - 2 * k), out);
 }
@@ -175,7 +190,7 @@ function sweepOne(f, a, sw, t0, t1) {
   const [s0, s1] = swingWindow(sw.at, sw.cut), from = Math.max(t0, s0), to = Math.min(t1, s1);
   if (to < from || t0 > s1 || t1 < s0) return;
   const n = Math.max(1, Math.ceil((to - from) / 0.004)), reach = sw.reach || MELEE[f.wid].reach;
-  const pad = name === 'sweep' || name === 'sweep2' || name === 'slash' || name === 'slash2' ? 0.08 : 0.15; // narrow moves get a bit more
+  const pad = name === 'sweep' || name === 'sweep2' || name === 'gsA' || name === 'gsB' || name === 'slash' || name === 'slash2' || name === 'haA' || name === 'haB' || name === 'haC' ? 0.08 : 0.15; // narrow moves get a bit more
   const near = G.targets(f).filter(e => !sw.hit.has(e) && d2(e.pos, f.pos) < reach + 1.6);
   for (let i = 0; i <= n && near.length; i++) {
     const t = from + (to - from) * i / n, k = t1 > t0 ? clamp((t - t0) / (t1 - t0), 0, 1) : 1;
@@ -193,8 +208,9 @@ function sweepOne(f, a, sw, t0, t1) {
       const blocked = e.blocking, spot = _bc.clone();
       if (G.damage(f, e, sw.dmg, sw.opts)) {
         G.fx.burst(spot, blocked ? 0xfff2c0 : 0xff7060, a.kind === 'heavy' ? 10 : 6, a.kind === 'heavy' ? 4.5 : 3);
+        const big = a.kind === 'heavy' || (a.kind === 'ability' && !blocked && (sw.dmg >= 120 || !!(sw.opts && (sw.opts.heavy || sw.opts.launch)))); if (a.glow && !blocked) G.fx.hitStar(spot, a.glow, big ? 1.3 : 0.85);
         if (sw.onHit) sw.onHit(e);
-        f._bite = Math.max(f._bite || 0, a.kind === 'heavy' ? 0.055 : 0.03); // the blade bites for an instant: it stops where it is, then goes on (it used to be put back in time: 2 m in one picture)
+        f._bite = Math.max(f._bite || 0, big ? 0.07 : 0.03); // the blade bites for an instant: it stops where it is, then goes on (it used to be put back in time: 2 m in one picture)
       }
       if (f.act !== a) return; // countered
     }

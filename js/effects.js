@@ -113,14 +113,14 @@ class Effects {
     // which hit of a multi-hit move this is (alternates the side)
     const hi = a && a.events ? Math.max(0, a.events.filter(e => e.at <= a.t + 1e-4).length - 1) : 0;
     const alt = hi % 2 === 1;
-    if (['thrust', 'poke', 'pokes', 'stabR', 'stabL', 'stabX'].includes(an) && arc <= 60) return this.thrust(f, range, color, heavy, an === 'stabX' ? 0 : an === 'stabL' || (an === 'pokes' && alt) ? 1 : an === 'stabR' ? -1 : 0);
+    if (['thrust', 'poke', 'pokes', 'spA', 'spB', 'spC', 'stabR', 'stabL', 'stabX'].includes(an) && arc <= 60) return this.thrust(f, range, color, heavy, an === 'stabX' ? 0 : an === 'stabL' || (an === 'pokes' && alt) ? 1 : an === 'stabR' ? -1 : 0);
     if (an === 'stabX') { this.thrust(f, range, color, heavy, 1); return this.thrust(f, range, color, heavy, -1); }
     let tilt = 0, dir = 1, y = 1.05, r = range;
     if (arc >= 300 || an === 'spin') { tilt = 0; y = 0.85; dir = alt ? -1 : 1; arc = 360; }
-    else if (an === 'slash') { tilt = alt ? -0.45 : 0.45; dir = alt ? -1 : 1; }
-    else if (an === 'slash2') { tilt = alt ? 0.4 : -0.4; dir = alt ? 1 : -1; }
-    else if (an === 'chop' || an === 'leap' || an === 'drop' || an === 'cast2') { tilt = Math.PI / 2; dir = 1; y = 1.25; r = Math.min(range, 2.4); arc = Math.max(arc, 110); }
-    else if (an === 'sweep') { tilt = 0.08; y = 0.5; dir = alt ? 1 : -1; }
+    else if (an === 'slash' || an === 'haA') { tilt = alt ? -0.45 : 0.45; dir = alt ? -1 : 1; }
+    else if (an === 'slash2' || an === 'haB') { tilt = alt ? 0.4 : -0.4; dir = alt ? 1 : -1; }
+    else if (an === 'chop' || an === 'haD' || an === 'gsC' || an === 'leap' || an === 'drop' || an === 'cast2') { tilt = Math.PI / 2; dir = 1; y = 1.25; r = Math.min(range, 2.4); arc = Math.max(arc, 110); }
+    else if (an === 'sweep' || an === 'haC' || an === 'gsA' || an === 'gsB') { tilt = 0.08; y = 0.5; dir = alt ? 1 : -1; }
     else if (an === 'shswipe') { this.arcSweep(f, range, 150, 0xffd890, 0.12, -1, 1.25, true); tilt = 0.12; dir = -1; y = 1.05; arc = 130; }
     else if (an === 'parry' || an === 'bash') { tilt = 0.2; dir = -1; }
     this.arcSweep(f, r, arc, color || 0xffffff, tilt, dir, y, heavy);
@@ -194,14 +194,23 @@ class Effects {
   }
   // a ball of light growing between the hands while casting
   // a skill starting: a glint in the skill's color on the weapon, and the gesture of a skill that works at once
-  tell(f, pose, dur, color) {
+  tell(f, pose, dur, color, k = 1) {
     if (pose) f.flo = { pose, t: 0, dur };
     const core = this.puff(0xffffff, 0.95), halo = this.puff(color, 0.95), g = new THREE.Group(), v = new V3(); g.add(core, halo);
     const rays = [0, 1].map(i => { const m = new THREE.Mesh(this.ray1 || (this.ray1 = new THREE.PlaneGeometry(1, 0.05)), this.mat(color, 0.9)); m.userData.a = i * Math.PI / 2 + 0.4; g.add(m); return m; });
     this.add(g, Math.max(0.24, dur * 0.7), (e, p) => {
       if (f.wid === 'void' || f.wid === 'ice') { f.armR.userData.anchor.getWorldPosition(v); } else if (f.tipMark && MELEE[f.wid]) f.tipMark.getWorldPosition(v); else v.copy(f.tipPos());
-      g.position.copy(v); const s = Math.sin(Math.PI * Math.min(1, p * 1.05)); core.scale.setScalar(0.05 + 0.22 * s); halo.scale.setScalar(0.1 + 0.75 * s);
-      for (const m of rays) { m.quaternion.copy(camera.quaternion); m.rotateZ(m.userData.a + p * 0.8); m.scale.set(0.2 + 1.15 * s, 1, 1); m.material.opacity = 0.9 * s; }
+      g.position.copy(v); const s = Math.sin(Math.PI * Math.min(1, p * 1.05)); core.scale.setScalar((0.05 + 0.22 * s) * k); halo.scale.setScalar((0.1 + 0.75 * s) * k);
+      for (const m of rays) { m.quaternion.copy(camera.quaternion); m.rotateZ(m.userData.a + p * 0.8); m.scale.set((0.2 + 1.15 * s) * k, 1, 1); m.material.opacity = 0.9 * s; }
+    });
+  }
+  // the light of a skill at the spot where its blade lands: there at once, gone in a sixth of a second (k = size)
+  hitStar(p, color, k = 1) {
+    const core = this.puff(0xffffff, 1), halo = this.puff(color, 0.9), g = new THREE.Group(), turn = rand(0, 3); g.position.copy(p); g.add(core, halo);
+    const rays = [0, 1, 2].map(i => { const m = new THREE.Mesh(this.ray1 || (this.ray1 = new THREE.PlaneGeometry(1, 0.05)), this.mat(i ? color : 0xffffff, 0.95)); m.userData.a = turn + i * 1.05; m.userData.l = i ? 0.75 : 1.25; g.add(m); return m; });
+    this.add(g, 0.17, (e, u) => {
+      const s = (0.55 + 0.45 * Math.min(1, u / 0.18)) * (1 - u * u); core.scale.setScalar(0.34 * k * s); halo.scale.setScalar(0.95 * k * s); core.material.opacity = 1 - u; halo.material.opacity = 0.9 * (1 - u);
+      for (const m of rays) { m.quaternion.copy(camera.quaternion); m.rotateZ(m.userData.a); m.scale.set(m.userData.l * k * (0.7 + 0.8 * u), 1 - 0.7 * u, 1); m.material.opacity = 0.95 * (1 - u); }
     });
   }
   handOrb(f, color, dur) {
