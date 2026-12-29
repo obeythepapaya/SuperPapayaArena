@@ -67,17 +67,17 @@ Fighter.prototype.gritHolds = function () {
 const VEIL = { glow: 0.85, from: 0.07, size: 0.36, speed: 9 }; // the bubble at the grip: strength, first and full radius (m), how fast it swells
 const GRIT_GLSL = 'float gW(vec3 p, float t) { return sin(p.y * 17.0 - t * 11.0 + sin(p.x * 6.0 + t * 2.6) * 1.1 + sin(p.z * 7.0 - t * 2.1) * 1.0); }';
 Fighter.prototype.makeGrit = function () {
-  const U = this.gritU = { uGrit: { value: 0 }, uGT: { value: 0 }, uRage: { value: 0 } }; this.gritK = 0; this.gritPulse = 0;
+  const U = this.gritU = { uGrit: { value: 0 }, uGT: { value: 0 }, uRage: { value: 0 }, uWard: { value: new THREE.Vector4() } }; this.gritK = 0; this.gritPulse = 0;
   for (const m of new Set(this.fxMats)) { // on the clothes and the armor themselves (no extra drawing)
     const pt = m.userData.paint && m.userData.paint.v.isVector4 ? m.onBeforeCompile : null, pk = pt ? m.customProgramCacheKey() : ''; // (painted: that look stays underneath)
     m.onBeforeCompile = (s) => {
       if (pt) pt(s);
-      s.uniforms.uGrit = U.uGrit; s.uniforms.uGT = U.uGT; s.uniforms.uRage = U.uRage;
+      s.uniforms.uGrit = U.uGrit; s.uniforms.uGT = U.uGT; s.uniforms.uRage = U.uRage; s.uniforms.uWard = U.uWard;
       s.vertexShader = s.vertexShader.replace('void main() {', 'varying vec3 vGW;\nvoid main() {').replace('#include <project_vertex>', '#include <project_vertex>\n vGW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-      s.fragmentShader = s.fragmentShader.replace('void main() {', `varying vec3 vGW; uniform float uGrit; uniform float uGT; uniform float uRage; ${GRIT_GLSL}\nvoid main() {`)
-        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n if (uGrit > 0.01) { float gr = 1.0 - abs(dot(normalize(vViewPosition), normal)); totalEmissiveRadiance += vec3(0.72, 0.77, 0.84) * uGrit * (smoothstep(0.45, 1.0, gW(vGW, uGT)) * 0.5 + gr * gr * 0.16); }\n if (uRage > 0.01) { diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.03, 0.015) * (0.25 + dot(diffuseColor.rgb, vec3(0.4, 0.5, 0.1))), min(0.4, uRage * 0.4)); float rr = 1.0 - abs(dot(normalize(vViewPosition), normal)); totalEmissiveRadiance += vec3(1.0, 0.02, 0.005) * uRage * (0.018 + 1.5 * rr * rr * rr + (0.03 + 0.5 * rr) * smoothstep(0.35, 1.0, sin(vGW.y * 9.0 - uGT * 7.0 + sin(vGW.x * 5.0 + uGT * 2.0)))); }');
+      s.fragmentShader = s.fragmentShader.replace('void main() {', `varying vec3 vGW; uniform float uGrit; uniform float uGT; uniform float uRage; uniform vec4 uWard; ${GRIT_GLSL}\nvoid main() {`)
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n if (uGrit > 0.01) { float gr = 1.0 - abs(dot(normalize(vViewPosition), normal)); totalEmissiveRadiance += vec3(0.72, 0.77, 0.84) * uGrit * (smoothstep(0.80, 1.0, gW(vGW, uGT)) * (0.012 + 0.34 * gr * gr) + gr * gr * gr * 0.30); }\n if (uRage > 0.01) { diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.03, 0.015) * (0.25 + dot(diffuseColor.rgb, vec3(0.4, 0.5, 0.1))), min(0.2, uRage * 0.2)); float rr = 1.0 - abs(dot(normalize(vViewPosition), normal)); totalEmissiveRadiance += vec3(1.0, 0.02, 0.005) * uRage * (0.018 + 1.5 * rr * rr * rr + (0.03 + 0.5 * rr) * smoothstep(0.35, 1.0, sin(vGW.y * 9.0 - uGT * 7.0 + sin(vGW.x * 5.0 + uGT * 2.0)))); }\n if (uWard.w > 0.01) { float wr = 1.0 - abs(dot(normalize(vViewPosition), normal)); totalEmissiveRadiance += uWard.rgb * uWard.w * (1.5 * wr * wr * wr + (0.05 + 0.5 * wr) * smoothstep(0.55, 1.0, sin(vGW.y * 5.0 - uGT * 6.0 + sin(vGW.x * 4.0 + vGW.z * 3.0) * 0.6))); }');
     };
-    m.customProgramCacheKey = () => 'gritwaves' + pk; m.needsUpdate = true;
+    m.customProgramCacheKey = () => 'gritwaves4' + pk; m.needsUpdate = true;
   }
   // a light bubble that starts where the hand holds the weapon and swells just a little, waves rolling out from the grip (user's wish)
   const sm = new THREE.ShaderMaterial({ uniforms: { uGrit: U.uGrit, uGT: U.uGT, uVeil: { value: VEIL.glow } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
@@ -183,10 +183,11 @@ Fighter.prototype.makeIceBlock = function () {
     P.setXYZ(i, x * w + j[0] * 0.15, y + j[1] * 0.14, z * w + j[2] * 0.15);
   }
   geo.computeVertexNormals();
-  const ice = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0x9fd8f6, emissive: 0x2a78b0, emissiveIntensity: 0.35, roughness: 0.08, metalness: 0.15, flatShading: true, transparent: true, opacity: 0.62, depthWrite: false }));
+  { const n = geo.attributes.position.count, c = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const k = clamp((geo.attributes.position.getY(i) + 1.1) / 2.2, 0, 1); c.set([0.12 + 0.3 * k, 0.38 + 0.32 * k, 0.62 + 0.3 * k], i * 3); } geo.setAttribute('color', new THREE.BufferAttribute(c, 3)); }
+  const im = MagicFX.ice(); im.opacity = 0.62; im.depthWrite = false; const ice = new THREE.Mesh(geo, im);
   const lines = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 14), new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.6, depthWrite: false }));
   ice.position.y = lines.position.y = 1.08; ice.renderOrder = 3; lines.renderOrder = 4; g.add(ice, lines);
-  for (let i = 0; i < 9; i++) { const a = i / 9 * TAU, h = 0.35 + Math.random() * 0.5, c = new THREE.Mesh(new THREE.ConeGeometry(0.17, h, 5), ice.material); c.position.set(Math.cos(a) * 0.88, h / 2 - 0.04, Math.sin(a) * 0.84); c.rotation.set(Math.sin(a) * 0.4, a, -Math.cos(a) * 0.4); g.add(c); }
+  for (let i = 0; i < 9; i++) { const a = i / 9 * TAU, h = 0.35 + Math.random() * 0.5, cg = new THREE.ConeGeometry(0.17, h, 5), c = new THREE.Mesh((cg.setAttribute('color', new THREE.Float32BufferAttribute(new Array(cg.attributes.position.count * 3).fill(0.7), 3)), cg), ice.material); c.position.set(Math.cos(a) * 0.88, h / 2 - 0.04, Math.sin(a) * 0.84); c.rotation.set(Math.sin(a) * 0.4, a, -Math.cos(a) * 0.4); g.add(c); }
   g.visible = false; this.group.add(g); return this.iceFx = g;
 };
 // white cracks over the block, more of them the less it can still take

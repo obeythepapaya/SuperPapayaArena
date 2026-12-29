@@ -98,18 +98,22 @@ Object.assign(Effects.prototype, {
   // Green light spilled on the floor: a dark bed so it shows on pale stone, light welling up, and a rim that runs out with the time
   healPool(p, r, dur) {
     const y = groundH(p.x, p.z), at = { x: p.x, z: p.z }, fade = (u) => Math.min(1, u * dur / 0.25) * (u > 0.9 ? (1 - u) / 0.1 : 1), lay = (geo, m, h) => { const q = new THREE.Mesh(geo, m); q.rotation.x = -Math.PI / 2; q.position.set(p.x, y + h, p.z); return q; };
-    const bed = lay(groundRing(at, 0.01, r, 16, 56), this.mat(0x03301a, 0, false), 0.05), gm = this.mat(0x30e080, 0); gm.map = this.soft('wave'); const glow = lay(groundRing(at, 0.01, r, 16, 56), gm, 0.065), rim = lay(groundRing(at, r - 0.14, r, 1, 72), this.mat(0x9dffc0, 0), 0.085), wm = this.mat(0x40f090, 0); this.wall(wm);
+    const sm = new THREE.ShaderMaterial({ uniforms: { uT: { value: 0 }, uK: { value: 0 }, uC: { value: new THREE.Vector3(p.x, p.z, r) } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+      vertexShader: 'varying vec2 vW; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xz; gl_Position = projectionMatrix * viewMatrix * w; }',
+      fragmentShader: `varying vec2 vW; uniform float uT, uK; uniform vec3 uC; float h2(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); } float n2(vec2 p) { vec2 i = floor(p), f = p - i; f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }
+        void main() { vec2 d = vW - uC.xy; float l = length(d) / uC.z; vec2 q = vW * 0.9; vec2 w = vec2(n2(q + uT * 0.22), n2(q.yx + 5.2 - uT * 0.18)); float a = n2(q * 1.7 + w * 2.6 + vec2(0.0, uT * 0.3)), b = n2(q * 3.6 - w * 2.0 - uT * 0.24); float vein = pow(1.0 - abs(a * 2.0 - 1.0), 7.0) + 0.55 * pow(1.0 - abs(b * 2.0 - 1.0), 9.0), edge = smoothstep(0.72, 0.99, l) * (0.55 + 0.75 * n2(vec2(atan(d.y, d.x) * 6.0, uT * 0.9))), deep = smoothstep(1.0, 0.94, l);
+          vec3 c = vec3(0.02, 0.17, 0.09) * (0.5 + 0.7 * a) + vec3(0.16, 0.78, 0.40) * vein * (0.45 + 0.35 * l) + vec3(0.72, 1.0, 0.70) * pow(vein, 3.0) * 0.45 + vec3(0.22, 0.9, 0.5) * edge * 0.6; float al = deep * (0.40 + 0.25 * vein + 0.3 * edge) * uK; gl_FragColor = vec4(c * deep * uK, al); }` });
+    const bed = lay(groundRing(at, 0.01, r, 16, 56), sm, 0.055), rim = lay(groundRing(at, r - 0.07, r, 1, 72), this.mat(0x9dffc0, 0), 0.085), wm = this.mat(0x40f090, 0); this.wall(wm); // (living light in veins on the ground; it was one flat green sheet: user, 2026-12-29)
     const n = rim.geometry.index.count / 6; let t0 = 0;
-    this.add(bed, dur, (e, u) => { bed.material.opacity = 0.62 * fade(u); }, true);
-    this.add(glow, dur, (e, u) => { gm.opacity = (0.6 + 0.2 * Math.sin(u * dur * TAU)) * fade(u); }, true);
+    this.add(bed, dur, (e, u) => { sm.uniforms.uT.value = u * dur; sm.uniforms.uK.value = fade(u); }, true);
     this.add(rim, dur, (e, u) => { rim.material.opacity = 0.95 * fade(u); rim.geometry.setDrawRange(0, Math.max(0, Math.ceil(n * (1 - u))) * 6); }, true);
     const w = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.6, 48, 1, true), wm); w.position.set(p.x, y + 0.3, p.z);
-    this.add(w, dur, (e, u, dt) => { wm.opacity = 0.45 * fade(u); if (u > 0.9) return; for (t0 += dt; t0 > 0.05; t0 -= 0.05) { const a = rand(0, TAU), d = Math.sqrt(Math.random()) * r * 0.95; this.particle(new V3(p.x + Math.cos(a) * d, y + 0.08, p.z + Math.sin(a) * d), new V3(0, rand(0.8, 1.8), 0), pick([0x6aff9a, 0xc8ffd8, 0x2ad47a]), rand(0.05, 0.09), rand(0.6, 1.1), 0); } }, true);
+    this.add(w, dur, (e, u, dt) => { wm.opacity = 0.22 * fade(u); if (u > 0.9) return; for (t0 += dt; t0 > 0.035; t0 -= 0.035) { const a = rand(0, TAU), d = Math.sqrt(Math.random()) * r * 0.95; this.particle(new V3(p.x + Math.cos(a) * d, y + 0.08, p.z + Math.sin(a) * d), new V3(0, rand(0.8, 1.8), 0), pick([0x6aff9a, 0xc8ffd8, 0x2ad47a]), rand(0.025, 0.055), rand(0.6, 1.1), 0); } }, true);
   },
   // The scream: sound you can see. Curved pulses of pressure leave the mouth one after the other, like ")))", trembling as they grow, until the edge
   // of the reach; the same beat runs over the floor as ripples. The first pulse is the one that hits (howlFront).
   howl(pos, yaw, r, arc) {
-    const a = arc * Math.PI / 180, y = groundH(pos.x, pos.z), RUN = HOWL.run, N = 7, GAP = 0.045, UP = 1.45;
+    const a = arc * Math.PI / 180, y = groundH(pos.x, pos.z), RUN = HOWL.run, N = 3, GAP = 0.075, UP = 1.45;
     if (!this._pulseG) this._pulseG = new THREE.PlaneGeometry(2, 2, 72, 28);
     for (let k = 0; k < N; k++) {
       const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { R: { value: 0.5 }, half_: { value: a / 2 }, time: { value: 0 }, power: { value: 0 }, amp: { value: 0 }, up: { value: UP } },
@@ -120,8 +124,8 @@ Object.assign(Effects.prototype, {
           void main() {
             float d = length(q * vec2(1.0, 0.95)), edge = smoothstep(1.0, 0.86, d); if (edge <= 0.0) discard;
             float rings = pow(0.5 + 0.5 * sin(d * 30.0 - time * 48.0), 3.0), rim = smoothstep(0.7, 0.93, d) * edge, side = pow(lit, 2.2);
-            vec3 c = mix(vec3(0.36, 0.1, 0.85), vec3(0.95, 0.86, 1.0), clamp(rings * 0.55 + rim * 0.6 + side * 0.7, 0.0, 1.0));
-            gl_FragColor = vec4(c, clamp((0.07 + rings * 0.24 * (0.35 + d) + rim * 0.55 + side * 0.6) * edge, 0.0, 0.95) * power);
+            vec3 c = mix(vec3(0.44, 0.06, 1.0), vec3(1.0, 0.42, 0.95), clamp(rings * 0.55 + rim * 0.6 + side * 0.7, 0.0, 1.0));
+            gl_FragColor = vec4(c, clamp((0.03 + rings * 0.09 * (0.35 + d) + rim * 0.22 + side * 0.85) * edge, 0.0, 0.9) * power);
           }` });
       const w = new THREE.Mesh(this._pulseG, m), U = m.uniforms, late = k * GAP, L = RUN + late + 0.16, strong = k ? 0.85 - 0.09 * k : 1; w.frustumCulled = false; w.renderOrder = 9 - k; w.rotation.y = yaw; w.position.set(pos.x, y, pos.z);
       this.add(w, L, (e, q) => { const t = q * L - late; w.visible = t > 0; if (t <= 0) return; const x = clamp(t / RUN, 0, 1), end = clamp((t - RUN) / 0.16, 0, 1); U.R.value = Math.max(0.45, howlFront(t, r) - 0.45 * (1 - x)) + 0.25 * end; U.time.value = t + k; U.amp.value = 0.05 + 0.05 * x; U.power.value = strong * Math.min(1, t / 0.04) * (1 - 0.25 * x) * (1 - end); }, false);
@@ -130,14 +134,15 @@ Object.assign(Effects.prototype, {
     const LONG = RUN + N * GAP + 0.35, fm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { front: { value: 0 }, r: { value: r }, time: { value: 0 }, fade: { value: 1 }, half_: { value: a / 2 }, yaw: { value: yaw - Math.PI / 2 } },
       vertexShader: 'varying vec2 q; void main() { q = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
       fragmentShader: `uniform float front, r, time, fade, half_, yaw; varying vec2 q;
-        void main() { float d = length(q), g = abs(mod(atan(q.y, q.x) - yaw + 9.42477796, 6.28318531) - 3.14159265); if (d > front) discard; float in_ = (half_ - g) * d;
-          float w = 0.5 + 0.5 * sin(d * 13.0 - time * 62.0 + 0.35 * sin(g * 30.0 + time * 40.0)), line = max(smoothstep(0.1, 0.03, in_), front >= r - 0.01 ? smoothstep(r - 0.14, r - 0.08, d) : smoothstep(front - 0.3, front, d));
-          vec3 c = mix(vec3(0.13, 0.03, 0.32), vec3(0.72, 0.42, 1.0), pow(w, 2.5)); c = mix(c, vec3(0.93, 0.8, 1.0), line); gl_FragColor = vec4(c, max(0.42 + 0.4 * pow(w, 2.5), line * 0.9) * smoothstep(0.3, 0.9, d) * fade); }` });
+        float h2(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); } float n2(vec2 p) { vec2 i = floor(p), f = p - i; f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }
+        void main() { float d = length(q), g = abs(mod(atan(q.y, q.x) - yaw + 9.42477796, 6.28318531) - 3.14159265); if (d > front) discard; float in_ = (half_ - g) * d; // (dust and shadow pressed off the floor in torn waves; it was a grid of lines)
+          float n = n2(q * 2.3) * 0.6 + n2(q * 6.1 + 3.0) * 0.4, ang = atan(q.y, q.x), ray = n2(vec2(ang * 26.0, d * 0.7 - time * 3.0)), tail = exp(-(front - d) * 0.55), wv = pow(0.5 + 0.5 * sin(d * 5.2 - time * 34.0 + n * 2.6), 4.0) * tail, crest = exp(-pow((front - d) / 0.20, 2.0)), soft = smoothstep(0.0, 0.42, in_ - 0.25 * n + 0.08), line = smoothstep(0.07, 0.02, in_) + (front >= r - 0.01 ? smoothstep(r - 0.09, r - 0.04, d) : 0.0);
+          vec3 c = vec3(0.05, 0.02, 0.10) + vec3(0.16, 0.03, 0.42) * n + vec3(0.62, 0.16, 1.0) * wv * (0.7 + 1.1 * ray) + vec3(1.0, 0.36, 0.92) * crest * (0.8 + 0.8 * ray) + vec3(0.80, 0.30, 1.0) * line; float a = max(soft * (0.55 + 0.5 * wv + 0.7 * crest + 0.2 * ray), line * 0.6) * smoothstep(0.3, 1.1, d) * fade; gl_FragColor = vec4(c, clamp(a, 0.0, 0.9)); }` });
     const floor = new THREE.Mesh(groundRing(pos, 0.3, r, 14, 30, yaw - Math.PI / 2 - a / 2, a), fm); floor.rotation.x = -Math.PI / 2; floor.position.set(pos.x, y + 0.06, pos.z); fm.uniforms.half_.value = a / 2;
     // (the slice is already turned to the right side, so its angle is measured from its own middle: uniform yaw. It used to stand in the text of the shader, and every scream built a new one: 1/20 s)
     this.add(floor, LONG, (e, q) => { const t = q * LONG; fm.uniforms.front.value = howlFront(t, r); fm.uniforms.time.value = t; fm.uniforms.fade.value = Math.min(1, (1 - q) / 0.35); }, true);
     // grit shaken off the floor
-    const grit = (n, s) => { for (let i = 0; i < n; i++) { const v = fwd(yaw + rand(-0.48, 0.48) * a), x = pos.x + v.x * s, z = pos.z + v.z * s; this.particle(new V3(x, Math.max(y, groundH(x, z)) + 0.05, z), new V3(v.x * rand(2, 5), rand(0.6, 1.8), v.z * rand(2, 5)), pick([0xc8a0ff, 0x9a60ff]), rand(0.03, 0.055), rand(0.25, 0.4), 6); } };
+    const grit = (n, s) => { for (let i = 0; i < n; i++) { const v = fwd(yaw + rand(-0.48, 0.48) * a), x = pos.x + v.x * s, z = pos.z + v.z * s; this.particle(new V3(x, Math.max(y, groundH(x, z)) + 0.05, z), new V3(v.x * rand(2, 5), rand(0.6, 1.8), v.z * rand(2, 5)), pick([0xc070ff, 0x8a3cff, 0xff5ad8]), rand(0.03, 0.055), rand(0.25, 0.4), 6); } };
     let n = 0; this.add(new THREE.Object3D(), RUN, (e, q, dt) => { for (n += dt; n > 0.03; n -= 0.03) grit(3, howlFront(q * RUN, r)); }, false);
   }
 });

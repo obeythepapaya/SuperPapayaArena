@@ -90,7 +90,7 @@ WEAPONS.spear = {
   rmbText: 'Block',
   light(f) { lightAct(f); },
   heavy(f, c) {
-    f.startAct(meleeAct(f, { kind: 'heavy', dmg: 156 + 42 * c, wind: 0.28, dur: 0.8, anim: 'sweep', range: 3.5, arc: 170, opts: { knock: 3, slow: { mul: 0.6, t: 2 } } }));
+    f.startAct(meleeAct(f, { kind: 'heavy', dmg: 156 + 42 * c, wind: 0.28, dur: 0.8, anim: 'stabH', range: 3.9, arc: 42, lunge: 1.1, opts: { knock: 3, slow: { mul: 0.6, t: 2 } } })); // (user, 2026-12-29: "Spear heavy is a stab." It was a wide sweep)
   },
   abilities: {
     q: { name: 'Hurl Spear', cd: 15, icon: '➶', desc: 'Throw a spear. The first enemy hit is knocked down (stunned 1.2 s).', ai: { min: 4, max: 22 },

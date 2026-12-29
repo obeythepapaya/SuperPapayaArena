@@ -373,6 +373,7 @@ G.projectile = (f, o) => {
 // What a hazard looks like (also built on friends' screens in multiplayer)
 G.hazardMesh = (type, p, r, team) => {
   if (type === 'fire') {
+    if (!Dye.now) return FxLight.patch(p, r); // (light.js)
     const mesh = landMesh(p, 0.01, r * 1.08, G.fx.mat(0xff5210, 0.9), 0.05, false, 32); mesh.material.map = G.fx.soft('swirl');
     return mesh;
   }
@@ -391,7 +392,7 @@ G.hazardMesh = (type, p, r, team) => {
 // fire flicker (looks only)
 G.hazardFx = (h, dt) => {
   if (h.type !== 'fire') return;
-  h.mesh.material.opacity = (0.75 + Math.random() * 0.2) * Math.min(1, h.t); h.mesh.lay(1, h.turn = (h.turn || 0) + dt * 0.6);
+  if (h.mesh.userData.burn) h.mesh.userData.burn(h.t, dt); else { h.mesh.material.opacity = (0.75 + Math.random() * 0.2) * Math.min(1, h.t); h.mesh.lay(1, h.turn = (h.turn || 0) + dt * 0.6); }
   if (Math.random() < dt * 9 * h.r) G.fx.particle(new V3(h.pos.x + rand(-h.r, h.r) * 0.6, h.pos.y, h.pos.z + rand(-h.r, h.r) * 0.6), new V3(0, rand(1, 2.5), 0), pick([0xff7a1a, 0xffb040]), 0.1, 0.5, -1);
 };
 G.firePatch = (owner, pos, r, dur, dps) => {
@@ -900,7 +901,7 @@ function setupInput() {
     else if (code === 'KeyC') f.press('low', 1); // crouch
     else if (code === 'KeyZ') f.press('low', 2); // flat on the ground
     else if (code === 'Space') { if (f.tryJump()) Sfx3(f, 'jump'); }
-    else if (code === 'ShiftLeft' || code === 'ShiftRight') { f.press('dodge', (f.moveDir.lengthSq() > 0.01 ? f.moveDir : fwd(G.camYaw).negate()).clone()); }
+    else if (code === 'ShiftLeft' || code === 'ShiftRight') { f.press('dodge', (G.keyDir && G.keyDir.lengthSq() > 0.01 ? G.keyDir : fwd(G.camYaw).negate()).clone()); }
   };
   const up = (e, code) => { keys[code] = false; const hk = { KeyQ: 'q', KeyR: 'r', KeyF: 'f' }[code]; if (hk) HoldCast.up(hk); if (code === 'Tab' && !(G.world && G.state === 'roundEnd')) showBoard(false); };
   document.addEventListener('keydown', (e) => down(e, Keys.of(e.code))); document.addEventListener('keyup', (e) => up(e, Keys.of(e.code)));
@@ -940,14 +941,18 @@ function setupInput() {
   document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement) return; if (GameChat.on) GameChat.close(); else if (playing() && !(performance.now() - GameChat.esc < 400)) pause(); }); // (Esc while typing only closes the chat; a click takes the mouse back)
 }
 
+// A body gathers speed: from standing to a run in a tenth of a second, a stop a little quicker, and a change of direction goes through the middle instead of flipping over in one picture (user, 2026-12-28: "top of the line movement").
+// s = [sideways, forward] as it is now (0 to 1), x, z = where the keys want it. It goes out over the net like this, so host and guest move by the same numbers
+const GATHER = { go: 10.5, stop: 13, turn: 15 };
+function gather(s, x, z, dt) { const dx = x - s[0], dz = z - s[1], d = Math.hypot(dx, dz); if (d < 1e-4) { s[0] = x; s[1] = z; return s; } const k = Math.min(1, (x || z ? s[0] * x + s[1] * z < 0.55 && s[0] * s[0] + s[1] * s[1] > 0.2 ? GATHER.turn : GATHER.go : GATHER.stop) * dt / d); s[0] += dx * k; s[1] += dz * k; return s; }
 function playerControl(dt) {
   const f = G.player; if (!f || !f.alive) return;
   if (G.netPaused) { f.moveDir.set(0, 0, 0); f.rmb = false; if (Net.isClient) Net.sendInput(f, false); return; }
   const fw = fwd(G.camYaw), rt = new V3(-Math.cos(G.camYaw), 0, Math.sin(G.camYaw));
   const mx = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0), mz = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0);
   const mv = new V3().addScaledVector(fw, mz).addScaledVector(rt, mx);
-  if (mv.lengthSq() > 0) mv.normalize();
-  f.moveDir.copy(mv);
+  if (mv.lengthSq() > 0) mv.normalize(); G.keyDir = mv;
+  { const l = mx && mz ? Math.SQRT1_2 : 1, s = gather(f._gath || (f._gath = [0, 0]), mx * l, mz * l, dt); f.moveDir.set(0, 0, 0).addScaledVector(rt, s[0]).addScaledVector(fw, s[1]); } // (as seen from the camera: turning the view turns the run with it at once)
   // your character faces where you walk (never walks backwards); attacking, blocking, aiming or casting turns it to the crosshair
   f.aimYaw = G.camYaw;
   const busy = (f.act && !['swap', 'drink', 'dodge'].includes(f.act.kind)) || mouse.r || mouse.l || f.blocking || f.aiming || f.channeling || f.charging;
@@ -1021,7 +1026,7 @@ function camSeen(a, d, L) {
     const list = M.camSolid = [], m4 = new THREE.Matrix4(); M.root.updateMatrixWorld(true);
     M.root.traverse(o => {
       if (!o.isMesh || !o.visible || o.userData.air || (o.material.transparent && o.material.opacity < 0.9) || o.material.isShaderMaterial || o.material.blending === THREE.AdditiveBlending) return;
-      const g = o.geometry; if ((g.index ? g.index.count : g.attributes.position.count) / 3 >= 1500) return; if (!g.boundingSphere) g.computeBoundingSphere();
+      const g = o.geometry.userData.hit || o.geometry; if ((g.index ? g.index.count : g.attributes.position.count) / 3 >= 1500) return; if (!g.boundingSphere) g.computeBoundingSphere();
       const add = (mw) => { const q = new THREE.Mesh(g, CAM_MAT); q.matrixWorld.copy(mw); const b = g.boundingSphere.clone().applyMatrix4(mw); list.push({ inv: q.matrixWorld.clone().invert().elements, p: g.attributes.position, ix: g.index ? g.index.array : null, n: g.index ? g.index.count : g.attributes.position.count, c: b.center, r: b.radius }); };
       if (o.isInstancedMesh) for (let k = 0; k < o.count; k++) { o.getMatrixAt(k, m4); add(m4.premultiply(o.matrixWorld)); } else add(o.matrixWorld);
     });
@@ -1329,7 +1334,7 @@ function updateHud(dt) {
   for (const e of G.fighters) {
     if (e === G.player || e.gone) continue;
     const el = $('pl_' + e.id);
-    const hidden = !e.alive || (G.war && d2(e.pos, camera.position) > 48) || (e.boss && e.asleep) || (e.has('vanish') && e.team !== G.player.team);
+    const hidden = !e.alive || (G.war && d2(e.pos, camera.position) > 48) || (e.boss && e.asleep) || (e.has('vanish') && e.team !== G.player.team) || Storm.hides(e);
     const s = hidden ? null : screenOf(new V3(e.pos.x, e.pos.y + (e.plateY || (2.35 - DUCK.cam[e.low] * 1.3) * MODEL_S), e.pos.z));
     const dist = camera.position.distanceTo(e.pos);
     if (!s || dist > 60) { el.style.display = 'none'; continue; }
@@ -1372,7 +1377,7 @@ function drawMinimap() {
   g.strokeStyle = 'rgba(160,140,110,0.6)'; g.beginPath(); g.arc(0, 0, G.map.ring * k, 0, TAU); g.stroke();
   for (const f of G.fighters) {
     if (!f.alive) continue;
-    if (f.has('vanish') && f.team !== G.player.team) continue;
+    if (f.has('vanish') && f.team !== G.player.team || Storm.hides(f)) continue;
     if (f.boss) continue; g.fillStyle = TEAM_CSS[f.team];
     if (f === G.player) {
       g.save(); g.translate(X(f.pos.x), Y(f.pos.z)); g.rotate(-f.yaw + Math.PI); g.fillStyle = '#fff';
@@ -1414,7 +1419,7 @@ function update(dt) {
   }
   if (G.state === 'fight') {
     playerControl(dt);
-    for (const f of G.fighters) if (f.ctrl) { if (G.war && Perf.fast && !f.human && !f.boss) { f._think = (f._think || 0) + dt; if ((Perf.beat + f.id) % 2) continue; const t = f._think; f._think = 0; f.ctrl.update(t); } else f.ctrl.update(dt); } // (on a fast screen the bots of a war think 72 times a second, in turns)
+    for (const f of G.fighters) if (f.ctrl) { if (G.war && Perf.fast && !f.human && !f.boss) { f._think = (f._think || 0) + dt; if ((Perf.beat + f.id) % 2) continue; const t = f._think; f._think = 0; f.ctrl.update(t); } else f.ctrl.update(dt); if (!f.human && !f.boss && !f.beast) { const s = gather(f._gath || (f._gath = [0, 0]), f.moveDir.x, f.moveDir.z, dt); f.moveDir.set(s[0], 0, s[1]); } } // (on a fast screen the bots of a war think 72 times a second, in turns)
     if (G.warm) { /* no clock */ } else if (!G.practice) G.roundTime -= dt;
     else { const pl = G.player; if (pl.potions < 3 && pl.potionCd <= 0) pl.potions = 3; if (pl.hp < pl.maxHp * 0.3) pl.hp = pl.maxHp; if (G.noCds) G.noCooldowns(pl); }
   } else if (G.player) { G.player.moveDir.set(0, 0, 0); for (const f of G.fighters) { f.moveDir.set(0, 0, 0); f.rmb = false; } }

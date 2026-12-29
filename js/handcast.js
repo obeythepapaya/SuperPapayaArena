@@ -33,7 +33,8 @@ function palmPose(f, dt, P) { // P: the pose of this frame {U, H, aL, eL, head};
   if (a && own && f._pullN !== a.n) { f._pullN = a.n; f._pull0 = f._load; } // (a charged one is wound up already: it only goes forward from there)
   const u = own && k < 0 ? clamp(a.t / Math.max(at, 0.05), 0, 1) : 0, wound = own && a.kind === 'heavy' && f._pull0 > 0.35, pull = wound ? (k < 0 ? lerp(f._pull0 * 0.9, 1, palmSm(u, 0, 0.3)) * (1 - Math.pow(palmSm(u, 0.25, 1), 1.3)) : 0) : Math.max(own && k < 0 ? (u < 0.5 ? palmSm(u, 0, 0.5) : 1 - Math.pow((u - 0.5) / 0.5, 2)) : 0, f._load * (own ? (k < 0 ? 0.95 * (1 - Math.max(0, u - 0.5) * 2) : 0) : 0.9)), into = own && k >= 0 ? 1 - palmSm(k, 0.16, Math.max(0.3, a.dur - at)) : 0, kick = k >= 0 && k < 0.7 ? Math.min(1, k / 0.03) * Math.exp(-k * 8.5) * Math.cos(k * 8) * big : 0; f._kick = kick;
   const charge = f.charging ? 0.012 * Math.sin(G.time * 47) : jet ? 0.014 * Math.sin(G.time * 61) + 0.008 * Math.sin(G.time * 37) : 0; // (a jet pushes back: the staff trembles in the hands)
-  if (g) {
+  if (g) { // (the hips and the weight: from both sides in turns)
+    if (a && own && f._swN !== a.n) { f._swN = a.n; f._swS = -(f._swS || 1); } f._staffDp = a ? own ? BodySwing.staff(f, a, at, f._swS || 1, 0) : 0 : f._load > 0.02 ? BodySwing.staff(f, null, 0, 1, f._load) : 0;
     f._palmAt = [0, 0.2 * Math.max(0, kick - 0.35) + charge, 0.6 - 0.27 * pull - 0.12 * Math.max(0, kick)];
     P.U.y += (0.42 - 0.85 * pull + 0.16 * into * big - 0.16 * kick) * w; P.U.x += (0.05 - 0.1 * pull + 0.17 * into * big - 0.09 * kick) * w; P.U.z += -0.03 * w; // the shoulder goes into the shot
     P.aL.x = lerp(P.aL.x, 0.42 - 1.35 * pull + 0.35 * into + 0.25 * kick, w); P.aL.z = lerp(P.aL.z, 0.3 + 0.3 * into, w); P.eL.x = lerp(P.eL.x, -1.45 + 0.7 * Math.max(pull, into), w); // the other arm draws back as a counterweight
@@ -43,7 +44,7 @@ function palmPose(f, dt, P) { // P: the pose of this frame {U, H, aL, eL, head};
     l(H.position, 'y', (jet ? 1.24 : 1.4) + Math.sin(pitch) * 0.12 + (low ? -0.36 * pull : 0.12 * pull * side)); l(H.position, 'z', 0.29 - (low ? 0.4 : 0.3) * pull + 0.1 * into - 0.13 * kick); // (the jet comes from the hip, both hands behind it)
     l(H.rotation, 'x', -pitch - 0.16 * kick - charge); l(H.rotation, 'y', clamp(dy, -1.2, 1.2)); P.U.y += (0.25 - 0.8 * pull + 0.2 * into * big) * w; P.U.x += (0.05 - 0.12 * pull + 0.2 * into * big - 0.07 * kick) * w;
   }
-  f._palmDeep = Math.max((0.6 * pull + (jet ? 1.05 : 0.55) * into) * Math.min(1.3, big), s ? f._staffDp || 0 : 0) * w; return Math.max(0.55, pull, into) * w;
+  f._palmDeep = Math.max((0.6 * pull + (jet ? 1.05 : 0.55) * into) * Math.min(1.3, big), f._staffDp || 0) * w; return Math.max(0.55, pull, into) * w;
 }
 // ---------- the weapon points at what is under the crosshair ----------
 // Worked out after the pose has settled, from the real place of the shoulder, so that the barrel, the staff or the arm is on the very line the shot takes
@@ -83,7 +84,7 @@ function pointGun(f, dt) {
     H.position.set(v.x - 0.22, v.y + 1.565, v.z + 0.03); H.rotation.y += y * tw; H.rotation.x -= p * tw;
     if (f.wid === 'spear') { const [y2, p2] = aimFrom(f, H.position.x, H.position.y, H.position.z, [0, 0]); turnTo(H.rotation, 'x', -p2, tw); turnTo(H.rotation, 'y', y2, tw); turnTo(H.rotation, 'z', 0, tw); } // (a spear flies the way it is held: level over the shoulder, point first)
   }
-  if (f._pointW > 0) { const [y, p] = aimFrom(f, 0.2, 1.53, 0.05, [0, 0]), c = Math.cos(p) * 0.56, l = f._lh, w = f._pointW; l[0] = lerp(l[0], 0.2 + Math.sin(y) * c, w); l[1] = lerp(l[1], 1.53 + Math.sin(p) * 0.56, w); l[2] = lerp(l[2], 0.05 + Math.cos(y) * c, w); if (f.twohand && f.free) f.free.L = l.slice(0, 3); }
+  if (f._pointW > 0) { const [y, p] = aimFrom(f, 0.2, 1.53, 0.05, [0, 0]), R = f.wid === 'hatchet' ? 0.7 : 0.56, c = Math.cos(p) * R, l = f._lh, w = f._pointW; /* (side-on the shoulder comes along: the arm is really straight) */ l[0] = lerp(l[0], 0.2 + Math.sin(y) * c, w); l[1] = lerp(l[1], 1.53 + Math.sin(p) * R, w); l[2] = lerp(l[2], 0.05 + Math.cos(y) * c, w); if (f.twohand && f.free) f.free.L = l.slice(0, 3); }
 }
 // coming down from the shoulder: from where it was, not from where the crosshair is now
 function pointBack(f, H, w) { const q = f._lineH; if (!q) return; H.position.x = lerp(H.position.x, q[0], w); H.position.y = lerp(H.position.y, q[1], w); H.position.z = lerp(H.position.z, q[2], w); turnTo(H.rotation, 'x', q[3], w); turnTo(H.rotation, 'y', q[4], w); }

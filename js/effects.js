@@ -53,6 +53,12 @@ class Effects {
     } else if (kind === 'blade' || kind === 'edge') { // swing trails: nothing at the inside, brightest just before the tip, soft at the very rim
       const l = g.createRadialGradient(128, 128, 0, 128, 128, 127), st = kind === 'blade' ? [[0, 0], [0.5, 0], [0.75, 0.22], [0.93, 0.7], [1, 0]] : [[0, 0], [0.86, 0], [0.95, 1], [1, 0]];
       st.forEach(([p, a]) => l.addColorStop(p, `rgba(255,255,255,${a})`)); g.fillStyle = l; g.fillRect(0, 0, 256, 256);
+    } else if (kind === 'point') { // a spark: a hot middle, a faint glow round it
+      const l = g.createRadialGradient(128, 128, 0, 128, 128, 127); [[0, 1], [0.16, 0.95], [0.3, 0.36], [0.6, 0.08], [1, 0]].forEach(([p, a]) => l.addColorStop(p, `rgba(255,255,255,${a})`)); g.fillStyle = l; g.fillRect(0, 0, 256, 256);
+    } else if (kind === 'ray') { // a ray of light: thin, soft at both ends
+      const im = g.createImageData(256, 256); for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) { const u = Math.abs(x - 127.5) / 127.5, v = Math.abs(y - 127.5) / 127.5, a = Math.pow(1 - u, 2.2) * Math.exp(-Math.pow(v / (0.10 + 0.5 * Math.pow(1 - u, 2)), 2) * 2.2); im.data.fill(255, (y * 256 + x) * 4, (y * 256 + x) * 4 + 3); im.data[(y * 256 + x) * 4 + 3] = 255 * a; } g.putImageData(im, 0, 0);
+    } else if (kind === 'shock') { // a push along the ground: a thin torn front, next to nothing behind it
+      const im = g.createImageData(256, 256), nz = (a, k) => Math.sin(a * 7 + k) * 0.5 + Math.sin(a * 17 + k * 2.3) * 0.3 + Math.sin(a * 41 + k * 1.7) * 0.2; for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) { const dx = (x - 127.5) / 127.5, dy = (y - 127.5) / 127.5, l = Math.hypot(dx, dy), a = Math.atan2(dy, dx), e = 0.93 + 0.022 * nz(a, 1), f = Math.exp(-Math.pow((l - e) / (l > e ? 0.018 : 0.034), 2)), t = l < e ? Math.pow(Math.max(0, 1 - (e - l) / 0.42), 2.4) * (0.09 + 0.12 * nz(a, 4)) : 0, i = (y * 256 + x) * 4; im.data[i] = im.data[i + 1] = im.data[i + 2] = 255; im.data[i + 3] = 255 * clamp(f * (0.75 + 0.35 * nz(a, 7)) + t, 0, 1); } g.putImageData(im, 0, 0);
     } else if (kind === 'ball') {
       const l = g.createRadialGradient(128, 128, 0, 128, 128, 127); [[0, 1], [0.22, 0.85], [0.5, 0.28], [1, 0]].forEach(([p, a]) => l.addColorStop(p, `rgba(255,255,255,${a})`)); g.fillStyle = l; g.fillRect(0, 0, 256, 256);
     } else {
@@ -86,8 +92,8 @@ class Effects {
 
   particle(pos, vel, color, size, life, grav, additive) {
     // dust and debris are soft puffs, sparks and embers small bright beads
-    if (additive === false) size *= 2.2;
-    const m = additive === false ? this.puff(color, 0.8, 'ball', false) : new THREE.Mesh(this.sph, this.mat(color, 1, additive)); const o0 = m.material.opacity;
+    if (additive === false) { size *= 2.2; const r = color >> 16 & 255, g = color >> 8 & 255, b = color & 255; if (Math.max(r, g, b) - Math.min(r, g, b) < 70) { color = (r * 0.62 | 0) << 16 | (g * 0.62 | 0) << 8 | (b * 0.62 | 0); if (grav > 8) size *= 0.5; } } // (dust and stone have the color of the floor, not of cotton)
+    const m = additive === false ? this.puff(color, 0.55, 'ball', false) : new THREE.Mesh(this.sph, this.mat(color, 1, additive)); const o0 = m.material.opacity;
     m.position.copy(pos); m.scale.setScalar(size); const v = vel.clone();
     this.add(m, life, (e, p, dt) => { v.y -= (grav || 0) * dt; m.position.addScaledVector(v, dt); m.material.opacity = o0 * (1 - p); m.scale.setScalar(size * (additive === false ? 1 + p * 0.6 : 1 - p * 0.5)); });
   }
@@ -113,7 +119,7 @@ class Effects {
     // which hit of a multi-hit move this is (alternates the side)
     const hi = a && a.events ? Math.max(0, a.events.filter(e => e.at <= a.t + 1e-4).length - 1) : 0;
     const alt = hi % 2 === 1;
-    if (['thrust', 'poke', 'pokes', 'spA', 'spB', 'spC', 'stabR', 'stabL', 'stabX'].includes(an) && arc <= 60) return this.thrust(f, range, color, heavy, an === 'stabX' ? 0 : an === 'stabL' || (an === 'pokes' && alt) ? 1 : an === 'stabR' ? -1 : 0);
+    if (['thrust', 'poke', 'pokes', 'stabH', 'spA', 'spB', 'spC', 'stabR', 'stabL', 'stabX'].includes(an) && arc <= 60) return this.thrust(f, range, color, heavy, an === 'stabX' ? 0 : an === 'stabL' || (an === 'pokes' && alt) ? 1 : an === 'stabR' ? -1 : 0);
     if (an === 'stabX') { this.thrust(f, range, color, heavy, 1); return this.thrust(f, range, color, heavy, -1); }
     let tilt = 0, dir = 1, y = 1.05, r = range;
     if (arc >= 300 || an === 'spin') { tilt = 0; y = 0.85; dir = alt ? -1 : 1; arc = 360; }
@@ -121,7 +127,7 @@ class Effects {
     else if (an === 'slash2' || an === 'haB' || an === 'snB') { tilt = alt ? 0.4 : -0.4; dir = alt ? 1 : -1; }
     else if (an === 'chop' || an === 'hmB' || an === 'axC' || an === 'haD' || an === 'snC' || an === 'gsC' || an === 'leap' || an === 'drop' || an === 'cast2') { tilt = Math.PI / 2; dir = 1; y = 1.25; r = Math.min(range, 2.4); arc = Math.max(arc, 110); }
     else if (an === 'sweep' || an === 'hmA' || an === 'axA' || an === 'axB' || an === 'haC' || an === 'gsA' || an === 'gsB') { tilt = 0.08; y = 0.5; dir = alt ? 1 : -1; }
-    else if (an === 'shswipe') { this.arcSweep(f, range, 150, 0xffd890, 0.12, -1, 1.25, true); tilt = 0.12; dir = -1; y = 1.05; arc = 130; }
+    else if (an === 'shswipe') return this.bashWave(f, range);
     else if (an === 'parry' || an === 'bash') { tilt = 0.2; dir = -1; }
     this.arcSweep(f, r, arc, color || 0xffffff, tilt, dir, y, heavy);
   }
@@ -180,7 +186,7 @@ class Effects {
     if (!this._embG) { // the picture six times behind itself, the back ones darker: it stands there like something cut out of light, a hand thick
       const p = [], u = [], c = [], ix = []; for (let i = 0; i < N; i++) { const z = (i / (N - 1) - 1) * 0.16, a = i === N - 1 ? 1 : 0.35 + 0.25 * i / N; for (const [x, y] of [[-1, 0], [1, 0], [1, 2], [-1, 2]]) { p.push(x * 0.5, y * 0.5, z); u.push((x + 1) / 2, y / 2); c.push(a, a, a); } const k = i * 4; ix.push(k, k + 1, k + 2, k, k + 2, k + 3); }
       const g = this._embG = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.setIndex(ix);
-      this._embR = new THREE.RingGeometry(0.92, 1, 48).rotateX(-Math.PI / 2); this._embQ = new THREE.PlaneGeometry(1, 1);
+      this._embR = new THREE.RingGeometry(0.965, 1, 64).rotateX(-Math.PI / 2); this._embQ = new THREE.PlaneGeometry(1, 1);
     }
     const g = new THREE.Group(), flat = new THREE.Group(), post = new THREE.Group(), ring = new THREE.Mesh(this._embR, this.mat(color, 0, false)), dark = new THREE.Mesh(this._embQ, this.mat(0x05040a, 0, false)), em = new THREE.Mesh(this._embG, this.mat(color, 0, false)), glow = new THREE.Mesh(this._embQ, this.mat(color, 0)), hot = new THREE.Mesh(this._embQ, this.mat(0xffffff, 0));
     dark.material.map = glow.material.map = this.soft('ball'); em.material.map = hot.material.map = this.emblemTex(kind); em.material.vertexColors = true; for (const m of [ring, em]) m.material.toneMapped = false;
@@ -188,8 +194,8 @@ class Effects {
     const life = clamp(dur || 0.6, 0.6, 1.4);
     this.add(g, life, (e, p) => {
       const x = f.pos.x, z = f.pos.z, y = groundH(x, z), cx = camera.position.x - x, cz = camera.position.z - z, l = Math.hypot(cx, cz) || 1, t = p * life, on = Math.min(1, t / 0.08), off = p < 0.72 ? 1 : (1 - p) / 0.28, up = 1 - Math.pow(1 - Math.min(1, t / 0.2), 3), k = on * off * (f.alive ? 1 : 0);
-      g.position.set(x, y + 0.05, z); groundLean(x, z, flat.quaternion); flat.scale.setScalar(R * (0.7 + 0.3 * up)); post.position.set(cx / l * R * 0.92, groundH(x + cx / l * R * 0.92, z + cz / l * R * 0.92) - y + 0.02 + 0.06 * up, cz / l * R * 0.92); post.rotation.y = Math.atan2(cx, cz); post.scale.set(0.8, 0.8 * Math.max(0.05, up), 0.8); // (on the near side of the ring for whoever looks, so the legs never hide it)
-      ring.material.opacity = 0.75 * k; dark.material.opacity = 0.62 * k; em.material.opacity = k; glow.material.opacity = 0.55 * k * (0.85 + 0.15 * Math.sin(t * 12)); hot.material.opacity = 0.12 * k + 0.7 * k * Math.max(0, 1 - t / 0.18);
+      g.position.set(x, y + 0.05, z); groundLean(x, z, flat.quaternion); flat.scale.setScalar(R * (0.7 + 0.3 * up)); post.position.set(cx / l * R * 0.92, groundH(x + cx / l * R * 0.92, z + cz / l * R * 0.92) - y + 0.02 + 0.06 * up, cz / l * R * 0.92); post.rotation.y = Math.atan2(cx, cz); post.scale.set(0.62, 0.62 * Math.max(0.05, up), 0.62); // (on the near side of the ring for whoever looks, so the legs never hide it)
+      ring.material.opacity = 0.6 * k; dark.material.opacity = 0.36 * k; em.material.opacity = 0.62 * k; glow.material.opacity = 0.09 * k * (0.85 + 0.15 * Math.sin(t * 12)); hot.material.opacity = 0.05 * k + 0.35 * k * Math.max(0, 1 - t / 0.18);
     }, true);
   }
   // a ball of light growing between the hands while casting
@@ -197,28 +203,30 @@ class Effects {
   tell(f, pose, dur, color, k = 1) {
     if (pose) f.flo = { pose, t: 0, dur };
     const core = this.puff(0xffffff, 0.95), halo = this.puff(color, 0.95), g = new THREE.Group(), v = new V3(); g.add(core, halo);
-    const rays = [0, 1].map(i => { const m = new THREE.Mesh(this.ray1 || (this.ray1 = new THREE.PlaneGeometry(1, 0.05)), this.mat(color, 0.9)); m.userData.a = i * Math.PI / 2 + 0.4; g.add(m); return m; });
+    const palm = f.wid === 'void' || f.wid === 'ice' || f.wid === 'fire'; if (f.wid === 'musket') k *= 0.45; if (palm) { k *= 0.5; const w = this.mat(color, 0.9); w.map = this.soft('swirl'); const d = new THREE.Mesh(this._pq || (this._pq = new THREE.PlaneGeometry(2, 2)), w); d.onBeforeRender = () => {}; g.add(d); g.userData.sw = d; } const rays = (palm ? [] : [0, 1]).map(i => { const m = new THREE.Mesh(this.ray1 || (this.ray1 = new THREE.PlaneGeometry(1, 0.09)), this.mat(color, 0.9)); m.material.map = this.soft('ray'); m.userData.a = i * Math.PI / 2 + 0.4; g.add(m); return m; });
     this.add(g, Math.max(0.24, dur * 0.7), (e, p) => {
       if (f.wid === 'void' || f.wid === 'ice') { f.armR.userData.anchor.getWorldPosition(v); } else if (f.tipMark && MELEE[f.wid]) f.tipMark.getWorldPosition(v); else v.copy(f.tipPos());
       g.position.copy(v); const s = Math.sin(Math.PI * Math.min(1, p * 1.05)); core.scale.setScalar((0.05 + 0.22 * s) * k); halo.scale.setScalar((0.1 + 0.75 * s) * k);
+      if (palm) { const d = g.userData.sw; d.quaternion.copy(camera.quaternion); d.rotateZ(-p * 7); d.scale.setScalar((0.08 + 0.62 * s) * k); d.material.opacity = s; halo.scale.multiplyScalar(0.8); } // (light that turns into the palm)
       for (const m of rays) { m.quaternion.copy(camera.quaternion); m.rotateZ(m.userData.a + p * 0.8); m.scale.set((0.2 + 1.15 * s) * k, 1, 1); m.material.opacity = 0.9 * s; }
     });
   }
   // the light of a skill at the spot where its blade lands: there at once, gone in a sixth of a second (k = size)
   hitStar(p, color, k = 1) {
     const core = this.puff(0xffffff, 1), halo = this.puff(color, 0.9), g = new THREE.Group(), turn = rand(0, 3); g.position.copy(p); g.add(core, halo);
-    const rays = [0, 1, 2].map(i => { const m = new THREE.Mesh(this.ray1 || (this.ray1 = new THREE.PlaneGeometry(1, 0.05)), this.mat(i ? color : 0xffffff, 0.95)); m.userData.a = turn + i * 1.05; m.userData.l = i ? 0.75 : 1.25; g.add(m); return m; });
+    const rays = [0, 1, 2].map(i => { const m = new THREE.Mesh(this.ray1 || (this.ray1 = new THREE.PlaneGeometry(1, 0.09)), this.mat(i ? color : 0xffffff, 0.95)); m.material.map = this.soft('ray'); m.userData.a = turn + i * 1.05; m.userData.l = i ? 0.75 : 1.25; g.add(m); return m; });
     this.add(g, 0.17, (e, u) => {
       const s = (0.55 + 0.45 * Math.min(1, u / 0.18)) * (1 - u * u); core.scale.setScalar(0.34 * k * s); halo.scale.setScalar(0.95 * k * s); core.material.opacity = 1 - u; halo.material.opacity = 0.9 * (1 - u);
       for (const m of rays) { m.quaternion.copy(camera.quaternion); m.rotateZ(m.userData.a); m.scale.set(m.userData.l * k * (0.7 + 0.8 * u), 1 - 0.7 * u, 1); m.material.opacity = 0.95 * (1 - u); }
     });
   }
   handOrb(f, color, dur) {
+    if (f.wid === 'fire' && FIERY(color | 0x001800)) color = 0xff7e26; // (fire, not a red lamp)
     const m = this.puff(0xffffff, 0.75), halo = this.puff(color, 0.8);
     const g = new THREE.Group(); g.add(m, halo);
     const life = clamp(dur || 0.5, 0.25, 1);
     this.add(g, life, (e, p) => {
-      const pm = isPalm(f), at = pm ? f.armR.userData.anchor.getWorldPosition(new V3()) : f.hold ? f.hold.getWorldPosition(new V3()) : f.chest(); at.addScaledVector(pm ? f.aimDir : fwd(f.yaw), pm ? 0.14 : 0.35);
+      const pm = isPalm(f), at = pm ? f.armR.userData.anchor.getWorldPosition(new V3()) : f.wid === 'fire' ? f.tipPos().addScaledVector(fwd(f.yaw), -0.35) : f.hold ? f.hold.getWorldPosition(new V3()) : f.chest(); at.addScaledVector(pm ? f.aimDir : fwd(f.yaw), pm ? 0.14 : 0.35);
       g.position.copy(at);
       const s = p < 0.6 ? p / 0.6 : 1 - (p - 0.6) / 0.4;
       m.scale.setScalar(0.06 + 0.1 * s); halo.scale.setScalar(0.16 + 0.34 * s);
@@ -236,7 +244,7 @@ class Effects {
     }
   }
   ring(pos, r, color) {
-    const mt = this.mat(color, 0.6); mt.map = this.soft('wave');
+    const mt = this.mat(color, 0.6); mt.map = this.soft('shock');
     const gy = groundH(pos.x, pos.z), turn = rand(0, 6);
     if (pos.y - gy > 0.7) { // in the air
       const m = new THREE.Mesh(new THREE.CircleGeometry(r * 1.06, 48), mt); m.rotation.x = -Math.PI / 2; m.rotation.z = turn; m.position.set(pos.x, pos.y + 0.08, pos.z);
@@ -251,17 +259,12 @@ class Effects {
       const wall = landFence(pos, r, 0.55, wm), wt = rand(0, 1); wall.lay(0.1, 1, wt);
       this.add(wall, 0.36, (e, p) => { wall.lay(0.1 + 0.9 * (1 - Math.pow(1 - p, 2.4)), 1 - p * 0.6, wt); wm.opacity = 0.4 * (1 - p); }, true);
       for (let i = 0; i < 9; i++) { const an = i / 9 * TAU + rand(-0.3, 0.3), v = new V3(Math.cos(an), 0.16, Math.sin(an)).multiplyScalar(r * rand(1.6, 2.4)); this.particle(new V3(pos.x + Math.cos(an) * 0.5, gy + 0.12, pos.z + Math.sin(an) * 0.5), v, 0x8d7f6c, rand(0.07, 0.15), rand(0.3, 0.5), 0.4, false); }
-      const n = Math.min(10, Math.round(r * 2));
-      for (let i = 0; i < n; i++) {
-        const an = i / n * TAU + rand(-0.2, 0.2), L = r * rand(0.45, 0.8);
-        const c = landStrip(pos, an, L, 0.09, this.mat(0x2a2018, 0.8, false), 0.04);
-        this.add(c, 1.2, (e, p) => { c.material.opacity = 0.8 * (p < 0.7 ? 1 : (1 - p) / 0.3); }, true);
-      }
+      this.cracks(pos, r * 0.85); // (blade.js)
     } else {
       // a buff: a column of light rising around the fighter
       const col = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.55, r * 0.7, 2.4, 24, 1, true), this.wall(this.mat(color, 0.55)));
       col.position.set(pos.x, gy + 1.2, pos.z);
-      this.add(col, 0.6, (e, p) => { col.scale.set(1 - p * 0.3, 0.3 + p, 1 - p * 0.3); col.position.y = gy + 1.2 * (0.3 + p); col.material.opacity = 0.4 * (1 - p); }, true);
+      this.add(col, 0.6, (e, p) => { col.scale.set(1 - p * 0.3, 0.3 + p, 1 - p * 0.3); col.position.y = gy + 1.2 * (0.3 + p); col.material.opacity = 0.17 * (1 - p); }, true);
       for (let i = 0; i < 10; i++) { const an = i / 10 * TAU; this.particle(new V3(pos.x + Math.cos(an) * r * 0.6, gy + 0.2, pos.z + Math.sin(an) * r * 0.6), new V3(-Math.sin(an) * 1.5, rand(2, 3.5), Math.cos(an) * 1.5), color, 0.06, 0.6, 0); }
     }
   }
@@ -356,11 +359,8 @@ class Effects {
       this.particle(new V3(pos.x, pos.y + 0.1, pos.z), new V3(Math.cos(a) * rand(3, 6), rand(0.5, 2), Math.sin(a) * rand(3, 6)), 0x9a8a70, rand(0.1, 0.2), 0.5, 3, false);
     }
   }
-  heal(f) {
-    for (let i = 0; i < 18; i++) {
-      const a = Math.random() * TAU;
-      this.particle(new V3(f.pos.x + Math.cos(a) * 0.6, f.pos.y + rand(0.1, 1.5), f.pos.z + Math.sin(a) * 0.6), new V3(0, rand(1.2, 2.4), 0), pick([0x6aff7a, 0xb0ffb0, 0x2ad45a]), rand(0.05, 0.09), rand(0.7, 1.1), 0);
-    }
+  heal(f) { // (the light itself: ward.js; here only the first warm breath of it at the chest)
+    const m = this.puff(0x5ad86a, 0.0), t = f.chest(); m.position.copy(t); this.add(m, 0.45, (e, p) => { m.position.copy(f.chest(t)); m.scale.setScalar(0.35 + 0.75 * p); m.material.opacity = 0.34 * Math.sin(Math.PI * Math.min(1, p * 1.2)) ** 2; });
   }
   // a glowing circle on the ground for `dur` seconds (ability zones)
   zone(p, r, dur, color, op) {
@@ -384,6 +384,8 @@ class Effects {
     this.add(disc, dur, (e, q) => { disc.lay(0.3 + 0.7 * Math.min(1, q * dur / 0.35)); fm.opacity = 0.5 * fade(q); }, true);
     const edge = landMesh(p, r - 0.1, r, this.mat(0xeaf8ff, 0), 0.08);
     this.add(edge, dur, (e, q) => { edge.material.opacity = 0.9 * fade(q); }, true);
+    // the storm itself: two walls of driven snow and cold smoke racing round against each other (magicfx.js)
+    for (const [k, h, sp, op] of [[1.0, 4.4, 1, 0.5], [0.62, 5.6, -1, 0.34]]) { const m = FireFX.mesh(FireFX.ringGeo(), FireFX.mat(2, 0x8cc4ee)), U = m.material.uniforms; U.uLo.value.set(0x24506e).multiplyScalar(0.6); U.uHot.value.set(0xe6f6ff); m.scale.set(r * k * 0.94 * sp, h, r * k * 0.94); m.position.set(p.x, y - 0.1, p.z); U.uSee.value = 0; this.add(m, dur, (e, q, dt) => { U.uT.value += dt * 1.15; U.uSee.value = op * fade(q); m.rotation.y -= dt * 2.2 * sp; }); }
     // the snow: one set of streaks, each on its own way round and down
     // (a cold grey-blue veil turning behind it, so white snow reads against a warm sky and pale stone)
     for (const [k, h, op, sp] of [[1, 4.6, 0.15, 1.1], [0.72, 3.6, 0.1, -1.7]]) {
@@ -391,11 +393,11 @@ class Effects {
       this.add(veil, dur, (e, q, dt) => { vt -= sp * dt / TAU; veil.lay(1, 1, vt); vm.opacity = op * fade(q); }, true);
     }
     const wide = Math.min(1.7, r * r / 16), N = Math.round(560 * wide), pos = new Float32Array(N * 6), fl = []; for (let i = 0; i < N; i++) fl.push({ a: rand(0, TAU), d: Math.sqrt(Math.random()) * r, h: rand(0, 5), v: rand(11, 19), w: rand(2.8, 5.2) });
-    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); const lm = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false }), snow = new THREE.LineSegments(geo, lm); snow.frustumCulled = false; snow.position.set(p.x, y, p.z);
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); const lm = new THREE.LineBasicMaterial({ color: 0xd4ecfb, transparent: true, opacity: 0, depthWrite: false }), snow = new THREE.LineSegments(geo, lm); snow.frustumCulled = false; snow.position.set(p.x, y, p.z);
     this.add(snow, dur, (e, q, dt) => {
       for (let i = 0; i < N; i++) { const s = fl[i]; s.h -= s.v * dt; s.a += s.w * dt * (1.3 - 0.6 * s.d / r); if (s.h < 0) { s.h = rand(4.2, 5.4); s.a = rand(0, TAU); s.d = Math.sqrt(Math.random()) * r; }
-        const k = i * 6, x = Math.cos(s.a) * s.d, z = Math.sin(s.a) * s.d; let l = 0.045; if (!free(s.a, s.d)) { pos.fill(0, k, k + 6); pos[k + 1] = pos[k + 4] = -50; continue; } const s_h = s.h + groundH(p.x + x, p.z + z) - y; pos[k] = x; pos[k + 1] = s_h; pos[k + 2] = z; pos[k + 3] = x + Math.sin(s.a) * s.d * s.w * l; pos[k + 4] = s_h + s.v * l; pos[k + 5] = z - Math.cos(s.a) * s.d * s.w * l; }
-      geo.attributes.position.needsUpdate = true; lm.opacity = 0.7 * fade(q);
+        const k = i * 6, x = Math.cos(s.a) * s.d, z = Math.sin(s.a) * s.d; let l = 0.024; if (!free(s.a, s.d)) { pos.fill(0, k, k + 6); pos[k + 1] = pos[k + 4] = -50; continue; } const s_h = s.h + groundH(p.x + x, p.z + z) - y; pos[k] = x; pos[k + 1] = s_h; pos[k + 2] = z; pos[k + 3] = x + Math.sin(s.a) * s.d * s.w * l; pos[k + 4] = s_h + s.v * l; pos[k + 5] = z - Math.cos(s.a) * s.d * s.w * l; }
+      geo.attributes.position.needsUpdate = true; lm.opacity = 0.09 * fade(q);
     }, true);
     // flakes, mist and shards
     let t0 = 0, t1 = 0; const drive = new THREE.Group();

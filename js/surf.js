@@ -21,6 +21,9 @@ const Surf = (() => {
       gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, layer(k), S, S, 1, gl.RGBA, gl.UNSIGNED_BYTE, im); t.userData = t.userData || {}; clearTimeout(t._mip); t._mip = setTimeout(() => { renderer.state.activeTexture(gl.TEXTURE0); renderer.state.bindTexture(gl.TEXTURE_2D_ARRAY, w); gl.generateMipmap(gl.TEXTURE_2D_ARRAY); }, 30); im.close();
     }).catch(() => { }).finally(() => { if (!--left) setTimeout(() => wait.splice(0).forEach(f => f()), 60); }); } }
   }
+  // two pictures that hold measures, not colors to look at (the floor of the temple): taken as they are
+  const plans = {}; function plan(name) { if (plans[name]) return plans[name]; const c = document.createElement('canvas'); c.width = c.height = 4; const t = new THREE.Texture(c); t.flipY = false; t.anisotropy = 8; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.needsUpdate = true; left++;
+    fetch(`tex/${name}.webp?v=2`).then(r => (r.ok ? r.blob() : Promise.reject(r.status))).then(b => createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })).then(im => { t.dispose(); t.image = im; t.needsUpdate = true; renderer.initTexture(t); }).catch(() => { }).finally(() => { if (!--left) setTimeout(() => wait.splice(0).forEach(f => f()), 60); }); return (plans[name] = t); }
   const mean = (k) => new THREE.Color(L[k][0]).convertSRGBToLinear();
   const ready = () => new Promise(r => (left ? wait.push(r) : r()));
   // the part of the shader all of them share. sp: from the two sides a surface looks at most (or from its own uv)
@@ -39,5 +42,5 @@ void sTri(vec3 p, vec3 dx, vec3 dy, vec3 n, float l, out vec4 col, out vec3 g) {
   // one plain picture (banner, window, ceiling): an even color until it is here
   const pics = {}; function pic(name, hex, nx, ny) { const k = name + (nx || ''); if (pics[k]) return pics[k]; const c = document.createElement('canvas'); c.width = c.height = 4; const g = c.getContext('2d'); g.fillStyle = hex; g.fillRect(0, 0, 4, 4); const t = new THREE.Texture(c); t.encoding = THREE.sRGBEncoding; t.anisotropy = 8; if (nx) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(nx, ny); } t.needsUpdate = true;
     const im = new Image(); im.onload = () => { t.dispose(); t.image = im; t.needsUpdate = true; }; im.src = `tex/${name}.webp?v=2`; return (pics[k] = t); }
-  return { pic, on, need, ready, mean, layer, size, GLSL, names: N, get A() { return A; }, get B() { return B; }, make };
+  return { pic, plan, on, need, ready, mean, layer, size, GLSL, names: N, get A() { return A; }, get B() { return B; }, make };
 })();

@@ -21,7 +21,7 @@ const FireFX = (() => {
       float f = clamp((uKind < 0.5 ? 0.3 : 0.2) + core * 0.5 + (1.0 - rim) * 0.16 + (n - 0.45) * 1.9 - b * 0.12, 0.0, 1.0), e = b * (uKind < 0.5 ? 0.5 : 0.52) + uOut * 0.9;
       float cut = smoothstep(e - 0.18, e + 0.08, n + core * 0.45);
       vec3 c = mix(uLo, uMid, smoothstep(0.05, 0.42, f)); c = mix(c, uHot, smoothstep(0.42, 0.78, f)); c = mix(c, vec3(1.0, 0.96, 0.82), smoothstep(0.78, 1.0, f));
-      float soft = smoothstep(0.0, uKind < 0.5 ? 0.22 : 0.35, abs(dot(normalize(vN), normalize(vV)))), a = (0.2 + 0.8 * smoothstep(0.05, 0.6, f)) * cut * mix(uKind < 0.5 ? 0.3 : 0.35, 1.0, soft) * (uKind < 0.5 ? 1.0 - smoothstep(0.7, 1.0, b) : 1.0) * (1.0 - uOut * uOut) * uSee * (vX.y > 0.5 ? 0.95 : 0.8);
+      float soft = smoothstep(0.0, uKind < 0.5 ? 0.22 : 0.35, abs(dot(normalize(vN), normalize(vV)))), a = (0.2 + 0.8 * smoothstep(0.05, 0.6, f)) * cut * mix(uKind < 0.5 ? 0.3 : 0.35, 1.0, soft) * (uKind < 0.5 ? 1.0 - smoothstep(0.7, 1.0, b) : uKind > 1.5 ? 1.0 - smoothstep(0.45, 1.0, b) : 1.0) * (1.0 - uOut * uOut) * uSee * (vX.y > 0.5 ? 0.95 : 0.8);
       gl_FragColor = vec4(c * a * 1.45, a * 0.8); }`;
   let base = null; const geos = {};
   const lin = (c) => new THREE.Color(c), dyed = (c) => (typeof Dye !== 'undefined' && Dye.now ? Dye.of(c, Dye.now) : c);

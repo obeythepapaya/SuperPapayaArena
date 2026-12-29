@@ -17,20 +17,20 @@ const Gait = (() => {
   //   sway  the hips from side to side   twist  the shoulders against the hips   bob  up and down   arm  how much a free arm swings   wide  feet apart
   //   one  running, the right hand carries it alone and the left arm swings along (hold: the staff's place then: x, y, z, tilt, roll)
   //   run, walk: where the weapon is carried on the way, a pose as in swing.js; pump: how it moves with the steps [x, y, z, yaw, pitch]
-  const BASE = { cad: 1, len: 1, crouch: 0.06, lean: 0.07, sway: 0.03, twist: 0.2, bob: 1, arm: 1, wide: 0 };
+  const BASE = { cad: 1, len: 1, crouch: 0.06, lean: 0.07, sway: 0.03, twist: 0.2, bob: 1, arm: 1, wide: 0, roll: 0.012, out: 0.06 }; // (roll: the shoulders tip with every step; out: how far the free arm swings away from the body. User's clip against ours, 2026-12-29: the arms far out, the trunk alive)
   const STYLE = {
     // upright at the right shoulder in both hands, and there it stays: walking, running, circling, the body moves under a quiet blade (after the user's own clips, 2026-12-27; before, over the shoulder)
-    gsword: { cad: 0.92, len: 1.06, crouch: 0.06, lean: 0.075, sway: 0.035, twist: 0.2, bob: 1.05, run: [-0.32, 1.17, 0.18, 0.1, 1.74, 0, -0.14, 0.05], walk: [-0.31, 1.16, 0.23, 0.1, 1.56, 0, -0.12, 0.04], pump: [0.012, 0.022, 0.018, 0.02, 0.03] },
+    gsword: { cad: 0.92, len: 1.06, crouch: 0.08, lean: 0.115, sway: 0.035, twist: 0.24, bob: 1.05, roll: 0.02, run: [-0.39, 1.16, 0.21, 0.1, 1.74, 0, -0.14, 0.05], walk: [-0.31, 1.16, 0.23, 0.1, 1.56, 0, -0.12, 0.04], pump: [0.012, 0.022, 0.018, 0.02, 0.03] },
     // slanting across the body in both hands, a wide prowling run
-    gaxe: { cad: 0.94, len: 1.04, crouch: 0.13, lean: 0.16, sway: 0.05, twist: 0.24, bob: 1, wide: 0.05, run: [0.02, 1.2, 0.34, -1.15, 0.66, 0, -0.06, 0.1], walk: [0.02, 1.19, 0.32, -0.8, 0.72, 0, -0.06, 0.05], pump: [0.015, 0.02, 0.035, 0.07, 0.04] },
+    gaxe: { cad: 0.94, len: 1.04, crouch: 0.13, lean: 0.18, sway: 0.05, twist: 0.24, bob: 1, wide: 0.05, roll: 0.02, run: [0.02, 1.2, 0.34, -1.15, 0.66, 0, -0.06, 0.1], walk: [0.02, 1.19, 0.32, -0.8, 0.72, 0, -0.06, 0.05], pump: [0.015, 0.02, 0.035, 0.07, 0.04] },
     // the weight on the shoulder: heavy, stamping, rolling from side to side
-    hammer: { cad: 0.86, len: 1.0, crouch: 0.09, lean: 0.12, sway: 0.075, twist: 0.17, bob: 1.35, wide: 0.05, run: [-0.18, 1.3, 0.36, 0.35, 2.05, 0, -0.16, 0.09], walk: [0, 1.2, 0.32, -0.4, 0.95, 0, -0.08, 0.04], pump: [0.012, 0.045, 0.02, 0.03, 0.1] },
+    hammer: { cad: 0.86, len: 1.0, crouch: 0.09, lean: 0.12, sway: 0.055, twist: 0.18, bob: 1.1, wide: 0.05, roll: 0.02, run: [-0.18, 1.3, 0.36, 0.35, 2.05, 0, -0.16, 0.09], walk: [0, 1.2, 0.32, -0.4, 0.95, 0, -0.08, 0.04], pump: [0.012, 0.045, 0.02, 0.03, 0.1] },
     // level at the hip, point forward, light quick feet
-    spear: { cad: 1.05, len: 1, crouch: 0.08, lean: 0.12, sway: 0.025, twist: 0.2, bob: 0.9, run: [-0.24, 1.14, 0.03, 0.45, 0.11, 0, -0.56, 0.06], walk: [-0.24, 1.1, 0.04, 0.4, 0.2, 0, -0.45, 0.04], pump: [0.006, 0.02, 0.03, 0.03, 0.03] },
+    spear: { cad: 1.05, len: 1, crouch: 0.08, lean: 0.15, sway: 0.025, twist: 0.2, bob: 0.9, run: [-0.27, 1.14, 0.03, 0.45, 0.11, 0, -0.56, 0.06], walk: [-0.24, 1.1, 0.04, 0.4, 0.2, 0, -0.45, 0.04], pump: [0.006, 0.02, 0.03, 0.03, 0.03] },
     // behind the shield, the sword low and back
-    sns: { cad: 1, len: 0.98, crouch: 0.1, lean: 0.11, sway: 0.03, twist: 0.14, bob: 0.95, run: [-0.44, 1.04, -0.02, -0.5, -0.32, 0, -0.3, 0.07], walk: [-0.41, 1.06, 0.2, 0.1, 0.35, 0, -0.2, 0.03], pump: [0.01, 0.03, 0.11, 0.08, 0.1] },
+    sns: { cad: 1, len: 0.98, crouch: 0.1, lean: 0.14, sway: 0.03, twist: 0.15, bob: 0.95, run: [-0.51, 1.04, -0.02, -0.5, -0.32, 0, -0.3, 0.07], walk: [-0.41, 1.06, 0.2, 0.1, 0.35, 0, -0.2, 0.03], pump: [0.01, 0.03, 0.11, 0.08, 0.1] },
     // a hunter: low, leaning far forward, arms pumping
-    hatchet: { cad: 1.08, len: 1.04, crouch: 0.12, lean: 0.2, sway: 0.03, twist: 0.3, bob: 0.95, arm: 1.35, run: [-0.47, 1.05, 0.14, 0.12, 1.08, 0, -0.06, 0.08], walk: [-0.5, 1.04, 0.2, 0.12, 1.22, 0, -0.03, 0.08], pump: [0.02, 0.035, 0.13, 0.06, 0.16] },
+    hatchet: { cad: 1.08, len: 1.04, crouch: 0.12, lean: 0.22, sway: 0.03, twist: 0.3, bob: 0.95, arm: 1.35, roll: 0.02, out: 0.3, run: [-0.7, 1.08, 0.1, 0.12, 1.08, 0, -0.06, 0.08], walk: [-0.5, 1.04, 0.2, 0.12, 1.22, 0, -0.03, 0.08], pump: [0.025, 0.035, 0.15, 0.07, 0.16] },
     // the gun across the chest, short even steps, the body quiet
     musket: { cad: 1.08, len: 0.93, crouch: 0.1, lean: 0.1, sway: 0.02, twist: 0.12, bob: 0.7, pump: [0.014, 0.022, 0.012, 0.05, 0.04] },
     // the staff swings along at the side
@@ -71,7 +71,7 @@ const Gait = (() => {
     const keep = -(B.z + shift / 0.9) * Math.cos(m.hip); LL.z += keep; LR.z += keep; // (the hips move over the feet, the feet stay on their line)
     if (B.l > 0) { KR.x += 0.2 * B.l; LR.x -= 0.1 * B.l; } else { KL.x -= 0.2 * B.l; LL.x += 0.1 * B.l; }
     U.y += -pel - Math.sin(m.walk - 0.25 * (1 - 2 * m.back)) * A * S.twist * (0.85 + 0.35 * m.run) * (1 - 0.7 * m.back) * (0.35 + 0.65 * q) + near0(t * 0.8, id + 3) * (0.018 + 0.016 * m.go) * q;
-    U.z += -(MELEE[f.wid] ? list : B.z) * 1.1 + B.s * (MELEE[f.wid] ? 0.55 : 0.3) * q + near0(t * 0.9, id + 6) * 0.016 * q; U.x += B.k * 0.95 * (0.4 + 0.6 * q);
+    U.z += Math.sin(m.walk - 0.6) * A * S.roll * (0.4 + 0.6 * m.run) * (1 - 0.7 * m.back) * (0.25 + 0.75 * q); U.z += -(MELEE[f.wid] ? list : B.z) * 1.1 + B.s * (MELEE[f.wid] ? 0.55 : 0.3) * q + near0(t * 0.9, id + 6) * 0.016 * q; U.x += B.k * 0.95 * (0.4 + 0.6 * q);
     return B;
   }
   // ---- standing ready to fight (user, 2026-12-24: "a bad ass look, like they are prepared to fight, not overly exaggerated") and braced behind a block
@@ -107,6 +107,24 @@ const Gait = (() => {
     }
     const go = (n, to, k) => { w[n] += (to - w[n]) * (1 - Math.exp(-dt * k)); }; go('stop', env(w.ts, 0.06, 0.13, 0.52), 24); go('off', env(w.to, 0.05, 0.1, 0.45), 20); go('round', env(w.tr, 0.05, 0.1, 0.36), 24); go('cut', w.ck * env(w.tc, 0.08, 0.17, 0.46), 26); return w;
   }
+  // ---- turning right round at a run (user, 2026-12-29: "our looks wonky on the 180 switch"; their clip: she drops low WHILE she turns, one foot planted wide where she was running to, and pushes off from it. Ours spun
+  // upright with a leg in the air and ducked when it was all over). The outer foot stands on one spot of the ground, the hips sink with the turn and are up again when it is done, the trunk leans the new way; the stride goes on from that foot
+  const PV = { R: 0.46, low: 0.18, lean: 0.24 };
+  function pivot(f, dt, V) { // -> how much of it there is, 0 to 1
+    const p = f._pv || (f._pv = { on: false, k: 0, t: 9, x: 0, z: 0, r0: 1, s: 1 }), d = wrapAngle(f.faceYaw - f.seenYaw), r = Math.abs(d), ok = f.alive && f._easy && f.yOff < 0.05 && !f._lo && !f._roll; p.t += dt;
+    if (!p.on && ok && r > 1.9 && p.t > 0.25 && Math.hypot(V.x, V.z) > 3) { const l = Math.hypot(V.x, V.z), g = f.group.position; p.on = true; p.t = 0; p.s = Math.sign(d) || 1; p.r0 = r; p.x = g.x + V.x / l * PV.R; p.z = g.z + V.z / l * PV.R; }
+    if (p.on && (!ok || r < 0.1 || p.t > 0.5)) p.on = false; const u = 1 - r / p.r0, to = p.on ? smooth(p.t / 0.05) * (1 - smooth((u - 0.68) / 0.3)) : 0; p.k += (to - p.k) * (1 - Math.exp(-dt * (to > p.k ? 42 : 24))); if (p.k < 0.004) p.k = 0; return p.k;
+  }
+  // the trunk and the stride during it; the feet themselves are put down in moves.js (feet), by exact reach
+  function pivotBody(f, dt, yaw, b, U) {
+    const p = f._pv, k = p ? p.k : 0; if (!k) return; const n = f.faceYaw - yaw; b.rotation.x += PV.lean * k * Math.cos(n); b.rotation.z -= PV.lean * k * Math.sin(n); b.position.y -= PV.low * k; U.x += 0.10 * k;
+    if (k > 0.4) f.walk += wrapAngle(TAU * (p.s > 0 ? 0.62 : 0.12) - f.walk) * (1 - Math.exp(-dt * 26)); // (out of it he pushes off with the foot that stands)
+  }
+  // where a foot stands during it (side: 1 left, -1 right), as seen from the fighter; null: not turning
+  const PO = { k: 0, x: 0, z: 0 }; function pivotFoot(f, side) {
+    const p = f._pv; if (!p || !p.k) return null; const g = f.group.position, sy = Math.sin(f.seenYaw), cy = Math.cos(f.seenYaw); let wx = (p.x - g.x) / MODEL_S, wz = (p.z - g.z) / MODEL_S; const l = Math.hypot(wx, wz), m = clamp(l, 0.2, 0.6) / (l || 1); wx *= m; wz *= m;
+    const x = wx * cy - wz * sy, z = wx * sy + wz * cy, outer = side < 0 === p.s > 0; PO.k = p.k; PO.x = outer ? x : -x * 0.28 + side * 0.09; PO.z = outer ? z : -z * 0.28; return PO;
+  }
   const BR = { feet: [0, 0] };
   function brace(f, R, w, ld) { const k = w.stop, l = ld * ld * (3 - 2 * ld); if (k < 0.004 && l < 0.004) return R; for (const n in R) if (n !== 'feet') BR[n] = R[n]; BR.hold = R.hold; BR.left = R.left; BR.staff = R.staff; BR.gun = R.gun; BR.arms = R.arms; BR.feet[0] = R.feet[0] + 0.15 * k; BR.feet[1] = R.feet[1] - 0.04 * k; BR.low = R.low + 0.1 * k + 0.24 * l; BR.lean = R.lean - 0.2 * k + 0.1 * l; BR.chest = R.chest + 0.07 * k; return BR; }
   const ready = (f) => READY[f.wid] || STAND, guard = (f) => GUARDS[f.wid] || GUARD;
@@ -138,5 +156,5 @@ const Gait = (() => {
       L.x = lerp(L.x, -th - lean, on); K.x = lerp(K.x, n, on); L.y = lerp(L.y, 0, on); }
     b.position.y = lerp(b.position.y, h - THIGH - SHIN, on); f._prev[0] = LL.x; f._prev[3] = LR.x; f._prev[1] = LL.y; f._prev[4] = LR.y; f._prev[24] = KL.x; f._prev[25] = KR.x; f._prev[19] = b.position.y;
   }
-  return { step, stepSide, CURVE, of, legs, loose, stand, STYLE, weight, brace, ready, guard, plant, footing };
+  return { pivot, pivotBody, pivotFoot, step, stepSide, CURVE, of, legs, loose, stand, STYLE, weight, brace, ready, guard, plant, footing };
 })();

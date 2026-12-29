@@ -30,7 +30,7 @@ const leapTo = (f, far) => { let L = far; for (const e of G.enemiesOf(f)) { cons
 const mana = (f, n) => { f.mana = Math.min(100, f.mana + n); };
 // Everybody within `r` around you, at `at` seconds. (abNova with a choice about grit, and the feet stay planted)
 function ringHit(f, o) {
-  f.startAct({ kind: 'ability', grit: !!o.grit, dur: o.dur, anim: o.anim, moveMul: o.moveMul ?? 0.2, lockFace: true, range: o.r, events: [{ at: o.at, fn: () => {
+  f.startAct({ kind: 'ability', grit: !!o.grit, dur: o.dur, anim: o.anim, heft: o.heft, moveMul: o.moveMul ?? 0.2, lockFace: true, range: o.r, events: [{ at: o.at, fn: () => {
     G.fx.ring(f.pos, o.r, o.color); Sfx3(f, o.sound || 'slam'); G.shakeAt(f, 0.25); G.aoe(f, f.pos, o.r, o.dmg, Object.assign({ kind: 'melee' }, o.opts)); if (o.after) o.after();
   } }] });
   return true;
@@ -39,7 +39,7 @@ function ringHit(f, o) {
 // ================================================ Sword and shield
 const realT = (f, s) => s * pace({ kind: 'ability', slow: slowOf(f.wid, 'ability') }); // seconds you really wait -> the move's own clock
 art('sns:Steel Cyclone', { cd: 15, desc: 'One full spin with the blade out: 145% damage to everyone within 2 m.',
-  use: (f) => ringHit(f, { r: 2, dmg: pc('sns', 145), at: 0.22, dur: 0.66, anim: 'spin', moveMul: 0.5, color: 0xd8e4ff, sound: 'cyclone' }) && (G.fx.whirl(f, 2, 0.12, 0.5, 1, 0xd8e4ff, false, 1.15), true) });
+  use: (f) => ringHit(f, { r: 2, dmg: pc('sns', 145), at: 0.15, dur: 0.46, heft: 0.33, anim: 'spin', moveMul: 0.5, color: 0xd8e4ff, sound: 'cyclone' }) && (G.fx.whirl(f, 2, 0.07, 0.34, 1, 0xd8e4ff, false, 1.15), true) });
 ups('sns:Steel Cyclone',
   ['sn_tac', 'Loose Plates', '💔', 'Enemies hit take 5% more damage for 10 s.', { hit: (f, e) => rend(e, 5, 10) }],
   ['sn_tac2', 'Again', '♻️', 'Every enemy hit takes 10% off its cooldown.', { hit: (f, e, o, c) => cutOne(f, c.sk, c.sk.cd * 0.1) }]);
@@ -49,7 +49,7 @@ ups('sns:Rising Edge',
   ['sn_tct', 'Sure Footing', '🗿', 'Nothing can interrupt the slice.', {}],
   ['sn_tct2', 'Second Plan', '🧠', 'If it hits, your other sword and shield skills come back 25% sooner.', { hit: (f, e, o, c) => { if (oncePer(f, 'tct')) cut(f, 0.25, true, c.sk); } }]);
 art('sns:Leaping Cut', { cd: 18, desc: 'Leap up to 7.5 m and cut down for 140% damage.', ai: { min: 2.5, max: 8.3 },
-  use: (f) => { f.startAct(leapAct(f, { k: 0.71, dist: leapTo(f, 7.5), r: 2.3, dmg: pc('sns', 140), color: 0xd8e4ff })); return true; } });
+  use: (f) => { f.startAct(leapAct(f, { now: true, k: 0.5, vy: 5.3, dist: leapTo(f, 7.5), r: 2.3, dmg: pc('sns', 140), color: 0xd8e4ff })); return true; } });
 ups('sns:Leaping Cut',
   ['sn_cow', 'Last Breath', '💀', '+50% damage to enemies below 30% health.', { mul: (f, e) => (e.hp < e.maxHp * 0.3 ? 1.5 : 1) }],
   ['sn_cow2', 'No Way Out', '🐌', 'Slows by 25% for 3 s. From behind: by 50% for 8 s.', { hit: (f, e, o, c) => (behind(c) ? slowed(e, 50, 8) : slowed(e, 25, 3)) }]);
@@ -115,7 +115,7 @@ ups('spear:Low Spin',
   ['sp_fin', 'Pin Them', '🗡️', 'Drive the spear into the ground in front of you right after it: 130 damage.', {}],
   ['sp_fin2', 'Rooted Feet', '🗿', 'Nothing can interrupt the sweep.', {}]);
 art('spear:Spear Wheel', { cd: 12, desc: 'Whirl the spear overhead: 120% damage to everyone within 2.2 m. They are pushed 3 m away and slowed by 50% for 3 s.',
-  use: (f) => { ringHit(f, { r: 2.2, dmg: pc('spear', 120), at: 0.24, dur: 0.7, anim: 'wheel', color: 0xffe0a0, sound: 'heavySwing', grit: up(f, 'sp_mom2'), opts: { knock: 4, slow: { mul: 0.5, t: 3 } } }); G.fx.whirl(f, 2.2, 0.17, 0.5, 1.4, 0xbfe6ff, false, 1.7); return true; } });
+  use: (f) => { ringHit(f, { r: 2.2, dmg: pc('spear', 120), at: 0.17, dur: 0.5, heft: 0.36, anim: 'wheel', color: 0xffe0a0, sound: 'heavySwing', grit: up(f, 'sp_mom2'), opts: { knock: 4, slow: { mul: 0.5, t: 3 } } }); G.fx.whirl(f, 2.2, 0.1, 0.36, 1.4, 0xbfe6ff, false, 1.7); return true; } });
 ups('spear:Spear Wheel',
   ['sp_mom', 'Fresh Wind', '🌬️', 'Every enemy hit gives you 25 stamina.', { hit: (f) => stamina(f, 25) }],
   ['sp_mom2', 'Unstopped', '🗿', 'Nothing can interrupt the whirl.', {}]);
@@ -161,7 +161,7 @@ ups('spear:Pole Vault',
 
 // ================================================ Hatchet
 art('hatchet:Bloodrage', { cd: 30, desc: 'Let the beast out: for 12 s you glow red and deal 20% more damage.',
-  use(f) { f.addStatus('berserk', 12); G.fx.ring(f.pos, 3.2, 0xff2010); G.fx.burst(f.chest(), 0xff2a18, 26, 6); Sfx3(f, 'ironwill'); return true; } });
+  use(f) { f.addStatus('berserk', 12); G.fx.roarWave(f.pos, 3.2, 0xff2814); G.fx.burst(f.chest(), 0xff2a18, 26, 6); Sfx3(f, 'ironwill'); return true; } });
 ups('hatchet:Bloodrage',
   ['ha_feed', 'Off the Leash', '💨', 'You also run 20% faster, and slows and roots fall off you.', { use: (f) => { cleanse(f, ['slow', 'root']); haste(f, 1.2, 12); } }],
   ['ha_feed2', 'Thick Blood', '❤️', 'You heal 25 every second while it lasts.', { use: (f) => { for (let i = 1; i <= 12; i++) G.later(i, () => { if (f.alive && f.has('berserk')) G.heal(f, f, 25); }); } }]);
@@ -228,8 +228,8 @@ ups('gaxe:Reaping Hook',
   ['ax_barb2', 'Taste', '❤️', 'It heals you for 30% of its damage, and enemies hit take 10% more damage for 5 s.', { hit: (f, e, o, c) => { G.heal(f, f, c.dmg * 0.3); rend(e, 10, 5); } }]);
 ups('gaxe:Vortex', null, ['ax_crush2', 'Heavy Air', '🥀', 'Whoever is caught in the burst deals 10% less damage and takes 10% more for 5 s.', { hit: (f, e) => { e.addStatus('weaken', 5); rend(e, 10, 5); } }]);
 SK['gaxe:Vortex'].cd = 22;
-art('gaxe:Undertow', { cd: 20, desc: 'One quick, low spin that drags everyone within 2.4 m in to your feet: 110% damage.',
-  use: (f) => { G.fx.whirl(f, 2.4, 0.06, 0.52, 1, 0x7fd0ff, true); return abNova(f, { r: 2.4, dmg: pc('gaxe', 110), at: 0.22, dur: 0.6, anim: 'axSpin', color: 0x7fd0ff, sound: 'heavySwing', opts: { slow: { mul: 0.7, t: 2 } }, after: () => reelIn(f, 3, 1.5) }); } });
+art('gaxe:Undertow', { cd: 20, desc: 'One instant, violent spin that drags everyone within 2.4 m in to your feet: 110% damage.',
+  use: (f) => { G.fx.maelstrom(f, 2.4); return abNova(f, { r: 2.4, dmg: pc('gaxe', 110), at: 0.08, dur: 0.34, anim: 'axSpin', color: 0xd8181c, sound: 'heavySwing', opts: { slow: { mul: 0.7, t: 2 } }, after: () => reelIn(f, 3, 1.5) }); } });
 ups('gaxe:Undertow', null, ['ax_deep2', 'Drink', '❤️', 'You heal 50 for every enemy it drags in.', { hit: (f) => G.heal(f, f, 50) }]);
 
 // ================================================ War hammer

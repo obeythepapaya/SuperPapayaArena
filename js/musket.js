@@ -152,7 +152,7 @@ function gunRay(f) {
 // Something solid close in front of the barrel, nearer than what the crosshair is on (or right at the muzzle)
 function gunBlocked(f) { if (!f.alive || !shoots(f)) return false; const r = gunRay(f), t = Phys.ray3(r.o, r.dir, r.far + 0.2).t; return t < r.far - 0.7 && t < 14 || t < (f.wid === 'musket' ? 1.3 : 0.3); }
 // The round in the gun shows on the barrel: green = burning powder, bright red = the heavy charge
-const ROUND = { overload: 0xff0008, emberload: 0x00e020 };
+const ROUND = { overload: 0xff2a0c, emberload: 0x2fd048 };
 function gunGlow(f) {
   const k = f.has('overload') ? 'overload' : f.has('emberload') ? 'emberload' : ''; let g = f.glowG; if (!g && !k) return;
   if (!g) {
@@ -163,5 +163,5 @@ function gunGlow(f) {
   }
   g.visible = !!k && !f.has('vanish'); if (!g.visible) return;
   const p = 0.5 + 0.5 * Math.sin(G.time * (k === 'overload' ? 11 : 6)); for (const q of [g.core, g.halo, g.lock, g.tip]) q.material.color.setHex(ROUND[k]);
-  g.core.material.opacity = 0.85 + 0.15 * p; g.halo.material.opacity = 0.16 + 0.2 * p; g.lock.scale.setScalar(0.16 + 0.04 * p); g.tip.scale.setScalar(0.18 + 0.06 * p);
+  g.core.material.opacity = 0.42 + 0.12 * p; g.halo.material.opacity = 0.07 + 0.08 * p; g.lock.scale.setScalar(0.16 + 0.04 * p); g.tip.scale.setScalar(0.18 + 0.06 * p);
 }

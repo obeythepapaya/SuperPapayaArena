@@ -147,7 +147,7 @@ const EXTRA = {
     { name: "Executioner's Chop", cd: 12, icon: '⚰️', desc: 'Jump high into the air, up to 3.5 m forward, and slam the axe down on everyone within 2.2 m of where it lands. Against a target below 40% health it deals +50%.', ai: { min: 0, max: 4.5 },
       use: (f) => {
         return jumpSlam(f, { dur: 0.92, up: [0.1, 9.2], fall: 0.48, at: 0.55, dist: 3.5, range: 5, hit: () => {
-          const p = ahead(f, 1.4); G.fx.crack(p, 2.3, 0xff4030, 1.5); G.fx.rocks(p, 0.4); G.fx.dust(p); Sfx3(f, 'slam', 0.8); G.shakeAt(f, 0.4);
+          const p = ahead(f, 1.4); G.fx.crack(p, 2.3, 0xff4030, 1.5); G.fx.rocks(p, 0.4); Sfx3(f, 'slam', 0.8); G.shakeAt(f, 0.4);
           G.aoe(f, p, 2.2, 200, { kind: 'melee', heavy: true, execute: { below: 0.4, mul: 1.5 } });
         } });
       } }

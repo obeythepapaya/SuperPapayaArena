@@ -89,8 +89,8 @@ function makeFlame(scene, x, y, z, s) {
     flameMaps.push(makeTex(64, (g, S) => { const q = g.createRadialGradient(32, 32, 0, 32, 32, 32); q.addColorStop(0, 'rgba(255,140,50,.5)'); q.addColorStop(1, 'rgba(255,100,20,0)'); g.fillStyle = q; g.fillRect(0, 0, S, S); }, 1));
   }
   const g = new THREE.Group(), add = (map, w, h, py, op, blend) => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, opacity: op, depthWrite: false, blending: blend || THREE.NormalBlending, fog: false })); sp.center.set(0.5, py); sp.scale.set(w * s, h * s, 1); sp.position.y = -0.06 * s; g.add(sp); return sp; };
-  add(flameMaps[2], 2.6, 2.6, 0.36, 0.8, THREE.AdditiveBlending); const a = add(flameMaps[0], 0.95, 1.5, 0.03, 1), b = add(flameMaps[1], 0.9, 1.35, 0.03, 0.9), off = Math.random() * 9;
-  b.onBeforeRender = () => { const t = performance.now() / 1000 + off, k = 0.5 + 0.5 * Math.sin(t * 9); a.material.opacity = 0.55 + 0.45 * k; b.material.opacity = 1 - 0.5 * k; a.scale.x = 0.95 * s * (1 + 0.12 * Math.sin(t * 13)); b.scale.x = -0.9 * s * (1 + 0.12 * Math.sin(t * 11 + 2)); };
+  const glow = add(flameMaps[2], 2.6, 2.6, 0.36, 0.8, THREE.AdditiveBlending), a = add(flameMaps[0], 0.95, 1.5, 0.03, 1), b = add(flameMaps[1], 0.9, 1.35, 0.03, 0.9), off = Math.random() * 9;
+  b.onBeforeRender = () => { const t = performance.now() / 1000 + off, k = 0.5 + 0.5 * Math.sin(t * 9); const n = g.userData.near ?? 1; glow.material.opacity = 0.8 * n; a.material.opacity = (0.55 + 0.45 * k) * n; b.material.opacity = Math.max(0.01, (1 - 0.5 * k) * n); a.scale.x = 0.95 * s * (1 + 0.12 * Math.sin(t * 13)); b.scale.x = -0.9 * s * (1 + 0.12 * Math.sin(t * 11 + 2)); };
   g.position.set(x, y, z); g.userData.s = 1; scene.add(g);
   return g;
 }

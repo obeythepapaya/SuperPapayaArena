@@ -46,9 +46,9 @@ function guardSpin(f) {
   f.act.sk = sk;
 }
 function leapAct(f, o) { // (k = how long it takes: 1 = as usual, 0.85 = a tad faster)
-  const k = o.k || 1; return { kind: 'ability', grit: true, dur: 0.78 * k, anim: 'leap', moveMul: 0, lockFace: true, range: o.dist + 1, dash: { dist: o.dist, from: 0.05, to: 0.56 * k }, events: [
-    { at: 0.06, fn: () => { f.vy = 7.5 * k; } },
-    { at: 0.58 * k, fn: () => { G.fx.ring(f.pos, o.r, o.color || 0xe0c080); G.fx.dust(f.pos); G.aoe(f, f.pos, o.r, o.dmg, Object.assign({ kind: 'melee' }, o.opts)); Sfx3(f, 'slam'); G.shakeAt(f, 0.3); } }] };
+  const k = o.k || 1; return { kind: 'ability', grit: true, dur: 0.78 * k, anim: 'leap', moveMul: 0, lockFace: true, range: o.dist + 1, dash: { dist: o.dist, from: o.now ? 0 : 0.05, to: 0.56 * k }, events: [ // (now: off the ground the moment the key is pressed)
+    { at: o.now ? 0 : 0.06, fn: () => { f.vy = o.vy || 7.5 * k; } },
+    { at: 0.58 * k, fn: () => { if (f.shield) G.fx.leapLand(f, o.r); else { G.fx.ring(f.pos, o.r, o.color || 0xe0c080); G.fx.dust(f.pos); } G.aoe(f, f.pos, o.r, o.dmg, Object.assign({ kind: 'melee' }, o.opts)); Sfx3(f, 'slam'); G.shakeAt(f, 0.3); } }] };
 }
 // Straight up, a moment in the air, then down hard: `hit` runs as the blow lands. up = [start (s), speed], fall = when it comes down, at = the blow
 function jumpSlam(f, o) {
@@ -95,7 +95,7 @@ WEAPONS.hammer = {
     f: { name: 'Rampage', cd: 15, icon: '🐂', desc: 'Step in and drive the hammer into the ground at their feet: everyone within 2.4 m of the blow is knocked down for 1 s.', ai: { min: 0, max: 3.6 },
       use(f) {
         f.startAct({ kind: 'ability', grit: true, dur: 0.76, anim: 'chop', moveMul: 0.1, lockFace: true, range: 3.8, dash: { dist: 1.8, from: 0.06, to: 0.34 }, guide: { to: 0.34 }, snds: [swingSnd(0.36, 'heavySwing')], events: [{ at: 0.36, fn: () => {
-          const p = ahead(f, 1.6); G.fx.crack(p, 2.5, 0xffa040, 1.6); G.fx.ring(p, 2.4, 0xffb060); G.fx.rocks(p, 0.5); G.fx.dust(p); Sfx3(f, 'slam'); G.shakeAt(f, 0.4);
+          const p = ahead(f, 1.6); G.fx.crack(p, 2.5, 0xffa040, 1.6); G.fx.rocks(p, 0.5); Sfx3(f, 'slam'); G.shakeAt(f, 0.4);
           G.aoe(f, p, 2.4, 190, { kind: 'melee', heavy: true, stun: 1, knockdown: true });
         } }] });
         return true;
@@ -233,7 +233,7 @@ WEAPONS.hatchet = {
   abilities: {
     q: { name: 'Bloodrage', cd: 20, icon: '🩸', desc: 'Let the beast out: for 8 s you glow red, deal +20% damage, run 20% faster and heal a little every second.', ai: { min: 0, max: 8 },
       use(f) {
-        f.addStatus('berserk', 8); G.fx.ring(f.pos, 3.2, 0xff2010); G.fx.burst(f.chest(), 0xff2a18, 26, 6); Sfx3(f, 'ironwill');
+        f.addStatus('berserk', 8); G.fx.roarWave(f.pos, 3.2, 0xff2814); G.fx.burst(f.chest(), 0xff2a18, 22, 6); Sfx3(f, 'ironwill');
         for (let i = 1; i <= 8; i++) G.later(i, () => { if (f.alive) G.heal(f, f, 30); });
         return true;
       } },
@@ -438,13 +438,13 @@ WEAPONS.ice = {
   light(f) {
     if (castWait(f, 0)) return;
     f.startAct({ kind: 'light', dur: 0.45, anim: 'palm', moveMul: 0.6, lockFace: true, range: 28, events: [{ at: 0.15, fn: () => {
-      shot(f, { speed: 34, dmg: 102, color: 0x8fd8ff, color2: 0xffffff, opts: { slow: { mul: 0.85, t: 1.5 }, kind: 'magic' } }); f.mana = Math.min(100, f.mana + 4); Sfx3(f, 'ice', 0.6);
+      shot(f, { speed: 34, dmg: 102, model: 'icebolt', color: 0x8fd8ff, color2: 0xffffff, opts: { slow: { mul: 0.85, t: 1.5 }, kind: 'magic' } }); f.mana = Math.min(100, f.mana + 4); Sfx3(f, 'ice', 0.6);
     } }] });
   },
   heavy(f, c) {
     if (castWait(f, 1, c)) return;
     f.startAct({ kind: 'heavy', dur: 0.6, anim: 'palm', moveMul: 0.4, lockFace: true, range: 28, events: [{ at: 0.2, fn: () => {
-      shot(f, { speed: 30, dmg: 127 + 41 * c, radius: 0.5, scale: 1.7, color: 0x8fd8ff, color2: 0xffffff, opts: { slow: { mul: 0.65, t: 2 }, kind: 'magic' } }); Sfx3(f, 'ice');
+      shot(f, { speed: 30, dmg: 127 + 41 * c, radius: 0.5, scale: 1.7, model: 'icebolt', color: 0x8fd8ff, color2: 0xffffff, opts: { slow: { mul: 0.65, t: 2 }, kind: 'magic' } }); Sfx3(f, 'ice');
     } }] });
   },
   abilities: {
@@ -456,7 +456,7 @@ WEAPONS.ice = {
         const p = f.getAimGround(16);
         f.startAct({ kind: 'ability', dur: 0.5, anim: 'stabX', moveMul: 0.3, lockFace: true, range: 16, events: [{ at: 0.2, fn: () => {
           Sfx3At(p, 'ice');
-          G.fx.blizzard(p, STORM.r, 5);
+          G.fx.blizzard(p, STORM.r, 5, f);
           for (let t = 0.5; t <= 5.001; t += 0.5) G.later(t, () => G.aoe(f, p, STORM.r, 20, { unblockable: true, kind: 'magic', slow: { mul: 0.5, t: 1 }, quiet: true, noStagger: true }));
         } }] });
         return true;
@@ -489,7 +489,7 @@ WEAPONS.void = {
     }
     if (castWait(f, 0)) return;
     f.startAct({ kind: 'light', dur: 0.48, anim: 'palm', moveMul: 0.6, lockFace: true, range: 24, events: [{ at: 0.16, fn: () => {
-      shot(f, { speed: 30, dmg: 102, color: 0xa060ff, color2: 0x301050 }); f.mana = Math.min(100, f.mana + 4); Sfx3(f, 'voidcast', 0.5);
+      shot(f, { speed: 30, dmg: 102, model: 'voidbolt', color: 0xa060ff, color2: 0x301050 }); f.mana = Math.min(100, f.mana + 4); Sfx3(f, 'voidcast', 0.5);
     } }] });
   },
   heavy(f, c) {
@@ -502,7 +502,7 @@ WEAPONS.void = {
     }
     if (castWait(f, 1, c)) return;
     f.startAct({ kind: 'heavy', dur: 0.6, anim: 'palm', moveMul: 0.4, lockFace: true, range: 24, events: [{ at: 0.2, fn: () => {
-      shot(f, { speed: 27, dmg: 127 + 41 * c, radius: 0.5, scale: 1.7, color: 0xa060ff, color2: 0x301050 }); Sfx3(f, 'voidcast');
+      shot(f, { speed: 27, dmg: 127 + 41 * c, radius: 0.5, scale: 1.7, model: 'voidbolt', color: 0xa060ff, color2: 0x301050 }); Sfx3(f, 'voidcast');
     } }] });
   },
   abilities: {

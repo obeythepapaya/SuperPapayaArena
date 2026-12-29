@@ -76,7 +76,7 @@ Phys.pylons = function (p, rad) {
 let iceGeo = null, iceMat = null;
 // one crystal: six sides, a waist and a point; blue at the foot, nearly white at the tip. 1 m tall, stands on its foot
 function crystalGeo() {
-  if (iceGeo) return iceGeo; const N = 6, rows = [[0, 0.85], [0.3, 1], [0.72, 0.66], [1, 0]], pos = [], col = [], a = new THREE.Color(0x0b4a86).convertSRGBToLinear(), b = new THREE.Color(0x9adcf6).convertSRGBToLinear(), c = new THREE.Color();
+  if (iceGeo) return iceGeo; const N = 6, rows = [[0, 0.7], [0.22, 1], [0.58, 0.6], [1, 0]], pos = [], col = [], a = new THREE.Color(0x0b4a86).convertSRGBToLinear(), b = new THREE.Color(0x9adcf6).convertSRGBToLinear(), c = new THREE.Color();
   const P = (j, i) => { const an = (i + (j % 2) * 0.22) / N * TAU, r = rows[j][1] * 0.2 * (1 + 0.16 * Math.sin(i * 2.4 + j)); return [Math.cos(an) * r, rows[j][0], Math.sin(an) * r]; };
   const put = (...v) => { for (const q of v) { pos.push(...q); c.copy(a).lerp(b, Math.pow(q[1], 1.3)); col.push(c.r, c.g, c.b); } };
   for (let j = 0; j < 3; j++) for (let i = 0; i < N; i++) { const p = P(j, i), q = P(j, i + 1), r = P(j + 1, i), s = P(j + 1, i + 1); put(p, r, q); if (j < 2) put(q, r, s); }
@@ -94,13 +94,13 @@ function fangGeo() {
   for (let j = 0; j < R; j++) for (let i = 0; i < N; i++) { const p = P(j, i), q = P(j, i + 1), r = P(j + 1, i), s = P(j + 1, i + 1); put(p, q, r); if (j < R - 1) put(q, s, r); }
   fangGeo_ = new THREE.BufferGeometry(); fangGeo_.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); fangGeo_.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); fangGeo_.computeVertexNormals(); return fangGeo_;
 }
-const crystalMat = () => new THREE.MeshStandardMaterial({ vertexColors: true, emissive: 0x0a3a66, emissiveIntensity: 0.4, roughness: 0.12, metalness: 0.1, flatShading: true, transparent: true, opacity: 0.94, side: THREE.DoubleSide });
+const crystalMat = () => MagicFX.ice(); // (magicfx.js)
 Object.assign(Effects.prototype, {
   // the ground breaks open a little and small ice stands up where the digger is
   iceCrust(p, yaw) {
-    const g = new THREE.Group(), m = crystalMat(), n = 5, s = fwd(yaw + Math.PI / 2), d = fwd(yaw), it = [];
-    for (let i = 0; i < n; i++) { const k = (i - 2) / 2, x = p.x + s.x * k * 0.42 + d.x * rand(-0.28, 0.28), z = p.z + s.z * k * 0.42 + d.z * rand(-0.28, 0.28), c = new THREE.Mesh(crystalGeo(), m), h = rand(0.26, 0.48) * (1.25 - Math.abs(k) * 0.55); c.position.set(x, groundH(x, z) - 0.05, z); c.rotation.set(rand(-0.25, 0.25) + d.z * 0.45, rand(0, 6), -d.x * 0.45 - k * 0.3); g.add(c); it.push([c, h]); }
-    this.add(g, 1.5, (e, u) => { const up = Math.min(1, u * 1.5 / 0.09), out = u > 0.75 ? (1 - u) / 0.25 : 1; for (const [c, h] of it) c.scale.set(h * 1.5, Math.max(0.01, h * up * out), h * 1.5); }, false);
+    const g = new THREE.Group(), m = crystalMat(), n = 7, s = fwd(yaw + Math.PI / 2), d = fwd(yaw), it = [];
+    for (let i = 0; i < n; i++) { const k = (i - 3) / 3, x = p.x + s.x * k * 0.5 + d.x * rand(-0.3, 0.3), z = p.z + s.z * k * 0.5 + d.z * rand(-0.3, 0.3), c = new THREE.Mesh(crystalGeo(), m), h = rand(0.42, 0.85) * (1.25 - Math.abs(k) * 0.65); c.position.set(x, groundH(x, z) - 0.05, z); c.rotation.set(rand(-0.25, 0.25) + d.z * 0.45, rand(0, 6), -d.x * 0.45 - k * 0.3); g.add(c); it.push([c, h]); }
+    this.add(g, 1.5, (e, u) => { const up = Math.min(1, u * 1.5 / 0.09), out = u > 0.75 ? (1 - u) / 0.25 : 1; for (const [c, h] of it) c.scale.set(h * 0.95, Math.max(0.01, h * up * out), h * 0.95); }, false); if (Math.random() < 0.5) this.frostMist(p, 0.9, 1);
     const fm = this.mat(0xcfeeff, 0.55); fm.map = this.soft('swirl'); const fl = landMesh(p, 0.01, 0.8, fm, 0.05, true, 20); this.add(fl, 1.5, (e, u) => { fm.opacity = 0.55 * (1 - u); }, true);
     for (let i = 0; i < 7; i++) this.particle(new V3(p.x + rand(-0.4, 0.4), p.y + 0.1, p.z + rand(-0.4, 0.4)), new V3(rand(-1.2, 1.2) + d.x * 1.5, rand(1.2, 3), rand(-1.2, 1.2) + d.z * 1.5), i % 2 ? 0xdff4ff : 0x8a7f70, rand(0.04, 0.09), rand(0.3, 0.5), 9, i % 2 > 0);
   },
@@ -113,7 +113,7 @@ Object.assign(Effects.prototype, {
     for (const q of [-1, 1]) { fang(q * 0.75, -0.1, 2.8, 0.84, q * 0.3, -q * 0.16, 0.03); fang(q * 1.3, 0.2, 1.7, 0.9, q * 0.55, -q * 0.26, 0.06); fang(q * 0.45, 0.62, 1.15, 1.2, q * 0.35, -q * 0.15, 0.05); }
     for (let i = 0; i < 9; i++) { const a = i / 9 * TAU + rand(-0.2, 0.2), r = rand(0.6, 1.0), x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r, c = new THREE.Mesh(crystalGeo(), m); c.position.set(x, groundH(x, z) - 0.08, z); c.rotation.set(Math.sin(a) * 0.75, rand(0, 6), -Math.cos(a) * 0.75); g.add(c); it.push([c, rand(0.45, 0.8), 1.5, 0.02]); }
     this.add(g, 1.15, (e, u) => { const t = u * 1.15, out = u > 0.78 ? (1 - u) / 0.22 : 1; for (const [c, h, w, wait] of it) { const q = Math.max(0, t - wait), k = q < 0.09 ? q / 0.09 * 1.14 : 1.14 - 0.14 * Math.min(1, (q - 0.09) / 0.08), y = Math.max(0.01, h * k * (0.35 + 0.65 * out)); c.scale.set(h * w * Math.min(1, k + 0.15), y, Math.max(0.01, h * w * Math.min(1.14, k + 0.05))); } m.opacity = 0.96 * out; });
-    this.ring(p, MOLE.r, 0x9fe4ff); const y = p.y; const fm = this.mat(0xbfe8ff, 0.8); fm.map = this.soft('wave'); const fl = landMesh(p, 0.01, MOLE.r + 0.35, fm, 0.06); this.add(fl, 1.1, (e, u) => { fm.opacity = 0.8 * (1 - u); }, true);
+    this.ring(p, MOLE.r, 0x9fe4ff); this.frostMist(p, MOLE.r * 1.3, 9); const y = p.y; const fm = this.mat(0xbfe8ff, 0.8); fm.map = this.soft('wave'); const fl = landMesh(p, 0.01, MOLE.r + 0.35, fm, 0.06); this.add(fl, 1.1, (e, u) => { fm.opacity = 0.8 * (1 - u); }, true);
     for (let i = 0; i < 34; i++) { const a = rand(0, TAU), s = rand(1, 4.5); this.particle(new V3(p.x + Math.cos(a) * 0.5, y + rand(0.2, 1.6), p.z + Math.sin(a) * 0.5), new V3(Math.cos(a) * s, rand(3, 8), Math.sin(a) * s), pick([0xd8f4ff, 0x8fd8ff, 0xffffff, 0x9a8f80]), rand(0.05, 0.12), rand(0.5, 0.9), 11); }
   },
   // shards of ice raining down in a line across the way
@@ -132,6 +132,6 @@ Object.assign(Effects.prototype, {
     // the frozen strip under it shows exactly where it bites
     const n = Math.max(2, Math.ceil(W / 0.3)), strip = (w0, w1, mat, lift) => { const pos = [], uv = [], ix = []; for (let i = 0; i <= n; i++) { const k = -L + W * i / n; for (const [j, w] of [[0, w0], [1, w1]]) { const x = p.x + s.x * k + d.x * w, z = p.z + s.z * k + d.z * w; pos.push(x, groundTop(x, z) + lift, z); uv.push(i / n * W / 2, j); } if (i < n) { const a = i * 2; ix.push(a, a + 1, a + 2, a + 2, a + 1, a + 3); } } const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(ix); const m = new THREE.Mesh(geo, mat); m.frustumCulled = false; return m; };
     const D = HAIL.deep, fade = (u) => Math.min(1, u * dur / 0.2) * (u > 0.9 ? (1 - u) / 0.1 : 1);
-    const bm = this.mat(0x5aa8dc, 0, false), em = this.mat(0xc8f0ff, 0); this.add(strip(-D, D, bm, 0.05), dur, (e, u) => { bm.opacity = 0.5 * fade(u); }, true); for (const w of [-D, D - 0.08]) this.add(strip(w, w + 0.08, em, 0.07), dur, (e, u) => { em.opacity = 0.95 * fade(u); }, true);
+    const im = iceGround(); im.uniforms.uC.value.set(D * 2, 0, 0); this.add(strip(-D, D, im, 0.055), dur, (e, u) => { im.uniforms.uK.value = fade(u); }, true); // (storm.js: plates of ice; it was one flat pane)
   }
 });

@@ -109,12 +109,12 @@ const NEW = {
       use: (f) => { Sfx3(f, 'rl_cock'); f.startAct({ kind: 'ability', grit: true, dur: BRACE.dur, anim: 'brace', moveMul: 0.12, lockFace: true, range: 25, events: [{ at: BRACE.at, fn: () => { G.hitscan(f, 120, 25, { kind: 'ranged', knock: 8, stagger: true, spread: 0.004, big: true }); f.knock.addScaledVector(fwd(f.yaw), -2.2); } }] }); return true; } }
   ],
   gaxe: [
-    { name: 'Undertow', cd: 14, icon: '🌊', desc: 'One quick, low spin that drags everyone within 3.2 m in to your feet.', ai: { min: 1, max: 3.2 },
-      use: (f) => { G.fx.whirl(f, 3.2, 0.06, 0.52, 1, 0x7fd0ff, true); return abNova(f, { r: 3.2, dmg: 130, at: 0.22, dur: 0.48, anim: 'axSpin', color: 0x7fd0ff, sound: 'heavySwing', opts: { slow: { mul: 0.7, t: 2 } }, after: () => reelIn(f, 3.7, 1.5) }); } }
+    { name: 'Undertow', cd: 14, icon: '🌊', desc: 'One instant, violent spin that drags everyone within 3.2 m in to your feet.', ai: { min: 1, max: 3.2 },
+      use: (f) => { G.fx.maelstrom(f, 3.2); return abNova(f, { r: 3.2, dmg: 130, at: 0.08, dur: 0.34, anim: 'axSpin', color: 0xd8181c, sound: 'heavySwing', opts: { slow: { mul: 0.7, t: 2 } }, after: () => reelIn(f, 3.7, 1.5) }); } }
   ],
   hammer: [
     { name: 'Gavel Fall', cd: 14, icon: '⚖️', desc: 'The heaviest blow there is: a long wind-up, then 290 damage straight down in front of you. It follows the camera until it lands.', ai: { min: 0, max: 3 },
-      use: (f) => abSwing(f, { anim: 'chop', wind: 0.52, dur: 0.98, range: 3.4, arc: 80, wide: [0.2, 0.2], lunge: 2.4, dmg: 290, grit: true, follow: {}, sound: 'heavySwing', opts: { heavy: true, stagger: true }, after: () => { const p = ahead(f, 2); G.fx.crack(p, 2.3, 0xffd36b, 1.8); G.fx.dust(p); G.fx.rocks(p, 0.5); Sfx3(f, 'slam'); G.shakeAt(f, 0.45); } }) },
+      use: (f) => abSwing(f, { anim: 'chop', wind: 0.52, dur: 0.98, range: 3.4, arc: 80, wide: [0.2, 0.2], lunge: 2.4, dmg: 290, grit: true, follow: {}, sound: 'heavySwing', opts: { heavy: true, stagger: true }, after: () => { const p = ahead(f, 2); G.fx.crack(p, 2.3, 0xffd36b, 1.8); G.fx.rocks(p, 0.5); Sfx3(f, 'slam'); G.shakeAt(f, 0.45); } }) },
     { name: 'Fault Line', cd: 16, icon: '⛰️', desc: 'Hit the ground and it goes off three times in wide circles, 2, 7 and 11 m out, each one bigger (3.8, 4.4 and 5.2 m to every side). They run under walls. Enemies hit are staggered and deal 10% less damage for 5 s.', ai: { min: 1, max: 13 },
       use: (f) => {
         f.startAct({ kind: 'ability', grit: true, dur: 0.82, anim: 'chop', moveMul: 0.1, lockFace: true, range: 13, guide: { to: 0.36 }, snds: [swingSnd(0.4, 'heavySwing')], events: [{ at: 0.4, fn: () => {

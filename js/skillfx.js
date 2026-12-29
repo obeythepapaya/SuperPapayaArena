@@ -61,7 +61,7 @@ const SKILLFX = {
   gaxe_5: { col: 0xff3a30, hit: true, cue: 'sk_axUp', map: { heavySwing: 'sk_axFall' } },
   gaxe_2: { col: 0xffa060, hit: true, map: { heavySwing: 'sk_axCleave' } },
   gaxe_1: { col: 0x9a6aff, small: true, map: { voidcast: 'sk_pit' } },
-  gaxe_6: { col: 0x7fd0ff, hit: true, cue: 'sk_suck', map: { heavySwing: 'sk_axCleave' } },
+  gaxe_6: { col: 0xd8181c, hit: true, cue: 'sk_suck', map: { heavySwing: 'sk_axCleave' } },
   hammer_1: { col: 0xc8d4e6, hit: true, map: { heavySwing: 'sk_hmBreak' } },
   hammer_6: { col: 0xffd36b, hit: true, cue: 'sk_hmUp', map: { slam: 'sk_hmGavel' } },
   hammer_2: { col: 0xffa040, hit: true, cue: 'sk_hmLeap', map: { slam: 'sk_hmLand' } },

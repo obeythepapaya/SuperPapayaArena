@@ -60,7 +60,7 @@ const Net = (() => {
     evs.push([type, ...args.map(enc)]);
   };
   // every visual effect call made on the host is repeated on friends' screens (only the outer call: an explosion's own sparks come with it)
-  const FXN = ['particle', 'burst', 'slash', 'cone', 'ring', 'explosion', 'tracer', 'shot', 'tell', 'gritHit', 'telegraph', 'pillar', 'flame', 'smoke', 'dust', 'heal', 'zone', 'spike', 'blizzard', 'tether', 'rift', 'howl', 'crack', 'rocks', 'quake', 'crater', 'erupt', 'hitStar', 'whirl', 'vortex', 'gravPuck', 'gravBall', 'gravPop', 'reap', 'chain', 'shards', 'healPool', 'pylonHit', 'iceCrust', 'megaSpike', 'hail', 'meteor', 'gale', 'fireRing'];
+  const FXN = ['particle', 'burst', 'slash', 'cone', 'ring', 'explosion', 'tracer', 'shot', 'tell', 'gritHit', 'telegraph', 'pillar', 'flame', 'smoke', 'dust', 'heal', 'zone', 'spike', 'blizzard', 'tether', 'rift', 'howl', 'crack', 'rocks', 'quake', 'crater', 'erupt', 'hitStar', 'whirl', 'vortex', 'gravPuck', 'gravBall', 'gravPop', 'reap', 'chain', 'shards', 'healPool', 'pylonHit', 'iceCrust', 'megaSpike', 'hail', 'meteor', 'gale', 'fireRing', 'leapLand', 'maelstrom', 'roarWave'];
   let depth = 0;
   for (const m of FXN) {
     const orig = Effects.prototype[m]; if (!orig) continue;
@@ -190,8 +190,9 @@ const Net = (() => {
         if (N.qu && t !== undefined && !inMatch()) N.qu.at = Math.max(N.qu.at, performance.now() + 8000);
         try { fr.conn.send({ t: 'room', ok: t !== undefined }); } catch (e) { } break;
       }
+      case 'load': fr.load = d.n ? performance.now() : 0; break; // (still building pictures: the countdown waits for them too, warm.js)
       case 'hello': case 'gear':
-        if (d.name != null) fr.name = esc(d.name) || 'Friend';
+        if (d.name != null) fr.name = Names.clean(d.name);
         fr.look = Look.clean(d.look); if (okWids(d.wids)) { fr.wids = d.wids.slice(); fr.picks = okPicks(d.picks, fr.wids); }
         if (N.world) { if (d.t === 'hello' && !fr.hello) { fr.hello = true; seatFriend(fr, d.seat); } else if (d.t === 'gear' && fr.f) { fr.gearNew = true; if (inCamp(fr.f)) respawn(fr.f); } break; }
         if (d.t === 'hello' && !fr.hello) {
@@ -439,7 +440,7 @@ const Net = (() => {
   function cleanInfo(i) {
     if (!i || typeof i !== 'object') return null;
     const c = String(i.code || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4); if (c.length !== 4) return null;
-    return { code: c, name: esc(i.name).slice(0, 24) || 'Lobby', mode: [1, 2, 3, 8, 10].includes(+i.mode) ? +i.mode : 3, n: clamp(+i.n || 1, 1, 8), max: clamp(+i.max || 2, 2, 8), playing: !!i.playing, locked: !!i.locked };
+    return { code: c, name: (Chant.foul(String(i.name || '')) ? '' : esc(i.name).slice(0, 24)) || 'Lobby', mode: [1, 2, 3, 8, 10].includes(+i.mode) ? +i.mode : 3, n: clamp(+i.n || 1, 1, 8), max: clamp(+i.max || 2, 2, 8), playing: !!i.playing, locked: !!i.locked };
   }
   function dirLobbies() { const now = Date.now(); for (const [k, v] of dirList) if (now - v.at > 12000) dirList.delete(k); return [...dirList.values()].map(v => v.info); }
   function dirStart() { if (typeof Peer !== 'undefined' && !dirPeer) claimDir(); }
@@ -546,7 +547,7 @@ const Net = (() => {
     for (const f of G.fighters) dropFighter(f);
     if (G.world || G.warm) clearArena(); G.warm = 0; N.full = false; clearClient();
     G.world = !!m.world; G.flip = !!m.flip; G.war = !!m.war; G.map = useMap(scene, G.war ? 'war' : m.map === 'crags' ? 'crags' : 'temple');
-    G.fighters = m.roster.map((r, i) => { if (r.beast && m.war) return laid(Cinder.add()); const f = new Fighter(r.team, r.wids, esc(r.name), i === m.you, r.picks, r.look); f.human = r.human; f.gone = !!r.gone; return f; });
+    G.fighters = m.roster.map((r, i) => { if (r.beast && m.war) return laid(Cinder.add()); const f = new Fighter(r.team, r.wids, Names.clean(r.name), i === m.you, r.picks, r.look); f.human = r.human; f.gone = !!r.gone; return f; });
     me = G.player = G.fighters[m.you];
     takeMe();
     for (const f of G.fighters) scene.add(f.group);
@@ -565,7 +566,7 @@ const Net = (() => {
   // someone's place in the war changed hands (a player came or left, or has new weapons)
   function seatClient(m) {
     if (!G.fighters[m.i] || !Array.isArray(m.p)) return;
-    const mine = G.fighters[m.i] === me, f = new Fighter(m.r.team, m.r.wids, esc(m.r.name), mine, m.r.picks, m.r.look); f.human = m.r.human; f.gone = !!m.r.gone;
+    const mine = G.fighters[m.i] === me, f = new Fighter(m.r.team, m.r.wids, Names.clean(m.r.name), mine, m.r.picks, m.r.look); f.human = m.r.human; f.gone = !!m.r.gone;
     replaceFighter(m.i, f, true); f.reset(new V3(m.p[0], m.p[1], m.p[2]), m.p[3]); f.net = null;
     if (mine) { me = f; takeMe(); G.camYaw = f.yaw; G.camPitch = 0.22; pending = []; }
   }
@@ -588,6 +589,8 @@ const Net = (() => {
   }
   function sendPress(k, a) { send({ t: 'p', k, a: a ?? null, s: lastSn }); }
   N.giveUp = () => sendPress('giveup');
+  let told = 0; N.tellLoad = (left) => { const t = performance.now(); if (t - told < 350) return; told = t; send({ t: 'load', n: left ? 1 : 0 }); };
+  N.friendsLoad = () => { const t = performance.now(); return friends.some(fr => fr.load && t - fr.load < 2500); };
   N.sendInput = (f, lmb) => {
     const now = performance.now();
     seq++;
@@ -816,7 +819,7 @@ const Net = (() => {
   function drawQueue(list, you, playing) {
     const m = N.qu ? N.qu.mode : N.looking || 3; if (N.qu) N.qu.playing = playing;
     $$('qTitle').textContent = m === 1 ? '1V1 DUELS' : '3V3 ARENA';
-    const seat = (p, i) => p ? `<div class="qS${i === you ? ' me' : ''}"><div>${p.wids.map(w => WEAPONS[w] ? wIc(w) : '').join('')}</div><b>${esc(p.name)}</b></div>` : '<div class="qS none"><div>?</div><b>Open</b></div>';
+    const seat = (p, i) => p ? `<div class="qS${i === you ? ' me' : ''}"><div>${p.wids.map(w => WEAPONS[w] ? wIc(w) : '').join('')}</div><b>${esc(Names.clean(p.name))}</b></div>` : '<div class="qS none"><div>?</div><b>Open</b></div>';
     const col = (t) => { const r = list.map((p, i) => ({ p, i })).filter(x => x.p.team === t); return `<div class="qT" style="--t:${TEAM_CSS[t]}">${Array.from({ length: m }, (_, k) => r[k] ? seat(r[k].p, r[k].i) : seat()).join('')}</div>`; };
     $$('qTeams').innerHTML = col(0) + '<div class="qV">VS</div>' + col(1);
     const full = !!N.qu && !playing && list.length >= m * 2; N.count = list.length;
@@ -828,10 +831,12 @@ const Net = (() => {
   const esc2 = (s) => String(s).replace(/[<>&]/g, '');
   const meRow = () => [{ name: N.name || 'You', team: 0, wids: G.playerWeapons.slice() }];
   // walk into place k: 'ok', 'full', 'none' (nobody there), 'dead' (no link comes about), 'net' (no connection at all), 'stop'
+  // a time limit that counts only while the browser can answer: with the graphics still loading the picture stands for seconds, and a good connection was given up (2026-12-29)
+  const patience = (ms, fn) => { let l = performance.now(), n = 0; const id = setInterval(() => { const t = performance.now(); n += Math.min(t - l, 350); l = t; if (n >= ms) { clearInterval(id); fn(); } }, 250); return id; };
   function tryQueue(tok, mode, k, party) {
     return new Promise((res) => {
       const p = new Peer(peerOpts()); let done = false;
-      const fin = (r) => { if (done) return; done = true; clearTimeout(tm); try { p.destroy(); } catch (e) { } res(r); }, tm = setTimeout(() => fin('dead'), 9500);
+      const fin = (r) => { if (done) return; done = true; clearInterval(tm); try { p.destroy(); } catch (e) { } res(r); }, tm = patience(12000, () => fin('dead'));
       p.on('error', (e) => fin(e.type === 'peer-unavailable' ? 'none' : 'net'));
       p.on('open', async () => {
         await relaySoon(); if (done) return; const c = p.connect(qId(mode, k), { reliable: true });
@@ -839,7 +844,7 @@ const Net = (() => {
         c.on('data', (d) => {
           if (done) { if (hostConn === c) fromHost(d); return; }
           if (!d || d.t === 'full' || d.t === 'bye') return fin('full'); if (d.t !== 'lobby' || !d.q) return; if (tok !== wTok) return fin('stop');
-          done = true; clearTimeout(tm); peer = p; hostConn = c; code = ''; N.ac = N.cl = true; N.ho = false; N.looking = 0; fromHost(d); res('ok');
+          done = true; clearInterval(tm); peer = p; hostConn = c; code = ''; N.ac = N.cl = true; N.ho = false; N.looking = 0; fromHost(d); res('ok');
         });
         const end = () => { if (hostConn === c) hostGone(); else fin('dead'); }; c.on('close', end); c.on('error', end);
       });
@@ -1056,8 +1061,9 @@ const Net = (() => {
   // ---------- menu wiring ----------
   N.setupMenu = () => {
     if (!N.name) N.name = 'Player' + Math.floor(Math.random() * 90 + 10);
-    const nm = $$('mpName'); nm.value = N.name;
-    nm.oninput = () => { N.name = esc(nm.value) || 'Player'; saveSettings(); };
+    if (Names.why(N.name)) N.name = 'Player' + Math.floor(Math.random() * 90 + 10); const nm = $$('mpName'), no = $$('nameNo'); nm.value = N.name;
+    nm.oninput = () => { const w = Names.why(nm.value); no.textContent = w; nm.classList.toggle('bad', !!w); if (!w) { N.name = nm.value.trim(); saveSettings(); } }; // (a name that is not allowed is never used: the last good one stays)
+    nm.addEventListener('blur', () => { if (Names.why(nm.value)) { nm.value = N.name; nm.classList.remove('bad'); setTimeout(() => { no.textContent = ''; }, 2500); } });
     $$('hostBtn').onclick = () => { Sfx.init(); hostGame(); };
     $$('joinBtn').onclick = () => { Sfx.init(); joinGame($$('mpCode').value, $$('mpCodePass').value); };
     $$('mpCode').addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') joinGame($$('mpCode').value, $$('mpCodePass').value); });

@@ -86,17 +86,15 @@ Object.assign(Effects.prototype, {
   // The blade going round: a bright arc chasing itself at the real reach, `n` turns between t0 and t1 (seconds of the move, before its pace). pull = rings that close in
   whirl(f, r, t0, t1, n, color, pull, h) { // (h = how high the arc runs, for a weapon swung overhead; then without the ring on the ground)
     if (!f) return; const k = slowOf(f.wid, 'ability'), a0 = t0 / k, a1 = t1 / k, L = a1 + 0.22, g = new THREE.Group(), guest = Net.active && !Net.isHost; let my = null;
-    if (!this._arc) { const c = document.createElement('canvas'); c.width = 256; c.height = 32; const x = c.getContext('2d'), l = x.createLinearGradient(0, 0, 256, 0); l.addColorStop(0, 'rgba(255,255,255,0)'); l.addColorStop(0.6, 'rgba(255,255,255,.3)'); l.addColorStop(0.9, 'rgba(255,255,255,.75)'); l.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = l; x.fillRect(0, 0, 256, 32); this._arc = new THREE.CanvasTexture(c); }
-    const strip = (ri, ro, yy, len) => { const N = 40, pos = [], uv = [], ix = []; for (let i = 0; i <= N; i++) { const a = -len + len * i / N, s = Math.sin(a), c = Math.cos(a); pos.push(s * ri, yy, c * ri, s * ro, yy, c * ro); uv.push(i / N, 0, i / N, 1); if (i < N) { const q = i * 2; ix.push(q, q + 1, q + 2, q + 1, q + 3, q + 2); } } const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(ix); return geo; };
-    const ms = [[r * 0.5, r, h || 0.95, 4.2, color, 0.6], [r * 0.93, r, (h || 0.95) + 0.01, 3.2, 0xffffff, 0.8]].map(([ri, ro, y, len, c, o]) => { const m = this.mat(c, o); m.map = this._arc; const q = new THREE.Mesh(strip(ri, ro, y, len), m); q.frustumCulled = false; g.add(q); return [m, o]; });
-    const em = this.mat(color, 0), edge = landMesh(f.pos, r - 0.1, r, em, 0.3, true), all = new THREE.Group(); all.add(g, edge); edge.visible = !h;
-    const rings = pull ? [0, 1, 2].map(() => { const m = this.mat(color, 0), q = landMesh(f.pos, r * 0.93, r, m, 0.2, true); all.add(q); return [q, m]; }) : [];
+    const strip = (ri, ro, yy, len) => { const N = 48, pos = [], uv = [], ix = []; for (let i = 0; i <= N; i++) { const a = -len + len * i / N, s = Math.sin(a), c = Math.cos(a); pos.push(s * ri, yy, c * ri, s * ro, yy, c * ro); uv.push(0, i / N, 1, i / N); if (i < N) { const q = i * 2; ix.push(q, q + 1, q + 2, q + 1, q + 3, q + 2); } } const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('aQ', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(ix); return geo; };
+    // fine strands of torn air that hang behind the blade, each on its own way (blade.js); it was one flat disc of light
+    const Y0 = h || 0.95, tint = new THREE.Color(color).lerp(new THREE.Color(0xffd9a0), 0.3), ms = Array.from({ length: 11 }, (_, i) => { const R = i ? r * rand(0.58, 1.02) : r, w = i ? r * rand(0.05, 0.17) : r * 0.34, m = BladeFX.arcMat(), U = m.uniforms, q = new THREE.Mesh(strip(R - w, R, Y0 + (i ? rand(-0.24, 0.26) : 0), i ? rand(1.9, 4.6) : 4.0), m), v = i ? rand(0.45, 0.95) : 1.15; U.uC.value.copy(tint).multiplyScalar(i ? rand(0.6, 1) : 1); U.uH.value = 1; U.uL.value = 1; U.uA.value = r * 4; q.rotation.set(i ? rand(-0.10, 0.10) : 0, i ? -rand(0, 0.7) : 0, i ? rand(-0.10, 0.10) : 0); q.frustumCulled = false; q.renderOrder = 2; g.add(q); return [U, v]; });
+    const em = spinAir(color, r, pull), eu = em.uniforms, edge = landMesh(f.pos, 0.01, r, em, 0.05, true), all = new THREE.Group(); all.add(g, edge); edge.visible = !h; // (heavy.js)
     let end = null;
     this.add(all, L, (e, u) => {
       const t = u * L; if (!my) my = f.act; if (end == null && (!f.alive || (!guest && f.act !== my && t < a1 - 0.05))) end = t; // (the move was broken off)
       g.position.copy(f.pos); const x = clamp((t - a0) / (a1 - a0), 0, 1), s = spinK(x); g.rotation.y = f.yaw - 1 + s * TAU * n + 0.4; const o = end != null ? 0 : Math.min(1, Math.max(0, t - a0) / 0.06) * (t > a1 ? Math.max(0, 1 - (t - a1) / 0.2) : 1);
-      for (const [m, q] of ms) m.opacity = q * o; em.opacity = 0.8 * o; edge.at(f.pos.x, f.pos.z);
-      rings.forEach(([q, m], i) => { const c = (t * 2.6 + i / 3) % 1; q.at(f.pos.x, f.pos.z, Math.max(0.1, 1 - c)); m.opacity = 0.8 * o * Math.sin(c * Math.PI); });
+      for (const [U, q] of ms) U.uK.value = q * o; if (!h) { eu.uK.value = o; eu.uT.value = t; eu.uW.value = g.rotation.y; eu.uC.value.x = f.pos.x; eu.uC.value.y = f.pos.z; edge.at(f.pos.x, f.pos.z); }
     }, true);
   },
   // The pit: a black funnel with arms that turn inward, a bright rim where it starts to pull, dust drawn to the middle
@@ -142,8 +140,8 @@ Object.assign(Effects.prototype, {
     const g = new THREE.Group(), L = fly + stay, hole = this.blackHole(); g.userData.at = p.clone(); let t0 = 0;
     const shell = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 24), new THREE.ShaderMaterial({ uniforms: { o: { value: 0 }, t: { value: 0 } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
       vertexShader: 'varying vec3 n, v, q; void main() { q = position; n = normalMatrix * normal; vec4 m = modelViewMatrix * vec4(position, 1.0); v = -m.xyz; gl_Position = projectionMatrix * m; }',
-      fragmentShader: 'varying vec3 n, v, q; uniform float o, t; void main() { float e = 1.0 - abs(dot(normalize(n), normalize(v))); float a = atan(q.x, q.z), w = 0.5 + 0.5 * sin(a * 3.0 + q.y * 9.0 - t * 5.0); gl_FragColor = vec4(mix(vec3(0.3, 0.12, 0.9), vec3(0.75, 0.6, 1.0), e * e), o * (0.03 + 0.4 * e * e * e * e + 0.09 * w * e)); }' }));
-    g.add(shell, hole);
+      fragmentShader: 'varying vec3 n, v, q; uniform float o, t; void main() { float ndv = abs(dot(normalize(n), normalize(v))), e = 1.0 - ndv; float rim = smoothstep(0.32, 0.78, e) * smoothstep(0.995, 0.80, e); float a = atan(q.x, q.z), w = 0.5 + 0.5 * sin(a * 3.0 + q.y * 9.0 - t * 5.0); gl_FragColor = vec4(mix(vec3(0.32, 0.12, 0.92), vec3(0.78, 0.62, 1.0), e), o * (0.02 + 0.24 * rim + 0.07 * w * rim)); }' }));
+    g.add(shell, hole); FxLight.add(() => g.position, 0x8a48ff, 3.6, r + 2.5, L, (u) => Math.min(1, u * L * 3) * Math.min(1, (1 - u) * 8));
     this.add(g, L, (e, u, dt) => {
       if (g.userData.over) { e.life = 0; return; } const t = u * L, k = clamp(t / fly, 0, 1), s = t < fly ? 0 : 1 - Math.pow(1 - Math.min(1, (t - fly) / 0.22), 3), out = Math.min(1, (L - t) / 0.15);
       g.position.lerpVectors(from, p, k); g.position.y += Math.sin(k * Math.PI) * 0.5 + (k >= 1 ? Math.sin(t * 2.6) * 0.06 : 0);

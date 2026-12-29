@@ -211,7 +211,7 @@ const Human = (() => {
     const h = (y - 0.9) / 0.03; if (h < 1 || h > 20.5) return -1; const k = Math.floor(h), t = h - k, a = (Math.atan2(x, z) / TAU * TN + TN) % TN, i = Math.floor(a) % TN, j = (i + 1) % TN, u = a - Math.floor(a), A = trunk[fem ? 1 : 0][k], B = trunk[fem ? 1 : 0][k + 1];
     return lerp(lerp(A[i], A[j], u), lerp(B[i], B[j], u), t) - Math.hypot(x, z);
   }
-  return { D, P, KINDS, lods, depth, smooth01, boot, piece, flat, faceUv, facePaint, eyeTex, EYE, EYEZ, joints, wear, near, has: (k) => KINDS.has(k) };
+  return { D, P, KINDS, lods, inv, rest, back, shape: (fem) => (fem ? female() : lods)[0], depth, smooth01, boot, piece, flat, faceUv, facePaint, eyeTex, EYE, EYEZ, joints, wear, near, has: (k) => KINDS.has(k) };
 })();
 
 // ---------- the hand turns so that the fist closes around what it holds, and the arm reaches so that the wrist fits ----------
@@ -295,7 +295,7 @@ Fighter.prototype.buildHuman = function (kit, kind) {
   const mat = (c, o) => { const m = stdMat(c, o); self.mats.push(m); return m; }, grain = (m, t, b) => { m.map = t; m.bumpMap = t; m.bumpScale = b; return m; };
   const put = (geo, m, p, x, y, z, o) => { const q = new THREE.Mesh(geo, m); q.castShadow = true; q.userData.noLine = true; q.position.set(x || 0, y || 0, z || 0); if (o) { if (o.s) q.scale.set(...o.s); if (o.r) q.rotation.set(...o.r); } p.add(q); return q; };
   grain(cloth, Tex.cloth(), 0.0005); grain(cloth2, Tex.cloth(), 0.0005); grain(leather, Tex.leather(), 0.0016); grain(dark, Tex.leather(), 0.0014); grain(armor, Tex.metal(), 0.0012);
-  for (const m of [cloth, cloth2]) m.color.convertSRGBToLinear().multiplyScalar(0.9); // the same blue or red as the cape
+  for (const m of [cloth, cloth2]) { m.color.convertSRGBToLinear().multiplyScalar(Gfx.real ? 0.42 : 0.9); if (Gfx.real) { const l = (m.color.r + m.color.g * 2 + m.color.b) / 4; m.color.lerp(new THREE.Color(l, l, l), 0.3); m.roughness = 0.95; } } // the same blue or red as the cape
   const own = (m, c) => { const q = m.clone(); if (c != null) q.color.setHex(c); self.mats.push(q); return q; }; // (skinned pieces have their own material: switching one back and forth costs time)
   const dy = (k, c) => dyeOf(this, k, c), hairC = HAIRS[this.look.hair], hairM = grain(mat(hairC, { roughness: 0.62 }), Tex.locks(), 0.0012), hairP = grain(mat(hairC, { roughness: 0.62 }), Tex.locks(), 0.0012), fur = grain(mat(RD ? 0xc08a48 : 0xe8eef4, { roughness: 1 }), Tex.fur(), 0.005);
   const el = MG && this.look.skin !== 'std' ? SKINS[this.look.skin].fx : ELEMENT[main] || ELEMENT[this.wids.find(w => ELEMENT[w])] || 0xd8b25a, trim = MG ? mat(el, { roughness: 0.45, metalness: 0.35, emissive: el }) : gold; if (MG) { trim.color.convertSRGBToLinear(); trim.emissive.convertSRGBToLinear(); trim.emissiveIntensity = 0.5; } kit.trim = trim;

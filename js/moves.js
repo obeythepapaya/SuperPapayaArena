@@ -4,7 +4,7 @@
 // knees stay turned half to the enemy; backward the same stride runs in reverse, toes first; both with shorter steps. Weapons and blows stay ours (js/gait.js).
 // ?own in the address = our own strides, to compare.
 const Moves = (() => {
-  const N = 32, K = { jog: 0.84, sprint: 0.84, walk: 1 }, BOB = { walk: 0.9, jog: 0.42, sprint: 0.45 }, W = [['walk', 0], ['jog', 0], ['sprint', 0]], sm = (x, a, b) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
+  const N = 32, K = { jog: 0.84, sprint: 0.84, walk: 1 }, BOB = { walk: 0.8, jog: 0.34, sprint: 0.36 }, W = [['walk', 0], ['jog', 0], ['sprint', 0]], sm = (x, a, b) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
   for (const k in MOVE_DATA) { const c = MOVE_DATA[k]; c.mid = c.f.reduce((s, r) => s + r[1], 0) / N; }
   const R = new Float32Array(38), T = new Float32Array(38), v = new V3(), h = new V3(), d = new V3(), x = new V3(), y = new V3(), z = new V3(), q = new THREE.Quaternion(), q2 = new THREE.Quaternion(), m = new THREE.Matrix4();
   const mix = (s, c = 1, e = 1) => { const j = sm(s, 1.5, 3.4) * lerp(0.5, 1, e), p = 0.8 * sm(s, 5, 8); K.walk = c * lerp(1.2, 1, e); K.jog = K.sprint = lerp(0.5, 0.86, clamp((s - 3) / 3, 0, 1)) * c; W[0][1] = 1 - j; W[1][1] = j * (1 - p); W[2][1] = j * p; };
@@ -27,7 +27,7 @@ const Moves = (() => {
     // hips and chest, before the joints are softened
     body(f, speed, W3, b, U) {
       const k = f._mvk || 0; if (!k) return; const S = Gait.of(f), D = M.read(f.walk, speed, f._mvs, f._mvw), e = f._mvw, two = (f.twohand ? 0.6 : 1) * lerp(0.45, 1, e), c = lerp(0.35, 1, e);
-      b.rotation.x += (D[3] * 0.5) * k * c; b.rotation.y += D[4] * k * c; b.rotation.z += D[5] * k * lerp(0.6, 1, e); b.position.x += D[0] * k;
+      b.rotation.x += (D[3] * 0.5) * k * c; b.rotation.y += D[4] * k * c; const tl = D[5] * k * 0.6; b.rotation.z += tl; b.position.x += D[0] * k * 0.55 + 1.03 * Math.sin(tl); // (the hips tip where they are: turned about the ground, as it was, the whole trunk swayed 12 cm and the head 16 cm with every stride. user, 2026-12-29: "a little too wobbly")
       U.x += (D[6] > 1 ? 0 : 0) + clamp(D[6], -0.3, 0.3) * 0.12 * k; U.y += clamp(D[7], -1, 1) * 0.36 * two * k; U.z += clamp(D[8], -0.5, 0.5) * 0.3 * k;
       const low = (f._grd || 0) * 0.045 + S.crouch * 0.3 + W3.round * 0.12 + W3.cut * 0.16 + W3.off * 0.02; b.position.y = lerp(b.position.y, D[1] - low - 1.03 * Math.cos(b.rotation.x) * Math.cos(b.rotation.z), k);
     },
@@ -36,8 +36,8 @@ const Moves = (() => {
       const k = f._mvk || 0; if (!k || f._roll) return; const D = M.read(f.walk, speed, f._mvs, f._mvw), P = Human.P, dr = V.dr || 0, sh = Math.sin(dr), ch = Math.cos(dr), flat = Math.max(0.35, Math.cos(dr - V.hip)), toe = f._toe || (f._toe = [0, 0]); q2.copy(b.quaternion).invert();
       v.set(0, P.hipY, 0).applyQuaternion(b.quaternion).add(b.position); const cx = v.x * 0.6, cz = v.z * 0.75;
       for (const [leg, s, o, i] of [[f.legL, 1, 12, 0], [f.legR, -1, 17, 1]]) {
-        h.set(s * P.hipX, P.hipY, 0).applyQuaternion(b.quaternion).add(b.position); const ax = D[o] * 0.95 + s * Gait.of(f).wide, az = D[o + 2], ay = Math.max(P.ankle, D[o + 1]);
-        d.set(cx + ax * ch + az * sh, ay, cz - ax * sh + az * ch).sub(h); let l = d.length(); const mx = P.thigh + P.shin - 0.004; d.multiplyScalar(1 / l); l = Math.min(l, mx);
+        h.set(s * P.hipX, P.hipY, 0).applyQuaternion(b.quaternion).add(b.position); const ax = D[o] * 0.95 + s * Gait.of(f).wide, az = D[o + 2], ay = Math.max(P.ankle, D[o + 1]), pv = Gait.pivotFoot(f, s); // (turning right round one foot stands: gait.js)
+        d.set(cx + ax * ch + az * sh, ay, cz - ax * sh + az * ch); if (pv) { d.x = lerp(d.x, pv.x, pv.k); d.y = lerp(d.y, P.ankle, pv.k); d.z = lerp(d.z, pv.z, pv.k); } d.sub(h); let l = d.length(); const mx = P.thigh + P.shin - 0.004; d.multiplyScalar(1 / l); l = Math.min(l, mx);
         const A = Math.acos(clamp((P.thigh * P.thigh + l * l - P.shin * P.shin) / (2 * P.thigh * l), -1, 1)), kn = Math.PI - Math.acos(clamp((P.thigh * P.thigh + P.shin * P.shin - l * l) / (2 * P.thigh * P.shin), -1, 1)), py = V.hip + clamp(D[o + 4], -0.4, 0.4) + s * 0.06;
         y.copy(d).negate(); z.set(Math.sin(py), 0, Math.cos(py)); x.crossVectors(y, z).normalize(); z.crossVectors(x, y); q.setFromRotationMatrix(m.makeBasis(x, y, z)).multiply(LEGQ.setFromAxisAngle(AXX, -A)).premultiply(q2);
         leg.quaternion.slerp(q, k); const lo = leg.userData.low.rotation; lo.x = lerp(lo.x, kn, k); toe[i] = lerp(toe[i], D[o + 3] * flat, k);

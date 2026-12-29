@@ -196,7 +196,7 @@ Fighter.prototype.buildOutfit = function (kit) {
   // ---- cloak ----
   {
     const [w, h] = MG ? [0.66, 1.42] : KN ? [0.5, 1.08] : RG ? [0.6, 0.6] : [0.44, 0.75];
-    const cape = new THREE.Mesh(new THREE.PlaneGeometry(w, h, 6, 9).translate(0, -h / 2, 0), new THREE.MeshStandardMaterial({ map: Tex.hanging(`cape_${kind}_${MG ? main : ''}_${tc}`, tc, MG ? el : 0xd8b25a, EMBLEMS[MG ? main : kind] || EMBLEMS.ranger, 5), side: THREE.DoubleSide, roughness: 0.88, envMapIntensity: 0.3 }));
+    const cape = new THREE.Mesh(new THREE.PlaneGeometry(w, h, 6, 9).translate(0, -h / 2, 0), new THREE.MeshStandardMaterial({ map: Tex.hanging(`cape_${kind}_${MG ? main : ''}_${tc}`, Gfx.real ? new THREE.Color(tc).lerp(new THREE.Color(0x26262a), 0.42).multiplyScalar(0.62).getHex() : tc, Gfx.real ? new THREE.Color(MG ? el : 0xd8b25a).lerp(new THREE.Color(0x3a3028), 0.35).getHex() : MG ? el : 0xd8b25a, EMBLEMS[MG ? main : kind] || EMBLEMS.ranger, 5), side: THREE.DoubleSide, roughness: 0.96, envMapIntensity: 0.18, color: 0xffffff }));
     this.mats.push(cape.material); this.fxMats.push(cape.material); cape.position.set(0, 1.67, KN ? -0.205 : -0.2); cape.castShadow = true; up.add(cape); this.cape = cape;
     const p = cape.geometry.attributes.position; this.capeX = []; this.capeY = []; for (let i = 0; i < p.count; i++) { this.capeX.push(p.getX(i)); this.capeY.push(p.getY(i)); }
   }
@@ -313,8 +313,7 @@ Fighter.prototype.moveSkirt = function (dt, speed) {
       case 'musket': set.twohand = true; part('musket', hold); set.grips = [-0.05, 0.45]; muzzle(hold, 0, 0, 1.25); return true;
       case 'fire': {
         set.twohand = true; part('fire', hold);
-        const gem = new THREE.Mesh(new THREE.IcosahedronGeometry(0.078, 1), new THREE.MeshBasicMaterial({ color: glowOf(this, 0xffd28a) })); gem.position.z = 1.2; hold.add(gem); const gl = new THREE.Mesh(ball(0.2, 14, 10), glow(0xff6a00, 0.32)); gl.position.z = 1.2; hold.add(gl); set.gemGlow = gl;
-        for (const [r, h, c, o] of [[0.1, 0.42, 0xff5a10, 0.5], [0.06, 0.3, 0xffc24a, 0.7]]) { const fl = new THREE.Mesh(new THREE.ConeGeometry(r, h, 9, 1, true).translate(0, h * 0.42, 0), glow(c, o)); fl.rotation.x = Math.PI / 2; gl.add(fl); }
+        const fl = staffFlame(glowOf(this, 0xff6a00)); fl.position.z = 1.2; hold.add(fl); set.gemGlow = fl; // (a real flame, light.js)
         muzzle(hold, 0, 0, 1.25); set.grips = [-0.1, 0.3]; set.holdTilt = -1.15; return true;
       }
       case 'ice': case 'void': {
