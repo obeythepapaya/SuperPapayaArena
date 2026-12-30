@@ -12,7 +12,8 @@ const Perf = (() => {
     { name: 'Ultra', max: 2, share: 1, shadow: 4096, every: 1, pots: 14, line: REAL ? 0 : 20, msaa: 4, ao: 24, mirror: true, glow: true, sharp: 0.1, most: 15 }
   ];
   const SLOW = 21, WINDOW = 2500; // ms a picture (under about 48 a second) over this long = too slow
-  let mode = 'auto', level = 0, sun = null, n = 0, sum = 0, cnt = 0, before = 0, settled = false, skip = 0;
+  let mode = 'auto', level = 0, sun = null, n = 0, sum = 0, cnt = 0, before = 0, settled = false, skip = 0, stuck = 0; const first = () => (window.gpuKind === 'soft' ? 2 : window.gpuKind === 'small' ? 1 : 0); // (without a graphics card straight on Low, with the one built into the processor on Medium: gpucheck.js)
+  level = first();
   const ratio = (l) => Math.min(Math.min(window.devicePixelRatio || 1, LEVELS[l].max) * LEVELS[l].share, Math.sqrt(LEVELS[l].most * 1e6 / Math.max(1, innerWidth * innerHeight)));
   function apply() {
     if (!renderer) return; renderer.setPixelRatio(ratio(level)); renderer.shadowMap.autoUpdate = LEVELS[level].every === 1; renderer.shadowMap.needsUpdate = true; sun = null; skip = 500; sum = cnt = 0;
@@ -31,7 +32,7 @@ const Perf = (() => {
     }
   }
   function measure(ms) { // the time between two pictures
-    if (mode !== 'auto' || settled || ms > 400) return; if (skip > 0) { skip -= ms; return; }
+    if (mode === 'auto' && ms > 400 && ms < 20000) { if (++stuck >= 3 && level < 2) { stuck = 0; level = 2; settled = true; before = 0; apply(); } return; } stuck = 0; /* (it nearly stands still: straight down to Low. Such long pictures used to be left out, so on a computer where nothing moved any more it never stepped down. user, 2026-12-29: "hes saying hes basically frozen") */ if (mode !== 'auto' || settled || ms > 400) return; if (skip > 0) { skip -= ms; return; }
     sum += ms; cnt++; if (sum < WINDOW) return; const avg = sum / cnt; sum = cnt = 0;
     if (before && avg > before * 0.93) { level--; settled = true; before = 0; apply(); return; } // no better: back to the nicer picture
     before = 0; if (avg > SLOW && level < 2) { before = avg; level++; apply(); }
@@ -43,7 +44,7 @@ const Perf = (() => {
   addEventListener('resize', () => { if (renderer) renderer.setPixelRatio(ratio(level)); });
   return {
     LEVELS, measure, detail, get fast() { return fast(); }, get beat() { return n; }, set quick(v) { quick = v; }, get quick() { return quick; }, get mode() { return mode; }, get level() { return level; },
-    set(m) { mode = ['auto', '0', '1', '2', '3'].includes(String(m)) ? String(m) : 'auto'; level = mode === 'auto' ? 0 : +mode; before = 0; settled = false; apply(); },
+    set(m) { mode = ['auto', '0', '1', '2', '3'].includes(String(m)) ? String(m) : 'auto'; level = mode === 'auto' ? first() : +mode; before = 0; settled = false; apply(); },
     frame(ms) { shadows(); tempo(ms); const e = Math.max(LEVELS[level].every, fast() ? 2 : 1), S = renderer.shadowMap; if (S.autoUpdate !== (e === 1)) S.autoUpdate = e === 1; if (++n % e === 0) S.needsUpdate = true; if (G.state === 'fight' && !document.hidden) measure(ms); }
   };
 })();

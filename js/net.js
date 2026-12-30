@@ -1056,6 +1056,7 @@ const Net = (() => {
     if (joining || N.ac) return; joining = true; room = 1; warMsg('Looking for the war…'); const slow = setTimeout(() => { if (joining) warMsg('The war is there, still trying to connect…'); }, 6000);
     try { await enterWar({ apart: apart === true }); } finally { joining = false; clearTimeout(slow); if (!$$('warRetry')) warMsg(''); }
   };
+  N.links = () => [...friends.map(fr => fr.conn), hostConn].filter(c => c && c.open); // (for the lag report: lagreport.js)
   N.role = () => N.ho ? 'host' : N.cl ? 'guest' : N.looking ? 'looking' : 'off'; // (also during a warm-up; for the tests)
   N.warInfo = () => ({ room, rank, host: N.ho, friends: friends.length });
 

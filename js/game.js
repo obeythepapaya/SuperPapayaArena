@@ -1392,7 +1392,7 @@ function drawMinimap() {
 // ================= main loop =================
 let last = performance.now();
 function loop(now) {
-  requestAnimationFrame(loop);
+  requestAnimationFrame(loop); if (window.gpuHold) { last = now; return; } // (the message about the graphics card is up: nothing is drawn behind it, or its buttons would not even react; gpucheck.js)
   G.lastRaf = performance.now();
   stepFrame(now);
 }

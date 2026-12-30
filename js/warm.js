@@ -76,8 +76,8 @@ const Warm = (() => {
     if (!G.fighters.includes(f) || f.dropped || (see && (!f.alive || (f._op !== undefined && f._op !== 1)))) return; const back = [], was = f._op, set = (o, k, v) => { if (o[k] !== v) { const w = o[k]; back.push(() => { o[k] = w; }); o[k] = v; } };
     if (see) f.setOpacity(0.99); f.group.traverse(o => { set(o, 'visible', true); if (o.isMesh || o.isSprite) { set(o, 'frustumCulled', false); set(o.layers, 'mask', 1); } }); try { tiny(); } finally { back.reverse().forEach(x => x()); if (see) { f.setOpacity(1); f._op = was; } } keep();
   };
-  let held = 0;
-  function start() { held = 0; // (the outfits may still be on their way: the fighters' own part is done again a little later)
+  let held = 0, heldAt = 0;
+  function start() { held = heldAt = 0; // (the outfits may still be on their way: the fighters' own part is done again a little later)
     const round = () => { for (const f of G.fighters) if (!G.war || f.pos.distanceTo(G.player.pos) < 40) jobs.push(() => wear(f), () => all(f, true), () => all(f)); };
     jobs = [null, null, null, build]; hud(); if (!pieces.length || G.map !== at) { if (!pieces.length) pieces.push(...looks().children); at = G.map; for (const o of pieces) jobs.push(() => { scene.add(o); build(); const y = shade(o); tiny(); if (y) { shown = o; } else scene.remove(o); }); } if (!played.length) { jobs.push(() => Sparks.warm(), null, () => { for (const [k, a] of [['ball'], ['blast'], ['ball', false], ['blast', false]]) { const q = G.fx.puff(0xffffff, 0.01, k, a); q.position.copy(G.player.pos).y += 1; q.scale.setScalar(0.002); G.fx.add(q, 0.3); } }, null); for (const fn of PLAYS) jobs.push(() => play(fn)); for (const r of Taunts.ready()) jobs.push(() => { const P = r(); for (const x of [P.sh, P.cap, P.bub]) if (x) P.g.add(x); P.g.position.copy(G.player.pos); scene.add(P.g); build(); P.g.traverse(o => { if (o.material && o.material.map) renderer.initTexture(o.material.map); }); tiny(); scene.remove(P.g); P.g.position.set(0, 0, 0); }, null); }
     // (practice: "Switch Weapons" hands you every weapon, so each one is put together once before it starts)
@@ -96,5 +96,5 @@ const Warm = (() => {
   const old = startMatch; startMatch = function () { const r = old.apply(this, arguments); for (const f of G.fighters) seen.add(f); start(); return r; };
   return { start, keep, soon, get left() { return Math.max(jobs.length, screen.length); }, get lines() { return [jobs.length, screen.length]; },
     // the countdown waits for it, until everything is ready but never longer than 9 s more, and only BEFORE the 3 (a warm-up has no 3, 2, 1: it waits until it is ready and goes. It used to start at once and build all this in the middle of the fight: user, 2026-12-27, "laggy"): once the numbers run it is 3, 2, 1, fight, a second each (user, 2026-12-27)
-    wait(dt) { if (!(this.left || (Net.isHost && !G.warm && Net.friendsLoad())) || (G.stateT <= 3 && !G.warm) || held > 9) return false; held += dt; return true; } };
+    wait(dt) { if (!(this.left || (Net.isHost && !G.warm && Net.friendsLoad())) || (G.stateT <= 3 && !G.warm) || held > 9) return false; const n = performance.now(); held += Math.max(dt, heldAt ? Math.min(30, (n - heldAt) / 1000) : 0); heldAt = n; return true; /* (by the real clock: a picture that takes ten seconds counts as ten, not as 0.4) */ } };
 })();
