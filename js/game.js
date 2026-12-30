@@ -110,7 +110,7 @@ function strike(src, tgt, amt, o) {
     if (tgt === G.player) G.shake = Math.min(1, G.shake + 0.08); if (src.has('vanish')) delete src.st.vanish; return true;
   }
   if (tgt.has('defiant')) dmg *= 0.5;
-  if (tgt.has('planted')) dmg *= 0.4; if (tgt.has('fortify')) dmg *= tgt.st.fortify.mul || 0.7; if (tgt.has('rend')) dmg *= tgt.st.rend.mul || 1.2; if (src.has('berserk')) dmg *= 1.2;
+  if (tgt.has('planted')) dmg *= 0.4; if (tgt.has('fortify')) dmg *= tgt.st.fortify.mul || 0.7; if (tgt.has('lifeline')) dmg = lifeShare(tgt, dmg); if (tgt.has('rend')) dmg *= tgt.st.rend.mul || 1.2; if (src.has('berserk')) dmg *= 1.2;
   if (src.has('focusbuff') && o.kind === 'ranged') dmg *= 1.25;
   if (o.execute && tgt.hp < tgt.maxHp * o.execute.below) { dmg *= o.execute.mul; crit = true; }
   dmg = Math.max(1, Math.round(dmg));
@@ -706,9 +706,9 @@ function ffaSpawns() {
   return out;
 }
 function botLoadout(used) {
-  const all = CLASSES.flatMap(c => c.wids);
+  const solo = !G.world && G.teamSize < 2, CL = solo ? CLASSES.filter(c => !c.team) : CLASSES, all = [...new Set(CL.flatMap(c => c.wids))]; // (no healer among the bots when nobody is there to be healed)
   if (Math.random() < 0.7) {
-    const free = CLASSES.filter(c => !c.wids.some(w => used.has(w))), c = pick(free.length ? free : CLASSES);
+    const free = CL.filter(c => !c.wids.some(w => used.has(w))), c = pick(free.length ? free : CL);
     c.wids.forEach(w => used.add(w)); return Math.random() < 0.5 ? c.wids.slice() : c.wids.slice().reverse();
   }
   const main = pick(all.filter(w => !used.has(w)).length ? all.filter(w => !used.has(w)) : all); used.add(main);
@@ -922,7 +922,7 @@ function setupInput() {
       mouse.l = false; const f = G.player;
       if (f && f.alive && G.state === 'fight' && !f.W.autoFire) {
         // a short click is a light one. Held longer it is a heavy: as strong as it was charged; let go while another blow is still going, a light heavy follows it
-        const held = G.time - mouse.lDown, busy = !!f.act; if (G.time - mouse.lAt < HEAVY.from && !mouse.again) f.tryLight(G.time - mouse.lAt); else if (!busy) { if (!mouse.again || f.charging) f.press('heavy', (held - HEAVY.from) / (HEAVY.full - HEAVY.from)); } else if (!mouse.again) f.press('heavy', 0);
+        const held = G.time - mouse.lDown, busy = !!f.act && !opened(f.act); if (G.time - mouse.lAt < HEAVY.from && !mouse.again) f.tryLight(G.time - mouse.lAt); else if (!busy) { if (!mouse.again || f.charging) f.press('heavy', (held - HEAVY.from) / (HEAVY.full - HEAVY.from)); } else if (!mouse.again) f.press('heavy', 0);
       }
       if (f) f.charging = false;
     }
@@ -960,7 +960,7 @@ function playerControl(dt) {
   computeAim(f);
   f.rmb = mouse.r; if (mouse.r && !G._mr) G._mrAt = G.time; G._mr = mouse.r;
   if (!f.W.autoFire && mouse.l) { // Held = always charging: whatever you are doing, the charge begins the moment you are free, and after a full heavy the next one is charged (user, 2026-12-26). Only time you really spend charging counts
-    if ((f.act || G.time < f._swEnd) && G.time - mouse.lAt > HEAVY.from) mouse.lDown = G.time - HEAVY.from - 0.001; const held = G.time - mouse.lDown; if (f.charging && f.has('fury')) mouse.lDown -= dt; f.charging = held > HEAVY.from && !f.act && !(G.time < f._swEnd) && !f.has('stun') && !f.has('stagger'); if (f.has('stagger') || (f.axeCd > 0 && shotWaits(f))) { mouse.lDown = G.time; f.charging = false; } } // (a hit you have no grit for starts the charge over)
+    const act = f.act && !opened(f.act); if ((act || G.time < f._swEnd) && G.time - mouse.lAt > HEAVY.from) mouse.lDown = G.time - HEAVY.from - 0.001; const held = G.time - mouse.lDown; if (f.charging && f.has('fury')) mouse.lDown -= dt; f.charging = held > HEAVY.from && !act && !(G.time < f._swEnd) && !f.has('stun') && !f.has('stagger'); if (f.has('stagger') || (f.axeCd > 0 && shotWaits(f))) { mouse.lDown = G.time; f.charging = false; } } // (a hit you have no grit for starts the charge over)
   if (f.charging && mouse.l && mouse.r && G._mrAt >= mouse.lDown && f.canFeint()) { mouse.l = false; f.feint(); } // (block pressed while you charge: called off, the guard comes up)
   if (f.charging && mouse.l && G.time - mouse.lDown >= HEAVY.full) { f.charging = false; f.press('heavy', 1); mouse.lDown = G.time; mouse.again = true; } // fully charged: it strikes by itself (and still held, the next one is charged after it)
   f.prep = mouse.l && !f.W.autoFire && !f.act; // the weapon goes back the moment the button is pressed
@@ -1113,6 +1113,8 @@ const FX = {
   brace:     { icon: '🛡', name: 'Calamity Guard', val: () => 'immune', tip: () => 'no damage from in front' },
   defiant:   { icon: '🗿', name: 'Unbreakable', val: () => '-50%', tip: () => 'half damage taken, no stuns/roots/knockback' },
   planted:   { icon: '🗡️', name: 'Standing firm', val: () => '-60%', tip: () => '60% less damage taken' },
+  lifeline:  { icon: '🔗', name: 'On a lifeline', val: () => '-20%', tip: () => 'A teammate takes a fifth of the damage for you' },
+  lifegiver: { icon: '🔗', name: 'Holding a lifeline', val: () => '', tip: () => 'You take a fifth of the damage meant for your teammate' },
   fortify:   { icon: '🔰', name: 'Fortified', val: s => `-${Math.round((1 - (s.mul || 0.7)) * 100)}%`, tip: s => `${Math.round((1 - (s.mul || 0.7)) * 100)}% less damage taken` },
   berserk:   { icon: '😡', name: 'Frenzy', val: () => '+20%', tip: () => '20% more damage' },
   focusbuff: { icon: '👁', name: 'Focused', val: () => '+25%', tip: () => '25% more ranged damage' },
@@ -1490,6 +1492,7 @@ function updateProjectiles(dt) {
         }
       }
       Fair.end(seen);
+      if (p.o.onFriend && !dead) for (const a of G.fighters) if (a !== p.owner && a.alive && a.team === p.owner.team && !p.hit.has(a) && G.segCapsule(prev, p.pos, G.capsule(a), p.o.radius + 0.15)) { p.hit.add(a); dead = true; p.o.onFriend(a); break; } // (the life staff's shots stop at a teammate)
     }
     if (dead) {
       if (p.snag) p.pos.copy(p.snag); // (it goes off in front of the wall, not in it)

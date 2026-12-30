@@ -36,5 +36,7 @@ const Sparks = (() => {
   const up = Effects.prototype.update, cl = Effects.prototype.clear;
   Effects.prototype.update = function (dt) { up.call(this, dt); if (last === this) step(dt); };
   Effects.prototype.clear = function () { cl.call(this); for (const k in kinds) { kinds[k].list.length = 0; kinds[k].q.count = 0; kinds[k].q.visible = false; } };
-  return { of, kinds, get count() { return Object.values(kinds).reduce((a, P) => a + P.list.length, 0); } };
+  // one speck of each kind, really drawn, far too small to see: the first real ones do not make the card stop (warm.js)
+  const warm = () => { const p = G.player.pos; for (const k of ['glow', 'line', 'dust']) for (let i = 0; i < 3; i++) add(G.fx, k, { x: p.x, y: p.y + 1, z: p.z, vx: 0, vy: 0, vz: 0, color: 0xffffff, size: 1e-5, life: 0.3, max: 0.3, grav: 0, o: 0.01 }); };
+  return { of, warm, kinds, get count() { return Object.values(kinds).reduce((a, P) => a + P.list.length, 0); } };
 })();

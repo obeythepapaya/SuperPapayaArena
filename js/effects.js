@@ -176,13 +176,14 @@ class Effects {
     for (const blur of [16, 0]) { g.shadowColor = '#fff'; g.shadowBlur = blur; g.globalAlpha = blur ? 0.75 : 1;
       if (kind === 'flame') { P('M66 14C72 36 98 48 96 80C94 102 80 114 64 114C46 114 32 102 32 82C32 66 42 58 46 44C54 50 56 56 56 62C64 50 68 34 66 14Z', 1); g.globalCompositeOperation = 'destination-out'; g.shadowBlur = 0; g.globalAlpha = 1; if (!blur) P('M65 70C70 80 79 84 78 95C77 103 71 107 64 107C56 107 50 102 50 94C50 85 61 82 65 70Z', 1); g.globalCompositeOperation = 'source-over'; }
       else if (kind === 'frost') for (let i = 0; i < 6; i++) { g.save(); g.translate(64, 64); g.rotate(i * Math.PI / 3); P('M0 0V-50M0 -30L-13 -43M0 -30L13 -43'); g.restore(); }
+      else if (kind === 'leaf') { P('M64 118V58'); P('M64 74C40 76 22 62 18 34C46 32 62 48 64 74Z', 1); P('M64 58C66 34 82 18 110 16C110 44 92 60 64 58Z', 1); }
       else if (kind === 'eye') { P('M12 64Q64 14 116 64Q64 114 12 64Z'); P('M64 40Q76 64 64 88Q52 64 64 40Z', 1); }
       else if (kind === 'shield') { P('M64 14L104 28V62C104 88 86 106 64 116C42 106 24 88 24 62V28Z'); P('M64 34V94M44 56H84'); }
       else { g.lineWidth = 13; P('M28 62L64 26L100 62'); P('M28 100L64 64L100 100'); } }
     return (T[kind] = new THREE.CanvasTexture(c));
   }
   sigil(f, color, dur, kind) {
-    kind = kind || (f.wid === 'fire' ? 'flame' : f.wid === 'ice' ? 'frost' : 'eye'); const N = 6, R = 1.0;
+    kind = kind || (f.wid === 'fire' ? 'flame' : f.wid === 'ice' ? 'frost' : f.wid === 'life' ? 'leaf' : 'eye'); const N = 6, R = 1.0;
     if (!this._embG) { // the picture six times behind itself, the back ones darker: it stands there like something cut out of light, a hand thick
       const p = [], u = [], c = [], ix = []; for (let i = 0; i < N; i++) { const z = (i / (N - 1) - 1) * 0.16, a = i === N - 1 ? 1 : 0.35 + 0.25 * i / N; for (const [x, y] of [[-1, 0], [1, 0], [1, 2], [-1, 2]]) { p.push(x * 0.5, y * 0.5, z); u.push((x + 1) / 2, y / 2); c.push(a, a, a); } const k = i * 4; ix.push(k, k + 1, k + 2, k, k + 2, k + 3); }
       const g = this._embG = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.setIndex(ix);
@@ -203,7 +204,7 @@ class Effects {
   tell(f, pose, dur, color, k = 1) {
     if (pose) f.flo = { pose, t: 0, dur };
     const core = this.puff(0xffffff, 0.95), halo = this.puff(color, 0.95), g = new THREE.Group(), v = new V3(); g.add(core, halo);
-    const palm = f.wid === 'void' || f.wid === 'ice' || f.wid === 'fire'; if (f.wid === 'musket') k *= 0.45; if (palm) { k *= 0.5; const w = this.mat(color, 0.9); w.map = this.soft('swirl'); const d = new THREE.Mesh(this._pq || (this._pq = new THREE.PlaneGeometry(2, 2)), w); d.onBeforeRender = () => {}; g.add(d); g.userData.sw = d; } const rays = (palm ? [] : [0, 1]).map(i => { const m = new THREE.Mesh(this.ray1 || (this.ray1 = new THREE.PlaneGeometry(1, 0.09)), this.mat(color, 0.9)); m.material.map = this.soft('ray'); m.userData.a = i * Math.PI / 2 + 0.4; g.add(m); return m; });
+    const palm = f.wid === 'void' || f.wid === 'ice' || isStaff(f); if (f.wid === 'musket') k *= 0.45; if (palm) { k *= 0.5; const w = this.mat(color, 0.9); w.map = this.soft('swirl'); const d = new THREE.Mesh(this._pq || (this._pq = new THREE.PlaneGeometry(2, 2)), w); d.onBeforeRender = () => {}; g.add(d); g.userData.sw = d; } const rays = (palm ? [] : [0, 1]).map(i => { const m = new THREE.Mesh(this.ray1 || (this.ray1 = new THREE.PlaneGeometry(1, 0.09)), this.mat(color, 0.9)); m.material.map = this.soft('ray'); m.userData.a = i * Math.PI / 2 + 0.4; g.add(m); return m; });
     this.add(g, Math.max(0.24, dur * 0.7), (e, p) => {
       if (f.wid === 'void' || f.wid === 'ice') { f.armR.userData.anchor.getWorldPosition(v); } else if (f.tipMark && MELEE[f.wid]) f.tipMark.getWorldPosition(v); else v.copy(f.tipPos());
       g.position.copy(v); const s = Math.sin(Math.PI * Math.min(1, p * 1.05)); core.scale.setScalar((0.05 + 0.22 * s) * k); halo.scale.setScalar((0.1 + 0.75 * s) * k);
@@ -226,7 +227,7 @@ class Effects {
     const g = new THREE.Group(); g.add(m, halo);
     const life = clamp(dur || 0.5, 0.25, 1);
     this.add(g, life, (e, p) => {
-      const pm = isPalm(f), at = pm ? f.armR.userData.anchor.getWorldPosition(new V3()) : f.wid === 'fire' ? f.tipPos().addScaledVector(fwd(f.yaw), -0.35) : f.hold ? f.hold.getWorldPosition(new V3()) : f.chest(); at.addScaledVector(pm ? f.aimDir : fwd(f.yaw), pm ? 0.14 : 0.35);
+      const pm = isPalm(f), at = pm ? f.armR.userData.anchor.getWorldPosition(new V3()) : isStaff(f) ? f.tipPos().addScaledVector(fwd(f.yaw), f.wid === 'fire' ? -0.35 : -0.45) : f.hold ? f.hold.getWorldPosition(new V3()) : f.chest(); at.addScaledVector(pm ? f.aimDir : fwd(f.yaw), pm ? 0.14 : 0.35);
       g.position.copy(at);
       const s = p < 0.6 ? p / 0.6 : 1 - (p - 0.6) / 0.4;
       m.scale.setScalar(0.06 + 0.1 * s); halo.scale.setScalar(0.16 + 0.34 * s);

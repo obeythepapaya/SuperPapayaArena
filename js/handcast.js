@@ -17,13 +17,13 @@ const shoots = (f) => f.wid === 'musket' || f.wid === 'blunder' || f.wid === 'bo
 // ---------- the arm itself ----------
 // _palm = how far the arm is out (0..1): up while a button is held or a shot is on its way, out for a moment after it, then it sinks again
 const palmSm = (x, a, b) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
-const PALM = { hold: 0.75, up: 20, down: 5.5 }, REACH_OUT = new Set(['vOrb', 'vTether', 'vClaw', 'iFan', 'fHurl']); // (these wind up in their own way, and are straight at the moment of the shot)
+const PALM = { hold: 0.75, up: 20, down: 5.5 }, REACH_OUT = new Set(['vOrb', 'vTether', 'vClaw', 'iFan', 'fHurl', 'lHurl', 'lCall']); // (these wind up in their own way, and are straight at the moment of the shot)
 const isPalm = (f) => (f.wid === 'ice' || f.wid === 'void') && !f.has('voidblade'), isStaff = (f) => f.wid === 'fire' || f.wid === 'life';
 function palmPose(f, dt, P) { // P: the pose of this frame {U, H, aL, eL, head}; returns how far the feet are planted
   const g = isPalm(f), s = isStaff(f), a = f.act; f._bleed = lerp(f._bleed || 0, g && f.wid === 'void' && f.channeling && !a ? 1 : 0, 1 - Math.exp(-dt * 11)); if (f._bleed < 0.004) f._bleed = 0;
   f._palmDeep = 0; f._staffSw = 0; if (!g && !s) { f._palm = 0; return 0; }
   f._load = lerp(f._load || 0, f.charging ? 1 : 0, 1 - Math.exp(-dt * (f.charging ? 9 : 14))); // (a charged shot: the whole body drawn back and low while you hold it)
-  const jet = s && a && a.flames, at = a && a.events && a.events.length ? a.events[0].at : 0, own = a && (a.anim === 'palm' || jet || (s && a.anim === 'cast')), low = s && f.wid === 'fire' && (f.charging || (a && a.kind === 'heavy')), out = a && REACH_OUT.has(a.anim) && a.t > at - 0.09 && a.t < at + (a.anim === 'vOrb' ? 0.3 : 0.1);
+  const jet = s && a && a.flames, at = a && a.events && a.events.length ? a.events[0].at : 0, own = a && (a.anim === 'palm' || jet || (s && a.anim === 'cast')), low = s && isStaff(f) && (f.charging || (a && a.kind === 'heavy')), out = a && REACH_OUT.has(a.anim) && a.t > at - 0.09 && a.t < at + (a.anim === 'vOrb' ? 0.3 : 0.1);
   if (own || ((f.prep || f.charging) && !a)) f._palmT = PALM.hold; else f._palmT = Math.max(0, (f._palmT || 0) - dt);
   const dy = wrapAngle(aimYawOf(f) - (f.seenYaw ?? f.yaw)), want = f.alive && !f.blocking && (!f.channeling || jet) && !f._roll && !f.has('down') && !f.has('stun') && (out || own || (!a && f._palmT > 0)) && Math.abs(dy) < 1.5 ? 1 : 0;
   f._palm = lerp(f._palm || 0, want, 1 - Math.exp(-dt * (want ? PALM.up : a || f.blocking ? 16 : PALM.down))); if (f._palm < 0.004) { f._palm = 0; f._kick = 0; return 0; }

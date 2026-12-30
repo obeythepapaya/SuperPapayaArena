@@ -482,7 +482,7 @@
 
 <div id="menu">
   <h1>PAPAYA ARENA</h1>
-  <div class="tag">Free in your browser · nothing to download · <span id="ver">v107-all</span></div>
+  <div class="tag">Free in your browser · nothing to download · <span id="ver">v108-all</span></div>
   <div id="devMenu" style="display:none"></div>
   <button class="btn" id="newVer" type="button" style="display:none;margin:8px auto 0">New version is out: click to update</button>
   <!-- 1. start screen -->
@@ -691,55 +691,61 @@
   <div class="row"><button class="btn big" id="rematchBtn">REMATCH</button><button class="btn" id="menuBtn">Change weapons</button><button class="btn" id="endLeave" style="display:none">Leave</button></div>
 </div>
 
+<script>
+// a file of the game that did not arrive (bad connection): the page is loaded again, at most three times, instead of starting half a game
+addEventListener('error', function (e) { var s = e.target; if (!s || s.tagName !== 'SCRIPT' || !s.src) return; try { var n = +sessionStorage.getItem('papaya.again') || 0; if (n < 3) { sessionStorage.setItem('papaya.again', n + 1); setTimeout(function () { location.reload(); }, 300 + 700 * n); } } catch (x) { } }, true);
+addEventListener('load', function () { try { if (typeof Taunts !== 'undefined') sessionStorage.removeItem('papaya.again'); } catch (x) { } });
+</script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="js/util.js?v=427a"></script>
-<script src="js/sound.js?v=427a"></script>
-<script src="js/music.js?v=427a"></script><script src="js/crowd.js?v=427a"></script>
-<script src="js/map.js?v=427a"></script>
-<script src="js/arenas.js?v=427a"></script>
-<script src="js/crags.js?v=427a"></script>
-<script src="js/swing.js?v=427a"></script>
-<script src="js/bodyswing.js?v=427a"></script><script src="js/gait.js?v=427a"></script>
-<script src="js/weapons.js?v=427a"></script>
-<script src="js/weapons2.js?v=427a"></script>
-<script src="js/weapons3.js?v=427a"></script>
-<script src="js/trees.js?v=427a"></script>
-<script src="js/arts.js?v=427a"></script>
-<script src="js/bigtree.js?v=427a"></script>
-<script src="js/fighter.js?v=427a"></script>
-<script src="js/models2.js?v=427a"></script>
-<script src="js/outfit.js?v=427a"></script>
-<script src="js/paintdata.js?v=427a"></script><script src="js/mapdata.js?v=427a"></script><script src="js/templedata.js?v=427a"></script><script src="js/gfx.js?v=427a"></script><script src="js/surf.js?v=427a"></script><script src="js/rocks.js?v=427a"></script><script src="js/firs.js?v=427a"></script><script src="js/paint.js?v=427a"></script>
-<script src="js/movesdata.js?v=427a"></script><script src="js/moves.js?v=427a"></script>
-<script src="js/humandata.js?v=427a"></script>
-<script src="js/human.js?v=427a"></script><script src="js/real.js?v=427a"></script><script src="js/plate.js?v=427a"></script><script src="js/cloth.js?v=427a"></script>
-<script src="js/ai.js?v=427a"></script>
-<script src="js/skillfx.js?v=427a"></script>
-<script src="js/power.js?v=427a"></script>
-<script src="js/samples.js?v=427a"></script>
-<script src="js/poise.js?v=427a"></script>
-<script src="js/effects.js?v=427a"></script><script src="js/sparks.js?v=427a"></script>
-<script src="js/throws.js?v=427a"></script>
-<script src="js/voidfx.js?v=427a"></script><script src="js/fireshell.js?v=427a"></script>
-<script src="js/greatarms.js?v=427a"></script><script src="js/firefx.js?v=427a"></script><script src="js/magicfx.js?v=427a"></script><script src="js/ward.js?v=427a"></script>
-<script src="js/pylon.js?v=427a"></script>
-<script src="js/terrain.js?v=427a"></script>
-<script src="js/climb.js?v=427a"></script>
-<script src="js/noclip.js?v=427a"></script>
-<script src="js/icefx.js?v=427a"></script><script src="js/storm.js?v=427a"></script><script src="js/light.js?v=427a"></script><script src="js/blade.js?v=427a"></script><script src="js/heavy.js?v=427a"></script><script src="js/icons.js?v=427a"></script>
-<script src="js/alive.js?v=427a"></script><script src="js/chant.js?v=427a"></script><script src="js/net.js?v=427a"></script>
-<script src="js/perf.js?v=427a"></script>
-<script src="js/game.js?v=427a"></script>
-<script src="js/low.js?v=427a"></script><script src="js/bodyshape.js?v=427a"></script><script src="js/hitfeel.js?v=427a"></script>
-<script src="js/readfight.js?v=427a"></script><script src="js/stow.js?v=427a"></script><script src="js/guard.js?v=427a"></script><script src="js/fall.js?v=427a"></script><script src="js/flow.js?v=427a"></script><script src="js/grit.js?v=427a"></script>
-<script src="js/musket.js?v=427a"></script><script src="js/handcast.js?v=427a"></script><script src="js/reel.js?v=427a"></script><script src="js/sounds3.js?v=427a"></script><script src="js/sounds4.js?v=427a"></script><script src="js/sounds5.js?v=427a"></script><script src="js/sounds6.js?v=427a"></script><script src="js/sounds7.js?v=427a"></script><script src="js/sounds8.js?v=427a"></script><script src="js/sounds9.js?v=427a"></script><script src="js/ccfeel.js?v=427a"></script><script src="js/sounds10.js?v=427a"></script><script src="js/fair.js?v=427a"></script><script src="js/beast.js?v=427a"></script><script src="js/beastwar.js?v=427a"></script><script src="js/tourbot.js?v=427a"></script>
-<script src="js/skins.js?v=427a"></script>
-<script src="js/options.js?v=427a"></script>
-<script src="js/treeui.js?v=427a"></script>
-<script src="js/hudedit.js?v=427a"></script>
-<script src="js/quickarm.js?v=427a"></script>
-<script src="js/warm.js?v=427a"></script>
-<script src="js/version.js?v=427a"></script>
+<script src="js/util.js?v=428a"></script>
+<script src="js/sound.js?v=428a"></script>
+<script src="js/music.js?v=428a"></script><script src="js/crowd.js?v=428a"></script>
+<script src="js/map.js?v=428a"></script>
+<script src="js/arenas.js?v=428a"></script>
+<script src="js/crags.js?v=428a"></script>
+<script src="js/swing.js?v=428a"></script>
+<script src="js/bodyswing.js?v=428a"></script><script src="js/gait.js?v=428a"></script>
+<script src="js/weapons.js?v=428a"></script>
+<script src="js/weapons2.js?v=428a"></script>
+<script src="js/weapons3.js?v=428a"></script><script src="js/lifestaff.js?v=428a"></script>
+<script src="js/trees.js?v=428a"></script>
+<script src="js/arts.js?v=428a"></script>
+<script src="js/bigtree.js?v=428a"></script>
+<script src="js/fighter.js?v=428a"></script>
+<script src="js/models2.js?v=428a"></script>
+<script src="js/outfit.js?v=428a"></script>
+<script src="js/paintdata.js?v=428a"></script><script src="js/lifedata.js?v=428a"></script><script src="js/mapdata.js?v=428a"></script><script src="js/templedata.js?v=428a"></script><script src="js/gfx.js?v=428a"></script><script src="js/surf.js?v=428a"></script><script src="js/rocks.js?v=428a"></script><script src="js/firs.js?v=428a"></script><script src="js/paint.js?v=428a"></script>
+<script src="js/movesdata.js?v=428a"></script><script src="js/moves.js?v=428a"></script>
+<script src="js/humandata.js?v=428a"></script>
+<script src="js/human.js?v=428a"></script><script src="js/real.js?v=428a"></script><script src="js/plate.js?v=428a"></script><script src="js/cloth.js?v=428a"></script>
+<script src="js/ai.js?v=428a"></script>
+<script src="js/skillfx.js?v=428a"></script>
+<script src="js/power.js?v=428a"></script>
+<script src="js/samples.js?v=428a"></script>
+<script src="js/poise.js?v=428a"></script>
+<script src="js/effects.js?v=428a"></script><script src="js/sparks.js?v=428a"></script>
+<script src="js/puffs.js?v=428a"></script>
+<script src="js/throws.js?v=428a"></script>
+<script src="js/voidfx.js?v=428a"></script><script src="js/fireshell.js?v=428a"></script>
+<script src="js/greatarms.js?v=428a"></script><script src="js/firefx.js?v=428a"></script><script src="js/magicfx.js?v=428a"></script><script src="js/ward.js?v=428a"></script>
+<script src="js/pylon.js?v=428a"></script>
+<script src="js/terrain.js?v=428a"></script>
+<script src="js/climb.js?v=428a"></script>
+<script src="js/noclip.js?v=428a"></script>
+<script src="js/icefx.js?v=428a"></script><script src="js/storm.js?v=428a"></script><script src="js/light.js?v=428a"></script><script src="js/blade.js?v=428a"></script><script src="js/heavy.js?v=428a"></script><script src="js/icons.js?v=428a"></script>
+<script src="js/alive.js?v=428a"></script><script src="js/lifefx.js?v=428a"></script><script src="js/chant.js?v=428a"></script><script src="js/net.js?v=428a"></script>
+<script src="js/perf.js?v=428a"></script>
+<script src="js/game.js?v=428a"></script>
+<script src="js/low.js?v=428a"></script><script src="js/bodyshape.js?v=428a"></script><script src="js/hitfeel.js?v=428a"></script>
+<script src="js/readfight.js?v=428a"></script><script src="js/stow.js?v=428a"></script><script src="js/guard.js?v=428a"></script><script src="js/fall.js?v=428a"></script><script src="js/flow.js?v=428a"></script><script src="js/grit.js?v=428a"></script>
+<script src="js/musket.js?v=428a"></script><script src="js/handcast.js?v=428a"></script><script src="js/reel.js?v=428a"></script><script src="js/sounds3.js?v=428a"></script><script src="js/sounds4.js?v=428a"></script><script src="js/sounds5.js?v=428a"></script><script src="js/sounds6.js?v=428a"></script><script src="js/sounds7.js?v=428a"></script><script src="js/sounds8.js?v=428a"></script><script src="js/sounds9.js?v=428a"></script><script src="js/ccfeel.js?v=428a"></script><script src="js/sounds10.js?v=428a"></script><script src="js/fair.js?v=428a"></script><script src="js/beast.js?v=428a"></script><script src="js/beastwar.js?v=428a"></script><script src="js/tourbot.js?v=428a"></script>
+<script src="js/skins.js?v=428a"></script>
+<script src="js/options.js?v=428a"></script>
+<script src="js/treeui.js?v=428a"></script>
+<script src="js/hudedit.js?v=428a"></script>
+<script src="js/quickarm.js?v=428a"></script>
+<script src="js/warm.js?v=428a"></script>
+<script src="js/taunts.js?v=428a"></script><script src="js/version.js?v=428a"></script>
 </body>
 </html>

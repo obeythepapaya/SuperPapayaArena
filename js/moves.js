@@ -27,7 +27,7 @@ const Moves = (() => {
     // hips and chest, before the joints are softened
     body(f, speed, W3, b, U) {
       const k = f._mvk || 0; if (!k) return; const S = Gait.of(f), D = M.read(f.walk, speed, f._mvs, f._mvw), e = f._mvw, two = (f.twohand ? 0.6 : 1) * lerp(0.45, 1, e), c = lerp(0.35, 1, e);
-      b.rotation.x += (D[3] * 0.5) * k * c; b.rotation.y += D[4] * k * c; const tl = D[5] * k * 0.6; b.rotation.z += tl; b.position.x += D[0] * k * 0.55 + 1.03 * Math.sin(tl); // (the hips tip where they are: turned about the ground, as it was, the whole trunk swayed 12 cm and the head 16 cm with every stride. user, 2026-12-29: "a little too wobbly")
+      b.rotation.x += (D[3] * 0.18) * k * c; b.rotation.y += D[4] * k * c; const tl = D[5] * k * 0.6; b.rotation.z += tl; b.position.x += D[0] * k * 0.55 + 1.03 * Math.sin(tl); // (the hips tip where they are: turned about the ground, as it was, the whole trunk swayed 12 cm and the head 16 cm with every stride. user, 2026-12-29: "a little too wobbly")
       U.x += (D[6] > 1 ? 0 : 0) + clamp(D[6], -0.3, 0.3) * 0.12 * k; U.y += clamp(D[7], -1, 1) * 0.36 * two * k; U.z += clamp(D[8], -0.5, 0.5) * 0.3 * k;
       const low = (f._grd || 0) * 0.045 + S.crouch * 0.3 + W3.round * 0.12 + W3.cut * 0.16 + W3.off * 0.02; b.position.y = lerp(b.position.y, D[1] - low - 1.03 * Math.cos(b.rotation.x) * Math.cos(b.rotation.z), k);
     },

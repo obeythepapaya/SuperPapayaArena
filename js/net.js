@@ -60,7 +60,7 @@ const Net = (() => {
     evs.push([type, ...args.map(enc)]);
   };
   // every visual effect call made on the host is repeated on friends' screens (only the outer call: an explosion's own sparks come with it)
-  const FXN = ['particle', 'burst', 'slash', 'cone', 'ring', 'explosion', 'tracer', 'shot', 'tell', 'gritHit', 'telegraph', 'pillar', 'flame', 'smoke', 'dust', 'heal', 'zone', 'spike', 'blizzard', 'tether', 'rift', 'howl', 'crack', 'rocks', 'quake', 'crater', 'erupt', 'hitStar', 'whirl', 'vortex', 'gravPuck', 'gravBall', 'gravPop', 'reap', 'chain', 'shards', 'healPool', 'pylonHit', 'iceCrust', 'megaSpike', 'hail', 'meteor', 'gale', 'fireRing', 'leapLand', 'maelstrom', 'roarWave'];
+  const FXN = ['particle', 'burst', 'slash', 'cone', 'ring', 'explosion', 'tracer', 'shot', 'tell', 'gritHit', 'telegraph', 'pillar', 'flame', 'smoke', 'dust', 'heal', 'zone', 'spike', 'blizzard', 'tether', 'rift', 'howl', 'crack', 'rocks', 'quake', 'crater', 'erupt', 'hitStar', 'whirl', 'vortex', 'gravPuck', 'gravBall', 'gravPop', 'reap', 'chain', 'shards', 'healPool', 'pylonHit', 'iceCrust', 'megaSpike', 'hail', 'meteor', 'gale', 'fireRing', 'leapLand', 'maelstrom', 'roarWave', 'lifeBeam', 'hallow', 'lifeLink', 'lantern', 'dawn'];
   let depth = 0;
   for (const m of FXN) {
     const orig = Effects.prototype[m]; if (!orig) continue;
@@ -260,7 +260,7 @@ const Net = (() => {
         if (Array.isArray(i.gp)) { if (!f.groundAim) f.groundAim = new V3(); f.groundAim.set(+i.gp[0] || 0, +i.gp[1] || 0, +i.gp[2] || 0); }
         const t = G.fighters[i.tg]; f.softTarget = t && t.team !== f.team ? t : null;
         if (i.rmb && !fr.rm0) Fair.guard(f, i.s); fr.rm0 = !!i.rmb; f.rmb = !!i.rmb; f.drawn = !!i.lmb && !f.W.autoFire;
-        if (!f.W.autoFire) f.charging = !!i.ch && !f.act && !f.has('stun') && !f.has('stagger');
+        if (!f.W.autoFire) f.charging = !!i.ch && (!f.act || opened(f.act)) && !f.has('stun') && !f.has('stagger');
         if (f.W.autoFire && i.lmb) f.tryLight();
         fr.ack = i.seq || 0;
       } else { f.moveDir.set(0, 0, 0); f.rmb = false; f.charging = f.drawn = false; } // no word from them (tab hidden, lag): stand still
@@ -275,6 +275,7 @@ const Net = (() => {
           case 'giveup': G.giveUp(f); break;
           case 'dodge': if (Array.isArray(p.a)) Fair.roll(f, new V3(+p.a[0] || 0, 0, +p.a[1] || 0), p.s); break;
           case 'low': f.press('low', p.a === 2 ? 2 : 1); break;
+          case 'taunt': if (typeof p.a === 'string' && Object.prototype.hasOwnProperty.call(TAUNTS, p.a)) f.wantTaunt(p.a); break;
           case 'jump': if (f.tryJump()) Sfx3(f, 'jump'); break;
         }
       }
@@ -724,7 +725,7 @@ const Net = (() => {
         const err = Math.hypot(p.x - f.pos.x, p.z - f.pos.z);
         const k2 = err > 3 ? 1 : 1 - Math.exp(-dt * 25);
         f.pos.x += (p.x - f.pos.x) * k2; f.pos.z += (p.z - f.pos.z) * k2; f.pos.y += (n.y - f.pos.y) * kk;
-        if (f.netLock || f.has('stun') || !f.alive) f.yaw += wrapAngle(n.yaw - f.yaw) * kk;
+        if (f.netLock || (isTaunt(f) && !TAUNTS[f.act.anim]?.ride) || f.has('stun') || !f.alive) f.yaw += wrapAngle(n.yaw - f.yaw) * kk;
         else f.yaw += turnStep(wrapAngle(f.faceYaw - f.yaw), dt);
       } else {
         const age = Math.min(0.15, (now - n.at) / 1000);

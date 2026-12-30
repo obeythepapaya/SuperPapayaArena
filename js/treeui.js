@@ -68,7 +68,7 @@ const TreeUI = {
       foot = T.filter(n => !n.sk && nodeShown(n)).map(n => { const on = this.ids(w).includes(n.id); return `<button class="btn sm xt${on ? ' on' : ''}" data-id="${n.id}">${n.ic} ${n.n}: ${on ? 'on' : 'off'}</button>`; }).join('') + '<button class="btn sm" id="useSug">Use suggested skills</button>';
     } else {
       head = `Choose weapon <i>${this.tab + 1}</i>`;
-      tiles = CLASSES.flatMap(c => c.wids).map(x => { const k = P.indexOf(x); return tile(x, wPic(x), WEAPONS[x].name, k === this.tab, k >= 0 ? k + 1 : ''); }).join('');
+      tiles = classWids().map(x => { const k = P.indexOf(x); return tile(x, wPic(x), WEAPONS[x].name, k === this.tab, k >= 0 ? k + 1 : ''); }).join('');
       foot = '';
     }
     $('gearPick').innerHTML = `<div class="gpH">${head}</div><div class="gpT${!skills && CLASSES.length > 3 ? " ws" : ""}">${tiles}</div><div id="gpI"></div><div class="gpF">${foot}</div>`;
@@ -96,7 +96,7 @@ const TreeUI = {
     // two big cards; a click on one opens the weapons for it right below, a choice closes them again (user, 2026-12-27)
     $('wslots').innerHTML = G.playerWeapons.map((x, i) => { const open = this.pick && i === this.tab; return `<div class="pickB${i === this.tab ? ' cur' : ''}${open ? ' pick' : ''}" data-i="${i}" role="button" tabindex="0" aria-expanded="${open}"><span class="pbP">${wPic(x)}</span><div><div class="pbN">WEAPON ${i + 1}</div><div class="pbW">${WEAPONS[x].name}</div></div><div class="pbGo">${open ? 'Close the list' : 'Change weapon'}</div></div>`; }).join('');
     document.querySelectorAll('#wslots .pickB').forEach(e => { e.onclick = () => { const i = +e.dataset.i; this.pick = !(this.pick && this.tab === i); this.chooseWeaponSlot(i); }; e.onkeydown = (k) => { if (k.key === 'Enter' || k.key === ' ') { k.preventDefault(); e.onclick(); } }; });
-    const all = CLASSES.flatMap(c => c.wids), extra = $('moreW'); $('wrow').classList.toggle('open', !!this.pick); $('menu').classList.toggle('more', !!this.more);
+    const all = classWids(), extra = $('moreW'); $('wrow').classList.toggle('open', !!this.pick); $('menu').classList.toggle('more', !!this.more);
     $('wrow').innerHTML = `<div class="wrT">Choose weapon ${this.tab + 1}</div>` + all.map(w => { const i = G.playerWeapons.indexOf(w); return `<div class="wc${i >= 0 ? ' on' : ''}${i === this.tab ? ' cur' : ''}" data-w="${w}">${i >= 0 ? `<b>${i + 1}</b>` : ''}<span>${wPic(w)}</span>${WEAPONS[w].name}</div>`; }).join(''); $('wrow').appendChild(extra); // (the weapons without a class: the button lives at the end of the list)
     const lean = FOCUS.on && !FOCUS.more; if (lean) this.more = false; $('moreW').classList.toggle('hidden', lean); box.classList.toggle('focus', FOCUS.on); box.classList.toggle('two', FOCUS.on && !!TREES[G.playerWeapons[this.tab]] && TREES[G.playerWeapons[this.tab]].nodes.some(n => !n.sk && nodeShown(n)));
     $('classGrid').classList.toggle('hidden', !this.more); $('picks').classList.toggle('hidden', !this.more); $('moreW').textContent = this.more ? 'Hide the other weapons' : 'More weapons';

@@ -311,6 +311,9 @@ Fighter.prototype.moveSkirt = function (dt, speed) {
       case 'hatchet': { const s = oneHand(); part('hatchet', s); const hd = set.edge = new THREE.Group(); s.add(hd); part('hatchetH', hd); mark(s, 0.62, 0.15); return true; }
       case 'spear': set.twohand = true; part('spear', hold); set.grips = [-0.1, 0.3]; mark(hold, 2.0, 1.35); return true;
       case 'musket': set.twohand = true; part('musket', hold); set.grips = [-0.05, 0.45]; muzzle(hold, 0, 0, 1.25); return true;
+      case 'life': {
+        set.twohand = true; part('life', hold); const gl = LifeFX.gem(glowOf(this, 0x46e0a8)); gl.position.z = 1.165; hold.add(gl, LifeFX.crystal(glowOf(this, 0x46e0a8))); set.gemGlow = gl; muzzle(hold, 0, 0, 1.28); set.grips = [-0.1, 0.3]; set.holdTilt = -1.15; return true; // (js/lifedata.js, lifefx.js)
+      }
       case 'fire': {
         set.twohand = true; part('fire', hold);
         const fl = staffFlame(glowOf(this, 0xff6a00)); fl.position.z = 1.2; hold.add(fl); set.gemGlow = fl; // (a real flame, light.js)

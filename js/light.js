@@ -7,7 +7,7 @@ const FxLight = (() => {
   // at: a place or a function that gives one; k = strength, r = how far it reaches (m)
   function add(at, color, k, r, dur, curve) { if (list.length < 60) list.push({ at, c: lin(color), k, r, t: 0, dur, curve: curve || ((u) => (1 - u) * (1 - u)) }); }
   const put = (x, y, z, c, k, r) => { if (k > 0.02) out.push({ x, y, z, c, k, r, w: k * r / (3 + Math.hypot(x - camera.position.x, y - camera.position.y, z - camera.position.z) * 0.35) }); };
-  const BURN = 0xff6a1c, FLY = { fireball: [0xff7420, 5.5, 5.5], icebolt: [0x58b4ff, 2.6, 4], voidbolt: [0x8a3cff, 3.0, 4], orb: [0x8a3cff, 5, 6], orbHeal: [0x38e080, 5, 6], bomb: [0xff5020, 1.2, 2.5] };
+  const BURN = 0xff6a1c, FLY = { lifebolt: [0x58e6b0, 2.6, 4], lifeorb: [0xffe0a0, 3.2, 4.5], lanternball: [0xffdf9a, 3.2, 5], fireball: [0xff7420, 5.5, 5.5], icebolt: [0x58b4ff, 2.6, 4], voidbolt: [0x8a3cff, 3.0, 4], orb: [0x8a3cff, 5, 6], orbHeal: [0x38e080, 5, 6], bomb: [0xff5020, 1.2, 2.5] };
   function frame(dt) {
     out.length = 0; for (let i = list.length - 1; i >= 0; i--) { const l = list[i]; l.t += dt; const u = l.t / l.dur; if (u >= 1) { list.splice(i, 1); continue; } const p = typeof l.at === 'function' ? l.at() : l.at; if (p) put(p.x, p.y, p.z, l.c, l.k * l.curve(u), l.r); }
     if (G.state === 'menu' || !G.fighters) return out; const t = G.time, fl = (i) => 0.86 + 0.14 * Math.sin(t * 31 + i * 2.1) * Math.sin(t * 19 + i);

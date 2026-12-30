@@ -102,6 +102,13 @@ const SkillArt = (() => {
     'Frost Totem': crystal('M17 36H35L42 60H10Z', 'M17 36H26L24 60H10Z') + draw(line('M34 25H53', C.steel, 9), line('M55 17V33', C.steel, 5)) + draw(shape('M7 36V23L12 9L19 16L26 3L32 16L39 11V36Z', C.ice), tint('M26 3L32 16L39 11V36H26Z', 'rgba(10,60,110,.28)'), dot(23, 26, 5.5, C.white, 2.2)),
     'Frozen Shell': draw(shape('M12 14L22 5H52L56 12V50L46 60H12Z', C.ice), shape('M12 14L22 5H52L46 14Z', C.white, 0)) + `<path d="M46 14V60M12 14H46L54 7" stroke="${INK}" stroke-width="2" fill="none"/>` + man('#1f5f96', [[29, 25], [29, 34], [29, 43], [22, 37], [24, 43], [36, 37], [34, 43], [25, 49], [25, 54], [33, 49], [33, 54]], 0.85).split(`stroke="${INK}"`).join('stroke="none"').split(`fill="${INK}"`).join('fill="none"') + '<path d="M17 40L26 20M18 50L22 41" stroke="#fff" stroke-width="3" opacity=".85"/>',
     'Hoarfrost Burst': draw(shape('M29 24C40 20 50 12 61 7C57 16 60 22 62 32C60 42 57 48 61 57C50 52 40 44 29 40Z', C.ice)) + `<path d="M31 28C42 25 48 20 55 17C53 24 54 28 55 32C54 36 53 40 55 47C48 44 42 39 31 36Z" fill="${C.white}"/>` + put(flake(6, C.ice, 2.600), 46, 32) + draw(shape('M2 24H14L20 18C24 17 26 20 24 23L30 22C35 22 35 28 31 28C35 29 35 34 31 34C34 35 33 40 29 40C31 42 29 46 25 45H17L13 42H2Z', C.steel), shape('M2 22H9V44H2Z', '#2f8fd0', 2)),
+    // ---------------- life staff
+    'Mending Light': draw(shape('M32 57C12 43 5 32 5 21C5 11 12 5 20 5C26 5 30 8 32 13C34 8 38 5 44 5C52 5 59 11 59 21C59 32 52 43 32 57Z', '#46d79c')) + draw(shape('M27 16H37V25H46V35H37V44H27V35H18V25H27Z', C.white, 2)),
+    'Hallowed Ring': `<ellipse cx="32" cy="46" rx="27" ry="11" fill="none" stroke="${INK}" stroke-width="9"/><ellipse cx="32" cy="46" rx="27" ry="11" fill="none" stroke="#46d79c" stroke-width="5"/>` + draw(shape('M12 40L16 8L20 40Z', C.yellow, 2), shape('M28 46L32 4L36 46Z', C.white, 2), shape('M44 40L48 8L52 40Z', C.yellow, 2)),
+    'Dawnburst': draw(star(32, 40, 12, 29, 15, C.yellow, 2.4, 0)) + `<circle cx="32" cy="40" r="12" fill="${C.white}" stroke="${INK}" stroke-width="2.4"/>` + draw(shape('M2 46H62V60H2Z', '#2f9d74')),
+    'Warding Orb': draw(shape('M32 4L56 12V30C56 44 46 54 32 60C18 54 8 44 8 30V12Z', '#46d79c')) + `<circle cx="32" cy="30" r="13" fill="${C.white}" stroke="${INK}" stroke-width="2.4"/>`,
+    'Lantern': draw(line('M32 3V12', C.steel, 4), shape('M20 14H44L48 22H16Z', C.gold), shape('M18 22H46V50H18Z', C.yellow), shape('M15 50H49V58H15Z', C.gold)) + draw(shape('M32 27C38 34 39 39 36 44C34 47 30 47 28 44C25 39 26 34 32 27Z', C.white, 2)),
+    'Lifeline': man(C.you, [[13, 14], [13, 26], [13, 42], [5, 32], [3, 41], [21, 30], [28, 27], [8, 50], [6, 60], [18, 50], [20, 60]], 0.95) + man('#46d79c', [[51, 14], [51, 26], [51, 42], [59, 32], [61, 41], [43, 30], [36, 27], [46, 50], [44, 60], [56, 50], [58, 60]], 0.95) + draw(line('M22 27C28 21 36 21 42 27', C.yellow, 5)),
     // ---------------- great axe
     'Lunging Cleave': put(gaxe(), 46, 20, 40, 0.58) + man(C.you, [[26, 12], [24, 23], [20, 39], [33, 31], [39, 30], [16, 28], [9, 22], [32, 44], [33, 58], [12, 47], [3, 52]]),
     'Twin Spin': spin(C.orange, 26, 8) + put(gaxe(), 32, 32, 45, 0.76),
@@ -120,7 +127,7 @@ const SkillArt = (() => {
     'stop': draw(shape('M20 5H44L59 20V44L44 59H20L5 44V20Z', C.red)) + draw(shape('M21 21H43V43H21Z', C.white, 0))
   };
   // the dark field behind it, in the colour of the weapon
-  const FIELD = { musket: '#46301c', void: '#2a1145', gsword: '#40151b', hatchet: '#44230f', spear: '#12383a', sns: '#152c55', fire: '#48150a', ice: '#0f3654', gaxe: '#3a1a30', hammer: '#30303c' };
+  const FIELD = { musket: '#46301c', void: '#2a1145', gsword: '#40151b', hatchet: '#44230f', spear: '#12383a', sns: '#152c55', fire: '#48150a', life: '#0f3b2e', ice: '#0f3654', gaxe: '#3a1a30', hammer: '#30303c' };
   const make = (name, wid) => `<svg class="ski" viewBox="0 0 64 64" stroke-linecap="round" stroke-linejoin="round"><rect width="64" height="64" rx="7" fill="${FIELD[wid] || '#2a2420'}"/>${A[name]}</svg>`;
   for (const w in WEAPONS) for (const a of new Set([...(WEAPONS[w].pool || []), ...Object.values(WEAPONS[w].abilities || {})])) if (A[a.key]) a.icon = make(a.key, w);
   for (const w in TREES) for (const n of TREES[w].nodes) if (n.sk) n.ic = n.sk.icon;

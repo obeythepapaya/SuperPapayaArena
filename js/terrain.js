@@ -131,17 +131,21 @@ function landMesh(p, r0, r, mat, lift, free, seg = 60) {
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geo.setIndex(ix);
   const m = new THREE.Mesh(geo, mat), c = { x: p.x, z: p.z }; m.frustumCulled = false; let lim = free ? null : Phys.reach(p, r, seg), ls = -1, la = 0; const py = p.y != null ? p.y + 0.05 : -1e9; // (cast on top of a wall it lies up there)
   const turn = landMesh.n = (landMesh.n || 0) + 1; let put = 0;
+  // A ring that grows is laid anew in every picture. The ground under it stays the same, so from the third time on its height is taken from a table, measured once along every ray (in a fight with a lot of fire this alone was 15% of all the work; stress test, 2026-12-29)
+  let ua = 0, wasClip = false, first = true; const CS = new Float64Array(seg + 1), SN = new Float64Array(seg + 1); for (let i = 0; i <= seg; i++) { CS[i] = Math.cos(i / seg * TAU); SN[i] = Math.sin(i / seg * TAU); }
+  let tab = null, moved = 0; const K = Math.max(5, Math.ceil(r / 0.22)), high = (x, z) => Math.max(groundTop(x, z), Phys.floor(x, z, py)) + lift;
+  const table = () => { tab = new Float32Array((K + 1) * (seg + 1)); for (let i = 0; i <= seg; i++) { const an = i / seg * TAU, cs = Math.cos(an), sn = Math.sin(an); for (let q = 0; q <= K; q++) { const d = r * q / K; tab[i * (K + 1) + q] = high(c.x + cs * d, c.z + sn * d); } } };
+  const from = (i, d) => { const u = Math.min(K, d / r * K), q = Math.min(K - 1, Math.floor(u)), o = i * (K + 1) + q, A = tab[o], B = tab[o + 1]; return Math.abs(A - B) > 0.12 ? (u - q < 0.02 ? A : Math.max(A, B)) : A + (B - A) * (u - q); }; // (at a step it stays on the upper side, so nothing sinks in)
   m.lay = (s, a = 0) => {
-    if (s === ls && a === la) return; if (ls >= 0 && G.war && Perf.fast && (Perf.beat + turn) % 2 && put) { put = 0; return; } put = 1; /* (a ring that spreads or turns: every second picture will do in a big fight on a fast screen) */ const move = s !== ls; ls = s; la = a;
-    for (let j = 0, k = 0; j <= n; j++) for (let i = 0; i <= seg; i++, k++) {
-      const an = i / seg * TAU, cs = Math.cos(an), sn = Math.sin(an); let d = (r0 + (r - r0) * j / n) * s;
-      if (lim && lim[i] < r * s) d = thin ? d * lim[i] / (r * s) : Math.min(d, lim[i]);
-      if (move) { const x = c.x + cs * d, z = c.z + sn * d; pos[k * 3] = x; pos[k * 3 + 1] = Math.max(groundTop(x, z), Phys.floor(x, z, py)) + lift; pos[k * 3 + 2] = z; }
-      const u = d / (r * s || 1) * 0.5; uv[k * 2] = 0.5 + Math.cos(an + a) * u; uv[k * 2 + 1] = 0.5 + Math.sin(an + a) * u;
-    }
-    if (move) geo.attributes.position.needsUpdate = true; geo.attributes.uv.needsUpdate = true;
+    if (s === ls && a === la) return; if (ls >= 0 && G.war && Perf.fast && (Perf.beat + turn) % 2 && put) { put = 0; return; } put = 1; /* (a ring that spreads or turns: every second picture will do in a big fight on a fast screen) */ const move = s !== ls; ls = s; la = a; if (move && !free && !tab && ++moved === 3) table();
+    const R = r * s || 1; let clip = false; if (lim) for (let i = 0; i <= seg; i++) if (lim[i] < R) { clip = true; break; } const uvs = a !== ua || clip || wasClip || first; ua = a; wasClip = clip; first = false; // (nothing in the way and not turned: the picture on it stays as it is)
+    for (let i = 0; i <= seg; i++) { const cs = CS[i], sn = SN[i], l = clip ? lim[i] : R, cu = uvs ? Math.cos(i / seg * TAU + a) : 0, su = uvs ? Math.sin(i / seg * TAU + a) : 0;
+      for (let j = 0; j <= n; j++) { const k = j * (seg + 1) + i; let d = (r0 + (r - r0) * j / n) * s; if (l < R) d = thin ? d * l / R : Math.min(d, l);
+        if (move) { const x = c.x + cs * d, z = c.z + sn * d; pos[k * 3] = x; pos[k * 3 + 1] = tab ? from(i, d) : high(x, z); pos[k * 3 + 2] = z; }
+        if (uvs) { const u = d / R * 0.5; uv[k * 2] = 0.5 + cu * u; uv[k * 2 + 1] = 0.5 + su * u; } } }
+    if (move) geo.attributes.position.needsUpdate = true; if (uvs) geo.attributes.uv.needsUpdate = true;
   };
-  m.at = (x, z, s = 1) => { c.x = x; c.z = z; ls = -1; m.lay(s, la); };
+  m.at = (x, z, s = 1) => { tab = null; moved = -1e9; c.x = x; c.z = z; ls = -1; m.lay(s, la); };
   m.lay(1); return m;
 }
 // A low wall of light round an area, standing on the ground and pressed against what is in its way. .lay(size, height, turn)

@@ -2,9 +2,9 @@
 // The skill rework (branch new-combat, 2026-12-24): every skill has a clear job, a real cooldown and TWO upgrades you choose in the tree.
 // Damage is written as a share of the weapon's own light attack: pc('sns', 145) = 145 % of a sword cut. The names, looks and sounds are ours.
 // Loaded right after trees.js: it changes the skills there in place (`art`), swaps the upgrades under them (`ups`) and gives the passives our own names.
-const LIGHT = { sns: 98, spear: 95, hatchet: 78, gaxe: 105, hammer: 165, gsword: 105, musket: 80, fire: 96, ice: 102, void: 102 };
+const LIGHT = { sns: 98, spear: 95, hatchet: 78, gaxe: 105, hammer: 165, gsword: 105, musket: 80, fire: 96, life: 88, ice: 102, void: 102 };
 const pc = (w, p) => Math.round(LIGHT[w] * p / 100);
-const UP_OF = { gs: 'gsword', ha: 'hatchet', sp: 'spear', sn: 'sns', mu: 'musket', vo: 'void', fi: 'fire', ic: 'ice', ax: 'gaxe', hm: 'hammer' };
+const UP_OF = { gs: 'gsword', ha: 'hatchet', sp: 'spear', sn: 'sns', mu: 'musket', vo: 'void', fi: 'fire', li: 'life', ic: 'ice', ax: 'gaxe', hm: 'hammer' };
 const up = (f, id) => { const h = f.hk && f.hk[UP_OF[id.slice(0, 2)]]; return !!(h && h.n.has(id)); };
 // Changes a skill and what its node says. (key = the lasting name)
 function art(key, o) { const ab = SK[key]; Object.assign(ab, o); for (const n of TREES[ab.wid].nodes) if (n.sk === ab) { n.d = ab.desc; n.ic = ab.icon; } }
@@ -341,6 +341,14 @@ ups('void:Rift Scream', ['vo_ech', 'Cold Fear', '🥶', 'The root lasts 1 s long
 ups('void:Withering Orb', null, ['vo_det2', 'Clean Water', '✨', 'Your team also loses burns, bleeds, poison and slows in the pool.', {}]);
 ups('void:Siphon Tether', null, ['vo_shk2', 'Tight Leash', '💔', 'The enemy on the line takes 10% more damage for 5 s.', { hit: (f, e) => rend(e, 10, 5) }]);
 ups('void:Open Wound', null, ['vo_over2', 'It Will Not Close', '☣️', 'The enemy heals 30% less while the wound is open.', { hit: (f, e) => e.addStatus('wither', 8) }]);
+
+// ================================================ life staff (what they do: lifestaff.js)
+ups('life:Mending Light', ['li_share', 'Share the Light', '🫶', 'If the one you heal is still below 60%, the most hurt teammate within 7 m of them heals 85, too.', {}], ['li_touch', 'Light Touch', '🪶', 'It also takes slows, burns, bleeds and poison away.', {}]);
+ups('life:Hallowed Ring', ['li_soil', 'Good Soil', '🔋', 'Everybody of yours inside gets 10 stamina back every second.', {}], ['li_stand', 'Stand Your Ground', '🧱', 'Everybody of yours inside takes 10% less damage.', {}]);
+ups('life:Dawnburst', ['li_day', 'Make Room', '🌬️', 'Enemies within 5 m are pushed back.', {}], ['li_again', 'It Was Needed', '♻️', 'Every teammate below half health it reaches takes 2.5 s off your other life staff cooldowns.', {}]);
+ups('life:Warding Orb', ['li_thick', 'Thick Light', '🛡️', 'The ward on a teammate lasts 7 s.', {}], ['li_both', 'Give and Take', '🤝', 'Whoever it hits, you take 20% less damage for 3 s, too.', {}]);
+ups('life:Lantern', ['li_bright', 'Bright Flame', '🔆', 'It reaches 5.2 m.', {}], ['li_walk', 'Light the Way', '👣', 'You and your teammates near it run 12% faster.', {}]);
+ups('life:Lifeline', ['li_bond', 'Strong Bond', '🔗', 'It lasts 6 s.', {}], ['li_breath', 'Breathe Together', '🫁', 'While it holds you both get 16 stamina back every second.', {}]);
 
 // ================================================ our own names for passives and capstones (they were hidden until now)
 for (const [w, id, name] of [['sns', 'sn_opp', 'Easy Mark'], ['sns', 'sn_conf', 'Unhurt'], ['sns', 'sn_emp', 'Wind It Up'], ['sns', 'sn_lead', 'On Me!'], ['sns', 'sn_grip', 'Strong Arm'], ['sns', 'sn_cnt', 'My Turn'], ['sns', 'sn_rec', 'Good Blood'], ['sns', 'sn_wall', 'Moving Wall'],

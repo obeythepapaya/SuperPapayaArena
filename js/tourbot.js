@@ -3,7 +3,7 @@
 // Hit it (or press N) for the next three skills, B for the ones before. A small card says what you hold, with a short code (3B) to talk about it.
 // It never touches your own weapons and trees: those are back the next time you play.
 const Tour = {
-  AT: [9, 0, -5], order: ['sns', 'spear', 'hatchet', 'gaxe', 'hammer', 'gsword', 'musket', 'fire', 'ice', 'void'], i: -1, want: 0, sets: [],
+  AT: [9, 0, -5], order: ['sns', 'spear', 'hatchet', 'gaxe', 'hammer', 'gsword', 'musket', 'fire', 'ice', 'void', 'life'], i: -1, want: 0, sets: [],
   // Every step: a weapon with the three skills of one branch, all their upgrades, and what is left spent in that branch
   make() {
     if (this.sets.length) return; this.order.filter(w => TREES[w]).forEach((w, k) => [0, 1].forEach(t => {
@@ -25,7 +25,7 @@ const Tour = {
   card() {
     let el = $('tour'); if (!el) { el = document.createElement('div'); el.id = 'tour'; $('hud').appendChild(el); }
     const on = !!this.bot() && G.practice; el.classList.toggle('hidden', !on); if (!on) return;
-    const s = this.sets[this.i], key = (c) => `<b class="k">${Keys.label(c)}</b>`, foot = `<div class="tF">${key('KeyN')} next · ${key('KeyB')} back · or hit the Switch Weapons bot</div>`;
+    const s = this.sets[this.i], key = (c) => `<b class="k">${Keys.label(c)}</b>`, foot = `<div class="tF">${key('KeyN')} next · ${key('KeyV')} back · or hit the Switch Weapons bot</div>`;
     if (!s) { el.innerHTML = `<div class="tH">Switch Weapons</div><div class="tS">Try every weapon, three skills at a time</div>${foot}`; return; }
     const kit = G.player.kit[s.w]; el.innerHTML = `<div class="tH"><i>${s.code}</i> ${WEAPONS[s.w].name}</div><div class="tS">${s.branch} · ${this.i + 1} of ${this.sets.length}</div>${['q', 'r', 'f'].map(k => `<div class="tK">${key('Key' + k.toUpperCase())} ${kit[k].name}</div>`).join('')}${foot}`;
   },
@@ -37,5 +37,5 @@ class TourMind extends Dummy {
 }
 document.addEventListener('keydown', (e) => {
   if (e.repeat || !G.practice || G.state !== 'fight' || G.netPaused || GameChat.on || !Tour.bot()) return; const c = Keys.of(e.code);
-  if (c === 'KeyN') Tour.want = 1; else if (c === 'KeyB') Tour.want = -1;
+  if (c === 'KeyN') Tour.want = 1; else if (c === 'KeyV') Tour.want = -1; // (B is for the taunts)
 });

@@ -22,3 +22,12 @@ for (const w in Samples.AIR13) Object.assign(Samples.sets, { ['v_air_' + w]: 5, 
   };
 }
 Object.assign(Oomph.VOL, { give: 0.3, take: 0.5 }); // (the thud is in the blow itself now)
+// ---- the life staff: only warm breath and air, nothing that rings (its takes are the ones that were there: h_warm, a soft swing, the cloth of a robe)
+{
+  const put = (...a) => Samples.put(...a), own = (n, set, vol, add) => { if (!SOUNDS[n]) SOUNDS[n] = SOUNDS.heal; Samples.use(n, set, 0, add, n, vol); };
+  own('lifeShot', 'swing_light', 0.42, (S, d, t) => { put(S, d, t, 'swing_light', { rate: 1.05, vol: 0.55 }); put(S, d, t, 'h_warm', { rate: 1.7, vol: 0.55, len: 0.4 }); });
+  own('lifeShotBig', 'swing_big', 0.46, (S, d, t) => { put(S, d, t, 'swing_big', { rate: 1.0, vol: 0.5 }); put(S, d, t, 'h_warm', { rate: 1.3, vol: 0.7, len: 0.6 }); });
+  own('lifeMend', 'h_warm', 0.44, (S, d, t) => { put(S, d, t, 'h_warm', { rate: 1.12 }); });
+  own('lifeRing', 'h_warm', 0.46, (S, d, t) => { put(S, d, t, 'h_warm', { rate: 0.86 }); put(S, d, t + 0.05, 'h_warm', { rate: 0.64, vol: 0.5 }); });
+  own('lifeBurst', 'h_warm', 0.5, (S, d, t) => { put(S, d, t, 'slam', { rate: 1.2, vol: 0.22 }); put(S, d, t, 'h_warm', { rate: 0.74 }); put(S, d, t + 0.06, 'h_warm', { rate: 1.1, vol: 0.55 }); });
+}

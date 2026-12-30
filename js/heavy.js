@@ -17,7 +17,7 @@
   // the burst itself: a flash low over the ground, the air pushed away, dust running outward, chips
   E.impact = function (p, r, color, k = 1) {
     const y = groundH(p.x, p.z), at = new V3(p.x, y + 0.48, p.z); FxLight.add(at, new THREE.Color(color).lerp(new THREE.Color(0xfff0d0), 0.55).getHex(), 5.5 * k, r + 2.5, 0.24); Storm.push(at.clone(), r * 0.72, 0.22, 0.26, 0xffdba8);
-    const core = this.puff(0xfff2dc, 0.9); core.position.copy(at); this.add(core, 0.10, (e, u) => { core.scale.setScalar(0.38 + 0.45 * u); core.material.opacity = 0.78 * (1 - u); });
+    const core = this.puff(0xfff2dc, 0.9); core.position.copy(at); this.add(core, 0.10, (e, u) => { core.scale.setScalar(0.38 + 0.45 * u); core.material.opacity = 0.78 * Math.min(1, k * 1.1) * (1 - u); });
     for (let i = 0; i < 12; i++) { const v = fwd(rand(0, TAU)); this.spark(new V3(p.x, y + 0.15, p.z), v.multiplyScalar(rand(4, 11)).setY(rand(1.5, 6)), i % 3 ? 0xffc88a : 0xfff4e0, 0.013, rand(0.2, 0.42)); }
     this.roll(p, r, 9); this.chips(p, r * 0.35, 7, 0.09);
   };

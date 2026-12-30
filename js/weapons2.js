@@ -481,10 +481,7 @@ WEAPONS.void = {
   light(f) {
     if (f.has('voidblade')) {
       const i = f.nextCombo(2);
-      f.startAct({ kind: 'light', dur: 0.42, anim: i ? 'slash2' : 'slash', moveMul: 0.4, lockFace: true, range: 3.1, dash: { dist: 1.1, from: 0, to: 0.18 }, events: [{ at: 0.14, fn: () => {
-        G.fx.slash(f, VOID_EDGE, 100, 0xb080ff); Sfx3(f, 'riftCut');
-        G.melee(f, VOID_EDGE, 100, 105, { kind: 'melee' }, () => G.heal(f, f, 21));
-      } }] });
+      const a = meleeAct(f, { as: 'rift', kind: 'light', dmg: 105, wind: 0.14, dur: 0.42, anim: i ? 'slash2' : 'slash', moveMul: 0.4, range: 3.1, arc: 100, lunge: 1.1, sound: 'riftCut' }); a.sweep.onHit = () => G.heal(f, f, 21); f.startAct(a);
       return;
     }
     if (castWait(f, 0)) return;
@@ -494,10 +491,7 @@ WEAPONS.void = {
   },
   heavy(f, c) {
     if (f.has('voidblade')) {
-      f.startAct({ kind: 'heavy', dur: 0.65, anim: 'thrust', moveMul: 0.3, lockFace: true, range: 3.3, dash: { dist: 2.4, from: 0, to: 0.28 }, events: [{ at: 0.24, fn: () => {
-        G.fx.slash(f, VOID_EDGE, 70, 0xb080ff); Sfx3(f, 'riftThrust');
-        G.melee(f, VOID_EDGE, 70, 131 + 44 * c, { kind: 'melee', heavy: true }, () => G.heal(f, f, 35));
-      } }] });
+      const a = meleeAct(f, { as: 'rift', kind: 'heavy', dmg: 131 + 44 * c, wind: 0.24, dur: 0.65, anim: 'thrust', moveMul: 0.3, range: 3.3, arc: 70, lunge: 2.4, sound: 'riftThrust' }); a.sweep.onHit = () => G.heal(f, f, 35); f.startAct(a);
       return;
     }
     if (castWait(f, 1, c)) return;

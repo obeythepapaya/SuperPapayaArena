@@ -34,7 +34,7 @@ const Gait = (() => {
     // the gun across the chest, short even steps, the body quiet
     musket: { cad: 1.08, len: 0.93, crouch: 0.1, lean: 0.1, sway: 0.02, twist: 0.12, bob: 0.7, pump: [0.014, 0.022, 0.012, 0.05, 0.04] },
     // the staff swings along at the side
-    fire: { cad: 0.98, len: 1, crouch: 0.05, lean: 0.09, sway: 0.03, twist: 0.2, bob: 0.9, one: 1, hold: [-0.4, 1.17, 0.36, -0.64, 0.1], pump: [0.01, 0.02, 0.07, 0.03, 0.05] }, // (in front of the hip, elbow bent, the flame ahead: user, 2026-12-25)
+    fire: { cad: 0.98, len: 1, crouch: 0.05, lean: 0.09, sway: 0.03, twist: 0.2, bob: 0.9, one: 1, hold: [-0.4, 1.17, 0.36, -0.64, 0.1], pump: [0.01, 0.02, 0.07, 0.03, 0.05] }, life: { cad: 0.98, len: 1, crouch: 0.05, lean: 0.09, sway: 0.03, twist: 0.2, bob: 0.9, one: 1, hold: [-0.4, 1.17, 0.36, -0.64, 0.1], pump: [0.01, 0.02, 0.07, 0.03, 0.05] }, // (in front of the hip, elbow bent, the flame ahead: user, 2026-12-25)
     // upright and gliding, the arms trailing behind
     ice: { cad: 0.96, len: 1.05, crouch: 0.05, lean: 0.13, sway: 0.022, twist: 0.14, bob: 0.6, arm: 0.45, glide: 1 },
     // hunched and stalking, the claw held ready
@@ -86,7 +86,7 @@ const Gait = (() => {
     sns: { feet: [0.2, -0.24], low: 0.055, turn: -0.4, hold: [-0.42, 1.08, 0.04, 0.16, 0.6, 0, -0.14, 0.05], left: [0.31, 1.17, 0.36, 0.58, 0.05] }, // (the shield on the forearm before the left shoulder, facing the enemy: user, 2026-12-25)
     hatchet: { feet: [0.14, -0.14], low: 0.115, wide: 0.33, turn: -0.16, hold: [-0.52, 1.03, 0.25, 0.12, 1.3, 0, 0.05, 0.13], left: [0.5, 1.05, 0.28] }, // (user's picture, 2026-12-26: wide on bent knees, both hands low and well away from the body, the axe upright)
     musket: { feet: [0.18, -0.25], low: 0.045, turn: -0.34, gun: [-0.16, 1.17, 0.24, -0.12, 0.62] },
-    fire: { turn: -0.24, staff: [-0.16, 1.17, 0.34, -0.42, 0.3, 0.12] },
+    fire: { turn: -0.24, staff: [-0.16, 1.17, 0.34, -0.42, 0.3, 0.12] }, life: { turn: -0.24, staff: [-0.16, 1.17, 0.34, -0.42, 0.3, 0.12] },
     ice: { turn: -0.3, arms: [-0.75, -0.2, -0.95, -0.35, 0.3, -0.85] },
     void: { feet: [0.2, -0.27], low: 0.075, wide: 0.12, turn: -0.3, chest: 0.1, arms: [-0.8, -0.35, -1.0, -0.2, 0.42, -0.9] }
   };

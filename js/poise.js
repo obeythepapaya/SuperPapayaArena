@@ -9,7 +9,7 @@ const STAGGER = { flinch: 0.22, full: 0.75, again: 0.45, memory: 5 }; // (0.5 an
 // Blocking (right mouse), only from the front (user, 2026-12-23): a block takes no damage at all, it costs stamina: [stamina lost per point of damage].
 // Every blow, shot and shockwave that comes at you is stopped, skills too, with everything it would have done to you. What goes off on the spot you stand on is not
 // (marked `unblockable`): burning ground, pillars, storms, falling ice, the black hole, a bomb stuck to you, a trap; and the orb, the tether and the rupturing bolt.
-const BLOCK = { sns: 0.07, flail: 0.07, gsword: 0.1, hammer: 0.1, gaxe: 0.11, spear: 0.12, rapier: 0.13, hatchet: 0.13, daggers: 0.14, blunder: 0.14, ice: 0.14, fire: 0.14, void: 0.14 };
+const BLOCK = { sns: 0.07, flail: 0.07, gsword: 0.1, hammer: 0.1, gaxe: 0.11, spear: 0.12, rapier: 0.13, hatchet: 0.13, daggers: 0.14, blunder: 0.14, ice: 0.14, fire: 0.14, life: 0.14, void: 0.14 };
 const BLOCK_SHOT = 1.25; // stamina a stopped shot costs, compared with a blow of the same size
 const BLOCK_HEAVY = 1.8; // skills that hit hard cost this much more stamina
 // A heavy ATTACK costs a block twice what it did before (user), and the size of the weapon counts for every blow on a block, light or heavy.

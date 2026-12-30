@@ -50,6 +50,7 @@ const SKILLFX = {
   fire_4: { small: true, col: 0xff8a2a, pose: 'fSlam', cue: 'sk_inhaleFire', map: { boom: 'sk_combust' } },
   fire_1: { col: 0xffd060, cue: 'sk_inhaleFire', map: { fireDash: 'sk_emberDash' } },
   fire_5: { small: true, col: 0xff8a2a, cue: 'sk_inhaleFire' },
+  life_0: { small: true, col: 0x46e0a8, pose: 'lCall' }, life_1: { small: true, col: 0x46e0a8, pose: 'lSet' }, life_2: { small: true, col: 0xffe3a0, pose: 'lHurl' }, life_3: { small: true, col: 0xffd98a }, life_4: { small: true, col: 0xffe3a0, pose: 'lSlam' }, life_5: { small: true, col: 0x46e0a8 },
   ice_0: { col: 0x8fd8ff, map: { ice: 'sk_rime' } },
   ice_1: { col: 0xd0ecff, pose: 'iSky', cue: 'sk_wind', map: { ice: 'sk_blizzard' } },
   ice_3: { col: 0xa8f0ff, pose: 'iFan', map: { ice: 'sk_shards' } },

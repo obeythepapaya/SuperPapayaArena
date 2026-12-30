@@ -14,15 +14,17 @@ const TREE_POINTS = 19, CAP_NEEDS = 10; // (user, 2026-12-25: 19 points like the
 // weapons, and the trees hold only the main skills. Nothing is deleted: on = false brings everything back, with everyone's old builds.
 // extras = small nodes that stay (without Throwing Grip there is no way to throw axes with the left button).
 // more = the six old weapons without a tree can be picked too. (The git branch all-weapons differs from master only in this line and the version.)
-const FOCUS = { on: false, weapons: ['gsword', 'hatchet', 'spear', 'sns', 'musket', 'void', 'fire', 'ice', 'gaxe', 'hammer'], extras: ['ha_grip'], more: true };
+const FOCUS = { on: false, weapons: ['gsword', 'hatchet', 'spear', 'sns', 'musket', 'void', 'fire', 'ice', 'gaxe', 'hammer', 'life'], extras: ['ha_grip'], more: true };
 const nodeShown = (n) => !FOCUS.on || !!n.sk || FOCUS.extras.includes(n.id);
 const CLASSES = [
   { id: 'hexshot', name: 'Hexshot', icon: '🎯', wids: ['musket', 'void'], role: 'Marksman · Void caller', color: '#b08cff', desc: 'Picks fights apart from range, then opens a rift blade when somebody gets close.' },
   { id: 'warbrand', name: 'Warbrand', icon: '⚜️', wids: ['gsword', 'hatchet'], role: 'Blademaster · Axe thrower', color: '#ffb35c', desc: 'Thrown axes cripple a target on the way in, the greatsword finishes it. Changes stance with its skills.' },
   { id: 'vanguard', name: 'Vanguard', icon: '🛡️', wids: ['spear', 'sns'], role: 'Skirmisher · Guardian', color: '#ffd76a', desc: 'Knocks people down with the spear and holds the line behind the shield.' },
   { id: 'frostfire', name: 'Frostfire', icon: '🔥', wids: ['fire', 'ice'], role: 'Fire mage · Frost mage', color: '#7fd4ff', desc: 'Freezes the ground, then sets it alight. Fragile, and deadly to anyone standing still.' },
-  { id: 'breaker', name: 'Breaker', icon: '🔨', wids: ['gaxe', 'hammer'], role: 'Reaver · Juggernaut', color: '#ff8a5c', desc: 'Drags a group together with the great axe, then flattens it with the war hammer. Slow, but every blow counts.' }
+  { id: 'breaker', name: 'Breaker', icon: '🔨', wids: ['gaxe', 'hammer'], role: 'Reaver · Juggernaut', color: '#ff8a5c', desc: 'Drags a group together with the great axe, then flattens it with the war hammer. Slow, but every blow counts.' },
+  { id: 'dawnkeeper', name: 'Dawnkeeper', icon: '🌿', wids: ['life', 'sns'], team: true, role: 'Healer · Guardian', color: '#7fe8bd', desc: 'Keeps the team on its feet with light, and steps in front of them with the shield. Shines in a team, hard work alone.' }
 ];
+const classWids = () => [...new Set(CLASSES.flatMap(c => c.wids))]; // (a weapon can be in two classes)
 if (FOCUS.on) CLASSES.splice(0, CLASSES.length, ...CLASSES.filter(c => c.wids.every(w => FOCUS.weapons.includes(w))));
 const classOf = (wids) => CLASSES.find(c => c.wids.every(w => wids.includes(w)));
 
@@ -70,7 +72,7 @@ const NEW = {
         const seen = new Set();
         f.startAct({ kind: 'ability', grit: true, dur: DASH_SPIN.to, anim: 'dashspin', moveMul: 0, lockFace: true, range: 8, dash: { dist: 7, from: 0, to: 0.42 }, steer: 0.55, tail: { from: 0.42, mul: 0.8 }, // (bends slightly with the movement keys; once the rush is over you walk on while the blade still turns)
           update() { if (f.act.t > DASH_SPIN.to) return; for (const e of G.targets(f)) if (e.alive && !seen.has(e) && d2(e.pos, f.pos) < DASH_SPIN.r + e.radius && Math.abs(e.pos.y - f.pos.y) < 2 && Phys.los(f.pos, e.pos)) { seen.add(e); G.damage(f, e, 220, { kind: 'melee', slow: { mul: 0.7, t: 3 } }); if (!f.act) return; } },
-          events: [{ at: 0.31, fn: () => Sfx3(f, 'heavySwing') }, { at: DASH_SPIN.to - 0.02, fn: () => G.fx.ring(f.pos, DASH_SPIN.r, 0xffc080) }] });
+          events: [{ at: 0.02, fn: () => Sfx3(f, 'heavySwing', 1.1) }, { at: DASH_SPIN.stop, fn: () => { Sfx3(f, 'slam', 0.55); G.shakeAt(f, 0.3); } }] }); // (what it looks like: E.dashStorm in blade.js, every screen draws its own)
         Sfx3(f, 'charge'); return true;
       } },
     { name: 'Impale', cd: 14, icon: '📍', desc: 'Lunge 2.8 m with the point first and stagger whoever it finds, then a wide swipe across everything in front of you (160 degrees). Both follow the camera. Each hit returns 15 stamina.', ai: { min: 0, max: 4.6 },
@@ -172,7 +174,7 @@ for (const w of WEAPON_ORDER) for (const a of WEAPONS[w].pool) { a.wid = w; SK[w
 // Skills you put on the ground: hold the key to see where (HoldCast in game.js), let go to cast. [reach, radius, color]
 {
   const PLACED = { 'fire:Flame Geyser': [18, GEYSER_R, 0xff8a30], 'fire:Falling Embers': [18, 4.5, 0xff8a30], 'fire:Inferno Ring': [16, 3.5, 0xff8a30], 'ice:Blizzard Field': [16, STORM.r, 0x9fe4ff],
-    'bow:Arrow Storm': [22, 4, 0xf0dca0], 'life:Verdant Circle': [16, 3.6, 0x7dff95], 'void:Collapsing Star': [15, 4, 0xb070ff] };
+    'bow:Arrow Storm': [22, 4, 0xf0dca0], 'life:Hallowed Ring': [16, 4, 0x58e6b0], 'void:Collapsing Star': [15, 4, 0xb070ff] };
   for (const k in PLACED) if (SK[k]) { SK[k].place = PLACED[k]; SK[k].desc += ' Hold the key to see where, let go to cast.'; }
 }
 
@@ -322,6 +324,19 @@ const TREES = {
     P('fi_smo', 1, 2, 'Smolder', '♨️', 'Fireballs stack their burn: +4 damage a second for each one (four at most).', { hit: (f, e, o, c) => { if (c.sk || o.kind !== 'magic' || o.quiet) return; const b = e.st.burn; if (!b) return; e.smoN = c.burning ? Math.min(4, (e.smoN || 0) + 1) : 1; b.dps = Math.max(b.dps, 15 + 4 * e.smoN); b.t = Math.max(b.t, 3); b.max = Math.max(b.max || 0, b.t); } }),
     C('fi_back', 1, 'Flashover', '🌋', 'A charged fireball that hits a burning enemy uses up the burn in an explosion (3 m, 60 to 140 damage).', { hit: (f, e, o, c) => { if (!o.heavy || c.sk || !c.burning) return; const n = e.smoN || 1; e.smoN = 0; delete e.st.burn; const p = e.pos.clone(); G.fx.explosion(e.chest(), 3, 0xff7a1a); Sfx3At(p, 'boom'); G.aoe(f, p, 3, 60 + 20 * n, { kind: 'magic', quiet: true }); } })
   ] },
+  // ------------------------------------------------ Life staff (lifestaff.js; the upgrades under the skills: arts.js)
+  life: { names: ['Mending', 'Warding'], nodes: [
+    S('', 0, 0, 'life:Mending Light'), S('', 0, 1, 'life:Hallowed Ring'), S('', 0, 2, 'life:Dawnburst'),
+    P('li_kind', 0, 0, 'Kind Hands', '🤲', 'Teammates below half health are healed for 15% more.', {}),
+    P('li_warm', 0, 1, 'Warm Bolts', '✨', 'Your light shots heal a teammate they hit for 24.', {}),
+    P('li_give', 0, 2, 'Giving Back', '💧', 'Healing a teammate gives you 4 mana (once a second).', {}),
+    C('li_first', 0, 'First Light', '🌅', 'Everybody Dawnburst reaches deals 8% more damage for 4 s.', {}),
+    S('', 1, 0, 'life:Warding Orb'), S('', 1, 1, 'life:Lantern'), S('', 1, 2, 'life:Lifeline'),
+    P('li_side', 1, 0, 'Side by Side', '👥', '+6% damage to enemies near a teammate of yours (5 m).', { mul: (f, e) => (G.alliesOf(f).some(a => a !== f && d2(a.pos, e.pos) < 5) ? 1.06 : 1) }),
+    P('li_off', 1, 1, 'Not So Close', '✋', 'Enemies who hit you up close are slowed by 25% for 2 s (once every 5 s).', { taken: (f, e, o) => { if (o.kind === 'melee' && every(f, 'lio', 5)) e.addStatus('slow', 2, { mul: 0.75 }); return 1; } }),
+    P('li_quick', 1, 2, 'Quick Kindness', '⏳', 'Charged shots that hit take 6% off your life staff cooldowns.', { hit: (f, e, o, c) => { if (o.heavy && !c.sk && every(f, 'liq', 0.3)) cut(f, 0.06, true); } }),
+    C('li_guard', 1, 'Watchful', '🕯️', 'A teammate within 15 m who falls below a quarter of their health takes 30% less damage for 3 s (once every 20 s).', {})
+  ] },
   // ------------------------------------------------ Ice gauntlet
   ice: { names: ['Tempest', 'Builder'], nodes: [
     S('', 0, 0, 'ice:Rime Path'), S('', 0, 1, 'ice:Blizzard Field'), S('', 0, 2, 'ice:Shard Volley'),
@@ -418,7 +433,7 @@ function autoTree(w, main, mixed) {
   return ids;
 }
 const isPassive = (n) => !n.sk && !n.of && !n.cap;
-const START_BRANCH = { gsword: 0, hatchet: 1, spear: 0, sns: 1, musket: 0, void: 1, fire: 0, ice: 0, gaxe: 0, hammer: 1 };
+const START_BRANCH = { gsword: 0, hatchet: 1, spear: 0, sns: 1, musket: 0, void: 1, fire: 0, life: 0, ice: 0, gaxe: 0, hammer: 1 };
 function starterTree(w) { // the same every time (the menu's suggestion)
   const T = TREES[w].nodes, t = START_BRANCH[w], ids = [], learn = (n) => { if (!whyNot(w, ids, n)) ids.push(n.id); };
   T.filter(n => n.t === t && n.sk).forEach(learn); T.filter(n => n.t === t && n.of).sort((a, b) => (a.tier || 0) - (b.tier || 0)).forEach(learn);

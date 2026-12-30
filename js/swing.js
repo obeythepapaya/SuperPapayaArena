@@ -68,6 +68,9 @@ const MELEE = {
   hatchet: { reach: 1.32, rest: [-0.48, 1.07, 0.26, 0.12, 1.18, 0, 0, 0.09], charge: 'slash', top: 0.14 },
   flail: { reach: 1.75, rest: [-0.4, 1.1, 0.26, 0.15, 0.8, 0, -0.12, 0.03], charge: 'slash' }
 };
+// The blade of the void gauntlet cuts like a sword while it cuts: blade, trail and hit on one line (user, 2026-12-29: "lights are like 90 degrees tilted. I see the tail of it on the right side"). Everything else about the gauntlet stays a hand
+MELEE.rift = { reach: 1.92, rest: [-0.42, 1.1, 0.24, -0.1, 0.3, 0, -0.1, 0.03], charge: 'slash', top: 0.17 };
+const riftCut = (f) => f.wid === 'void' && !f.blocking && (!f.act || f.act.kind === 'light' || f.act.kind === 'heavy') && !(f.act && f.act.anim === 'palm') && f.has('voidblade'), widM = (f) => (riftCut(f) ? 'rift' : f.wid);
 const bladeR = (f, more = 0) => ((MELEE[f.wid] ? MELEE[f.wid].reach : 1.8) + more) / MELEE_REACH; // the same reach for G.melee and fx.slash (which add the bonus themselves)
 // The path a move uses with this weapon, or null (a move with its own old-style animation: casts, shots, dagger stabs)
 const SWING_SEQ = { lungeswipe: ['poke', 'sweep'], pokes: ['spA', 'spB', 'spC', 'spB'] }; // (moves made of different swings)
@@ -124,7 +127,8 @@ function swingPose(name, t, at, dur, from, rest, out, hard, cut) {
 }
 // The Guard Spin: the body turns once all the way round while the blade itself sweeps from right to left, so its point travels more than a full circle.
 // One clock (act.t) for the body, the blade, the blue streak behind it and who is hit when.
-const DASH_SPIN = { to: 0.62, r: 2.3, turns: 1 }; // Reaping Dash: how long the blade turns (and cuts), and how far it reaches
+const DASH_SPIN = { to: 0.62, r: 2.3, turns: 1, stop: 0.52 }, dashTurn = (t) => { const x = clamp(t / DASH_SPIN.stop, 0, 1), k = 0.05; return (x - k * (1 - Math.exp(-x / k))) / (1 - k * (1 - Math.exp(-1 / k))) * DASH_SPIN.turns; }; // (dashTurn: ONE turn from the moment the key is pressed, no wind-up ("it should be fluently done when pressed"), swinging a little past the front before it stands. user, 2026-12-29: "make it look bad ass during animation", then "just spin once, the 2 spins is to much. Could be a little more than 1 spin")
+// Reaping Dash: how long the blade turns (and cuts), and how far it reaches
 const WHIRL = { from: 0.08, to: 0.5, dur: 0.58, r: 2.25, a0: -2.1 };
 const whirlK = (t) => clamp((t - WHIRL.from) / (WHIRL.to - WHIRL.from), 0, 1);
 const whirlTurn = (t) => { const k = whirlK(t); return 0.55 * k + 0.45 * k * k * (3 - 2 * k); };
@@ -192,11 +196,11 @@ function addSweeps(f, a, o) {
   });
 }
 function sweepOne(f, a, sw, t0, t1) {
-  const name = sw.name || swingName(f.wid, a.anim); if (!name) return;
+  const name = sw.name || swingName(widM(f), a.anim); if (!name) return;
   if (sw.off) { t0 -= sw.off; t1 -= sw.off; }
   const [s0, s1] = swingWindow(sw.at, sw.cut), from = Math.max(t0, s0), to = Math.min(t1, s1);
   if (to < from || t0 > s1 || t1 < s0) return;
-  const n = Math.max(1, Math.ceil((to - from) / 0.004)), reach = sw.reach || MELEE[f.wid].reach;
+  const n = Math.max(1, Math.ceil((to - from) / 0.004)), reach = sw.reach || MELEE[widM(f)].reach;
   const pad = name === 'sweep' || name === 'sweep2' || name === 'gsA' || name === 'gsB' || name === 'slash' || name === 'slash2' || name === 'haA' || name === 'haB' || name === 'haC' || name === 'snA' || name === 'snB' || name === 'axA' || name === 'axB' || name === 'hmA' ? 0.08 : 0.15; // narrow moves get a bit more
   const near = G.targets(f).filter(e => !sw.hit.has(e) && d2(e.pos, f.pos) < reach + 1.6);
   for (let i = 0; i <= n && near.length; i++) {
@@ -234,6 +238,6 @@ function edgeOf(name) {
   return (EDGE[name] = Math.atan2(-v.x, v.y));
 }
 function turnEdge(f, dt) {
-  const a = f.act, spin = a && ['spin', 'dashspin', 'axSpin', 'gspin'].includes(a.anim), n = !a || !f.edge ? null : spin ? 'sweep' : swingName(f.wid, swingSeg(a, a.t).anim);
+  const a = f.act, spin = a && ['spin', 'dashspin', 'axSpin', 'gspin'].includes(a.anim), n = !a || !f.edge ? null : spin ? 'sweep' : swingName(widM(f), swingSeg(a, a.t).anim);
   const to = n && a.kind !== 'swap' ? edgeOf(n) : Math.PI, e = f.edge.rotation; e.z = wrapAngle(e.z + wrapAngle(to - e.z) * (1 - Math.exp(-dt * (n ? 40 : 14)))); // (at rest the edge looks forward)
 }

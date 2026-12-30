@@ -9,7 +9,7 @@ const swingSnd = (at, name, vol) => ({ at: Math.max(0, at - (SWING_LEAD[name] ||
 // The slow two-handers (and the spear) step further into their swing: the whole body goes with the weight, and somebody backing off is still in reach (2026-12-24)
 const STEP_IN = { gsword: 1.6, gaxe: 1.55, hammer: 1.85, sns: 1.35, spear: 1.7, hatchet: 1.2 }; // (longer since the reach fits the weapons: you step in instead of hitting past the metal)
 function meleeAct(f, o) {
-  const at = o.wind || 0.14, path = swingName(f.wid, o.anim || 'slash'), opts = Object.assign({ kind: 'melee', heavy: o.kind === 'heavy' }, o.opts || {});
+  const at = o.wind || 0.14, path = swingName(o.as || f.wid, o.anim || 'slash'), opts = Object.assign({ kind: 'melee', heavy: o.kind === 'heavy' }, o.opts || {});
   const act = {
     kind: o.kind || 'light', dur: o.dur || 0.45, anim: o.anim || 'slash', moveMul: o.moveMul ?? 0.3, lockFace: true, range: o.range,
     events: [{ at, fn: () => {

@@ -23,7 +23,7 @@ Object.assign(Samples.sets, { y_gsword: 5, y_gswordH: 4, y_gaxe: 5, y_gaxeH: 4, 
   own('whip_ice', 'y_hand', null, (S, d, t) => put(S, d, t, 'y_hand', { peak: 0.07, rate: 1.05 }), { soft: true }); own('whipH_ice', 'y_hand', null, (S, d, t) => { put(S, d, t, 'y_hand', { peak: 0.1, rate: 0.82 }); put(S, d, t, 'z_robe', { vol: 0.3 }); }, { soft: true });
   own('whip_void', 'y_claw', null, (S, d, t) => put(S, d, t, 'y_claw', { peak: 0.08 }), { soft: true }); own('whipH_void', 'y_claw', null, (S, d, t) => put(S, d, t, 'y_claw', { peak: 0.12, rate: 0.76 }), { soft: true });
   // wind-up and settling: what the hands hold, and how heavy it is
-  const HOLD = { gsword: ['z_blade', 0.88, 'q_blade', 0.85], gaxe: ['z_big', 0.94, 'q_big', 1], hammer: ['z_big', 0.8, 'q_big', 0.82], sns: ['z_blade', 1.1, 'q_blade', 1.05], spear: ['z_small', 0.95, 'q_small', 0.95], hatchet: ['z_small', 1.12, 'q_small', 1.1], musket: ['z_blade', 1, 'q_blade', 0.95], fire: ['z_staff', 0.95, 'q_robe', 0.9], ice: ['z_robe', 1.08, 'q_robe', 1.1], void: ['z_robe', 0.88, 'q_small', 0.9] };
+  const HOLD = { gsword: ['z_blade', 0.88, 'q_blade', 0.85], gaxe: ['z_big', 0.94, 'q_big', 1], hammer: ['z_big', 0.8, 'q_big', 0.82], sns: ['z_blade', 1.1, 'q_blade', 1.05], spear: ['z_small', 0.95, 'q_small', 0.95], hatchet: ['z_small', 1.12, 'q_small', 1.1], musket: ['z_blade', 1, 'q_blade', 0.95], fire: ['z_staff', 0.95, 'q_robe', 0.9], life: ['z_staff', 0.95, 'q_robe', 0.9], ice: ['z_robe', 1.08, 'q_robe', 1.1], void: ['z_robe', 0.88, 'q_small', 0.9] };
   for (const w in HOLD) {
     const [z, zr, q, qr] = HOLD[w], o = { soft: true, move: true, reverb: 0.15 };
     own('wu_' + w, z, null, (S, d, t) => put(S, d, t, z, { rate: zr }), o); own('wuH_' + w, z, null, (S, d, t) => { put(S, d, t, z, { rate: zr * 0.84 }); put(S, d, t + 0.13, z, { rate: zr * 0.95, vol: 0.55 }); }, o); // (a long one: the grip, then the shoulders)
@@ -52,7 +52,7 @@ Object.assign(Samples.sets, { y_gsword: 5, y_gswordH: 4, y_gaxe: 5, y_gaxeH: 4, 
     return start.call(this, a);
   };
   // ---- wind-up, whip, settling: called each frame from Fighter.moves
-  const WHIP = { fire: 1, ice: 1, void: 1 };
+  const WHIP = { fire: 1, life: 1, ice: 1, void: 1 };
   Samples.blow = (f, q, say, own) => {
     const a = f.act, w = f.wid; if (!HOLD[w]) return;
     const c = !!(f.charging && !a) || !!f.prep; if (c !== !!q.c8) { q.c8 = c; if (c) say('wuH_' + w, own); }

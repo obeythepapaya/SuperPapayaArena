@@ -102,6 +102,7 @@ const BodySwing = {
     vClaw: { w: [-0.7, 0.18, -0.12, 0.6], m: [0.1, -0.04, 0.08, 1.0], e: [0.74, -0.2, 0.22, 1.6] }
   } },
   // the staff's shots have no path: this is called from the arm (handcast.js). load = how far a charged one is wound up while you hold it
+  /* (the life staff is held and swung like the fire staff) */
   staff(f, a, at, side, load) {
     if (a) return this.aim(f, a.kind === 'heavy' ? 'castH' : side > 0 ? 'castA' : 'castB', a.t, at, a.dur) || 0;
     const w = (this.SKILL[f.wid] || this.SKILL.fire).castH.w, q = f._bsT || (f._bsT = [0, 0, 0, 0]); for (let i = 0; i < 4; i++) q[i] = w[i] * load; f._bsN = G.time; return q[3];
@@ -132,3 +133,5 @@ const BodySwing = {
     b.rotation.y += h; b.position.z += B.x[2]; U.y -= h; U.z += B.x[1]; LL.y -= h; LR.y -= h; { const k = 0.125 * s, m = B.x[2] * 1.05; LL.x += m - k; LR.x += m + k; } /* (the hip joints move forward and back with the turn: the feet do not) */ H.position.x = x * c - z * s; H.position.z = x * s + z * c; H.rotation.y -= h;
   }
 };
+{ const S = BodySwing.SKILL.sns, free = { L: [[0.24, 1.36, 0.42], [0.54, 1.12, -0.22]] }; BodySwing.SKILL.void = { ...BodySwing.SKILL.void, slash: { ...S.slash, ...free }, slash2: { ...S.slash2, L: [[0.52, 1.1, -0.2], [0.28, 1.3, 0.4]] }, thrust: { ...S.thrust, ...free } }; } // (the void blade: a sword in one hand, the free arm is the counterweight)
+{ const F = BodySwing.SKILL.fire; BodySwing.SKILL.life = { ...F, lHurl: F.fHurl, lCall: F.fHurl, lSlam: F.fSlam, lSet: F.fSlam }; } // (the life staff: the same two hands on the same long wood)

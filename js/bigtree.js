@@ -4,7 +4,7 @@
 // Loaded right after arts.js. It adds six passives to every branch and gives every node its place: y = row (0 to 4), x = column (0 to 4).
 // The kinds of bonuses and most numbers follow the genre; all names, icons and texts are ours.
 // With the big trees everybody hits harder and shooters gain the most (they use their bonuses all the time). The trees keep their numbers; the weapons themselves make up for it (from bot fights, dev/simmany.html)
-const TREE_EDGE = { gsword: 1.08, hammer: 1.07, sns: 1.1, spear: 1.08, gaxe: 1.07, hatchet: 1, void: 0.93, ice: 0.95, fire: 0.93, musket: 0.92 };
+const TREE_EDGE = { gsword: 1.08, hammer: 1.07, sns: 1.1, spear: 1.08, gaxe: 1.07, hatchet: 1, void: 0.93, ice: 0.95, fire: 0.93, life: 0.93, musket: 0.92 };
 {
   const L = (o, c) => !c.sk && !o.heavy && !o.quiet, H = (o, c) => !c.sk && !!o.heavy, own = (o, c) => !c.sk && !o.quiet; // a light hit, a heavy hit, either
   const low = (e, p) => e.hp < e.maxHp * p, foes = (f, r) => G.enemiesOf(f).filter(e => d2(e.pos, f.pos) < r).length, thrown = (o) => o.kind === 'ranged';
@@ -143,6 +143,21 @@ const TREE_EDGE = { gsword: 1.08, hammer: 1.07, sns: 1.1, spear: 1.08, gaxe: 1.0
       ['fi_idle', 'Let It Rest', '💧', 'After 5 s without a skill your mana comes back three times as fast.', { use: (f) => { f.fiU = G.time; }, manaR: (f) => (G.time - (f.fiU || 0) > 5 ? 3 : 1) }],
       ['fi_ash', 'Ash in the Wound', '☣️', 'Burning enemies you hit heal 30% less for 3 s.', hit((f, e, o, c) => { if (c.burning) e.addStatus('wither', 3); })],
       ['fi_roll', 'Put It Out', '🧯', 'A roll takes burns, bleeds and poison off you and gives 10 mana (once every 8 s).', { dodge: (f) => { if (every(f, 'fir', 8)) { cleanse(f, ['burn', 'bleed', 'poison']); mana(f, 10); } } }]
+    ]],
+    life: [[
+      ['li_calm', 'Steady Light', '🧘', '+8% healing while you have not been hurt for 3 s.', {}],
+      ['li_air', 'Fresh Air', '💨', 'Using a life staff skill makes you 12% faster for 3 s.', { use: (f) => haste(f, 1.12, 3) }],
+      ['li_save', 'Little Is Enough', '🫙', 'Your life staff skills give 15% of their mana back.', refund(0.15)],
+      ['li_near', 'Near and Dear', '🤗', '+8% healing for teammates within 8 m.', {}],
+      ['li_arm', 'Long Arm', '🔭', 'You can lock on to teammates up to 24 m away.', {}],
+      ['li_relief', 'A Sigh of Relief', '😮‍💨', 'Taking somebody down gives you 30 mana and heals everybody of yours within 10 m for 60.', kill((f) => { mana(f, 30); for (const a of G.alliesOf(f, 10)) mend(f, a, 60); })]
+    ], [
+      ['li_bark', 'Thick Bark', '🌳', 'You take 6% less damage.', { taken: () => 0.94 }],
+      ['li_step', 'Light on Your Feet', '👣', 'After a roll your heals are 10% stronger for 4 s.', { dodge: (f) => { f._rollT = G.time; } }],
+      ['li_after', 'Now You', '⚔️', '+7% damage for 4 s after you healed somebody.', mul(1.07, (f) => G.time - (f._healT ?? -9) < 4)],
+      ['li_even', 'Forest Air', '🍃', 'Stamina comes back 20% faster.', { stam: () => 1.2 }],
+      ['li_beat', 'Seventh Seed', '✴️', 'Every seventh hit is a critical hit: +30%.', nth('liC', 7, (f, e, o, c) => own(o, c), 1.3)],
+      ['li_hold', 'Nothing Gets By', '🔰', 'Blocking a blow gives you 8 mana.', block((f) => mana(f, 8))]
     ]],
     ice: [[
       ['ic_far', 'From the Peak', '🏔️', '+6% damage to enemies at least 14 m away.', mul(1.06, (f, e, o, c) => c.dist >= 14)],
