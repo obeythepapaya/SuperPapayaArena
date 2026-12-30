@@ -454,7 +454,7 @@ class Fighter {
   tryHeavy(c) { if (this.clickFollow()) return true; if (!this.canAct() || this.channeling || (!this.act && G.time < this._swEnd) || (this.axeCd > 0 && shotWaits(this))) return false; if (this.has('fury')) { this.stamina = Math.max(0, this.stamina - 10); } this._hc = clamp(c, 0, 1); this.W.heavy(this, this._hc); if (this._hc > 0.985 && this.act && this.act.kind === 'heavy') this.act.firm = true; return true; } // (fully charged = committed: a block does not call it off any more; user, 2026-12-29)
   // Player input with a short buffer: pressed a bit too early (still finishing a swing) = it goes off as soon as it can.
   press(type, arg) {
-    if (type === 'swap') return this.pressSwap();
+    if (type === 'swap') return this.pressSwap(arg);
     if (type === 'release') { // a held key let go ('qx': called off)
       const k = arg[0]; (this.keyHeld || (this.keyHeld = {}))[k] = false; if (arg[1]) { this.line = this.line.filter(x => !(x.k === k && this.kit[x.wid][k].holdAim)); if (this.aimJ && this.aimJ.k === k && this.act === this.aimJ.act) this.offAim = true; } return true;
     }
@@ -474,7 +474,8 @@ class Fighter {
   // after the swing, the skill, the roll, the stagger, or the last bit of a cooldown. A skill pressed after a switch is one of the new weapon.
   queued() { return this.line.some(x => x.k && (x.wid !== this.wid || this.waitOf(x.wid, x.k) < 0.25)); } // (one that waits for its cooldown does not keep you from swinging)
   lineKeys() { return Net.isClient ? this.netLine || '' : this.line.map(x => x.k || '').join(''); } // (for the glow on the skill slots)
-  pressSwap() {
+  pressSwap(slot) {
+    if (slot === 0 || slot === 1) { const wait = this.line.some(x => x.swap); if ((wait ? 1 - this.wi : this.wi) === slot) return false; if (wait) { this.line = this.line.filter(x => !x.swap); return true; } } // (a key for each weapon: the one already in the hand, or already on its way, does nothing; user, 2026-12-30)
     const h = this.line[0], rolling = this.act && this.act.kind === 'dodge';
     if ((rolling || !h || (h.k && this.waitOf(h.wid, h.k) > 0.25)) && this.trySwap()) { this.line.length = 0; return true; } // (a skill about to go off goes first; a roll always switches at once)
     if (this.wids.length < 2 || !this.alive || G.state !== 'fight' || this.line.some(x => x.swap)) return false;

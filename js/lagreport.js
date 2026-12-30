@@ -10,6 +10,9 @@ const Lag = (() => {
       if (g > 45) { worst.push([a, g, last_, renderer.info.programs.length - p0]); if (worst.length > 60) worst.sort((x, y) => y[1] - x[1]).length = 30; } } // (last_: how much of that wait was the work for the picture before)
     last_ = b - a; prev = on ? a : 0;
   };
+  // the mouse: a single step far bigger than the ones just before it is the browser's doing, not a hand (user, 2026-12-30: a friend's view shot away)
+  const M = { n: 0, max: 0, what: '', at: 0, v: 0 };
+  document.addEventListener('mousemove', (e) => { if (!document.pointerLockElement || G.state !== 'fight') return; const d = Math.hypot(e.movementX, e.movementY), gone = Math.max(1, e.timeStamp - M.at), v = d / gone; if (d > 200 && gone < 60 && v > 10 * Math.max(M.v, 0.5)) { M.n++; if (d > M.max) { M.max = d; const f = G.player; M.what = f ? f.wid + (f.act ? ' ' + f.act.kind : '') : ''; } } else M.v = gone > 60 ? v : M.v * 0.7 + v * 0.3; M.at = e.timeStamp; });
   // the connection, every two seconds: how long a message takes there and back, and by which way (straight or over a relay). Addresses are not looked at
   async function look() {
     if (typeof Net === 'undefined' || !Net.links) return; const now = performance.now();
@@ -43,6 +46,7 @@ const Lag = (() => {
       `Pictures: ${Math.round(x.fps)} a second over ${Math.round(x.sec)} s | usual ${ms(x.g50)}, slowest 1% ${ms(x.g99)}, worst ${ms(x.max)} | over 50 ms: ${x.over50}, over 100 ms: ${x.over100}`, `Work for one picture: ${ms(x.c50)}, slowest 1% ${ms(x.c99)}`, 'Freezes: ' + (bad.join('; ') || 'none'),
       `Graphics card: ${gpu}`, `Graphics setting: ${Perf.mode === 'auto' ? 'Automatic, now ' : ''}${L.name} | picture ${d.width}x${d.height} | screen ${screen.width}x${screen.height} at ${window.devicePixelRatio}`, `Computer: ${browser()} | ${navigator.hardwareConcurrency || '?'} threads${navigator.deviceMemory ? ' | ' + navigator.deviceMemory + (navigator.deviceMemory >= 8 ? '+' : '') + ' GB' : ''}${power}`,
       `Match: ${G.map ? G.map.id || G.mapPick : '-'} | ${G.fighters.length} fighters | ${G.fighters.filter(f => f.human || f.isPlayer).length} players | this computer: ${role}`,
+      `Mouse: speed ${Math.round((G.sens || 1) * 100)}%, while aiming ${Math.round(Opt.v.aim * 100)}% of it${Opt.v.toggle ? ', right button switches' : ''} | sudden jumps: ${M.n}${M.n ? ' (biggest ' + Math.round(M.max) + ' dots, ' + M.what + ')' : ''}`,
       ...net.map((l, i) => `Connection ${i + 1}: ${l.how} | there and back ${l.n ? ms(l.r50) + ', worst ' + ms(l.rmax) : '?'} | messages every ${ms(l.g50)}, longest gap ${ms(l.gmax)}, gaps over 150 ms: ${l.late}`)];
     if (!net.length && role !== 'off') lines.push('Connection: nobody connected in the last minutes'); return lines.join('\n');
   }
@@ -53,6 +57,6 @@ const Lag = (() => {
   }
   // the buttons: in the Esc menu and in the settings window (that one can be reached from the main menu as well, after the match)
   const make = (before, cls) => { if (!before) return; const b = document.createElement('button'), a = document.createElement('textarea'); b.className = cls; b.type = 'button'; b.textContent = 'Copy lag report'; b.title = 'Copies how the game runs on this computer, for whoever helps you. No name or address in it, and nothing is sent.'; a.readOnly = true; a.spellcheck = false; a.setAttribute('aria-label', 'Lag report'); a.style.cssText = 'display:none;box-sizing:border-box;width:min(560px,90%);height:112px;flex:none;margin:6px auto;background:rgba(0,0,0,.5);color:#d8d2c4;border:1px solid #6b5a34;border-radius:6px;font:12px/1.4 monospace;padding:8px;resize:none'; before.before(b); if (before.parentNode.classList.contains('more')) before.parentNode.after(a); else b.after(a); b.onclick = () => copy(b, a); return b; };
-  const B = [make($('quitBtn'), 'btn'), make($('optDone'), 'btn sm'), make($('optHome') && $('optHome').nextElementSibling, 'btn')]; if (B[0]) B[0].id = 'lagBtn'; { const r = $('resumeBtn'), hide = () => document.querySelectorAll('textarea[aria-label="Lag report"]').forEach(a => { a.style.display = 'none'; }); if (r) r.addEventListener('click', hide); if ($('optDone')) $('optDone').addEventListener('click', hide); }
+  const B = [make($('quitBtn'), 'btn'), make($('optDone'), 'btn sm'), make($('lagHere'), 'btn sm')]; if (B[0]) B[0].id = 'lagBtn'; { const r = $('resumeBtn'), hide = () => document.querySelectorAll('textarea[aria-label="Lag report"]').forEach(a => { a.style.display = 'none'; }); if (r) r.addEventListener('click', hide); if ($('optDone')) $('optDone').addEventListener('click', hide); }
   return { report, copy, numbers, links, get text() { return best; } };
 })();

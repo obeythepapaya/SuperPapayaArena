@@ -271,7 +271,7 @@ const Net = (() => {
           case 'ability': if (p.a === 'q' || p.a === 'r' || p.a === 'f') f.press('ability', p.a); break;
           case 'release': if (typeof p.a === 'string' && /^[qrf]x?$/.test(p.a)) f.press('release', p.a); break;
           case 'potion': f.press('potion'); break;
-          case 'swap': f.press('swap'); break;
+          case 'swap': f.press('swap', p.a === 0 || p.a === 1 ? p.a : undefined); break;
           case 'giveup': G.giveUp(f); break;
           case 'dodge': if (Array.isArray(p.a)) Fair.roll(f, new V3(+p.a[0] || 0, 0, +p.a[1] || 0), p.s); break;
           case 'low': f.press('low', p.a === 2 ? 2 : 1); break;
@@ -767,7 +767,7 @@ const Net = (() => {
 
   // ---------- quick play: duels and 3v3 with strangers, bots fill what stays empty ----------
   // Like the wars there are well-known places on the introducer (qId): the first one to look for a match opens place 1 and waits there,
-  // the next ones walk in; when it is full they go on to place 2, and so on. The match starts when every place is taken by a real player; until then everybody warms up against bots on their own screen (startNow);
+  // the next ones walk in; when it is full they go on to place 2, and so on. The match starts when every place is taken by a real player; until then you wait, and may warm up against bots on your own screen if you click that (startNow; user, 2026-12-30: "you dont force anyoen to go into the bot fight ... u have to click it");
   // whoever comes later takes a bot's place (3v3: at the next round, duel: at once, from 0 to 0). After a match the next one starts by itself.
   // Friends in a lobby keep together: their leader asks a waiting match for places on one team, or opens a place for all of them.
   const qId = (m, k) => PREFIX + 'q' + m + '-' + k, Q_WAIT = 20000, Q_NEXT = 14000;
@@ -793,8 +793,6 @@ const Net = (() => {
   N.nextIn = () => Math.max(0, Math.ceil(((N.ho && N.qu ? N.qu.next : N.nextAt || 0) - performance.now()) / 1000));
   setInterval(() => {
     const now = performance.now(); if (N.qu || N.looking) queueClock(); seekTag();
-    // nobody has to look at an empty room: after 20 s on the search screen the warm-up starts by itself (once per search)
-    if ((N.qu || N.looking) && G.state === 'menu' && G.menuPage === 'pgQueue' && !N.noAuto && !N.full) { if (!N.idleAt) N.idleAt = now + Q_WAIT; else if (now > N.idleAt) N.startNow(); } else N.idleAt = 0;
     if (!N.ho || !N.qu) return; const q = N.qu;
     if (!inMatch()) { // the lobby fills, whether you look at it or warm up meanwhile. Only when every place is taken by a real player the match starts (user, 2026-12-27)
       if (isFull()) { if (!q.go) { q.go = q.at = now + 3500; pushLobby(); } else if (now > q.go) { q.go = 0; N.full = false; startMatch(); } return; }
@@ -814,7 +812,7 @@ const Net = (() => {
     if (G.state === 'matchEnd') { if (!q.next) { q.next = now + Q_NEXT; bcast(() => ({ t: 'next', s: Q_NEXT / 1000 })); } else if (now > q.next) { q.next = 0; if (isFull()) startMatch(); else toMenu(); } } else q.next = 0;
   }, 250);
   function queueClock() {
-    const el = $$('qClock'); if (el) el.textContent = Math.max(0, Math.ceil(((N.full && N.qu ? N.qu.at : N.idleAt || performance.now() + Q_WAIT) - performance.now()) / 1000));
+    const el = $$('qClock'); if (el) el.textContent = Math.max(0, Math.ceil(((N.qu ? N.qu.at : 0) - performance.now()) / 1000));
     if (G.state === 'matchEnd' && N.qu) $$('endWait').textContent = `Next match in ${N.nextIn()} s`;
   }
   function drawQueue(list, you, playing) {
@@ -825,9 +823,9 @@ const Net = (() => {
     $$('qTeams').innerHTML = col(0) + '<div class="qV">VS</div>' + col(1);
     const full = !!N.qu && !playing && list.length >= m * 2; N.count = list.length;
     if (full && !N.full) { Sfx.play('round', 0.7); if (G.warm) G.msg('ALL PLAYERS FOUND', 'Starting the match…', 3.4); } N.full = full;
-    const by = N.noAuto ? '' : `<br><small>Your warm-up starts by itself in <b id="qClock"></b> s</small>`;
+    const by = '<br><small>You can stay on this page. If you like, warm up against bots meanwhile: the match loads by itself.</small>';
     $$('qText').innerHTML = !N.qu ? esc2(N.qNote || (m === 1 ? 'Looking for an opponent…' : 'Looking for players…')) + by : playing ? (m === 1 ? 'You are next: the duel starts in a moment.' : 'This match is on. You join it when the next round starts.') : full ? 'Everyone is here. Starting in <b id="qClock"></b>' : (m === 1 ? 'Waiting for an opponent. The match starts as soon as they are here.' : `<b>${list.length} of 6</b> players are here. The match starts when everyone is in.`) + by;
-    { const b = $$('qNow'); b.style.display = (N.qu || N.looking) && !full ? '' : 'none'; b.textContent = m === 1 ? 'WARM UP AGAINST A BOT' : 'WARM UP AGAINST BOTS'; } if (N.qu || N.looking) queueClock();
+    { const b = $$('qNow'); b.style.display = (N.qu || N.looking) && !full ? '' : 'none'; b.textContent = m === 1 ? 'Warm up against a bot' : 'Warm up against bots'; } if (N.qu || N.looking) queueClock();
   }
   const esc2 = (s) => String(s).replace(/[<>&]/g, '');
   const meRow = () => [{ name: N.name || 'You', team: 0, wids: G.playerWeapons.slice() }];
@@ -859,7 +857,7 @@ const Net = (() => {
     });
   }
   N.findMatch = async (mode, o = {}) => {
-    if (N.ac || N.looking) return; const tok = ++wTok; N.looking = mode; N.qNote = o.note || ''; G.quickPick = mode; N.full = false; if (!G.warm && !o.note) N.noAuto = false; drawQueue(meRow(), 0); showPage('pgQueue');
+    if (N.ac || N.looking) return; const tok = ++wTok; N.looking = mode; N.qNote = o.note || ''; G.quickPick = mode; N.full = false; drawQueue(meRow(), 0); showPage('pgQueue');
     const tried = new Set(); let k = o.k || nextPlace(mode, tried), again = 0; N.crowdStart();
     if (typeof Peer !== 'undefined') while (k) {
       const r = await tryQueue(tok, mode, k, o.party); if (tok !== wTok || r === 'ok' || r === 'stop') return;
@@ -868,7 +866,7 @@ const Net = (() => {
       if (h === 'net') break; if (h === 'taken') { if (++again > 5) { tried.add(k); k = nextPlace(mode, tried); again = 0; } await sleep(300 + Math.random() * 500); if (tok !== wTok) return; continue; }
       peer = h; friends = []; code = ''; N.ac = N.ho = true; N.cl = false; openQueue(mode, k); wireHost(h); pushLobby(); return;
     }
-    if (tok !== wTok) return; N.looking = 0; if (G.warm) { G.msg('NO CONNECTION', 'Nobody can be found right now: you go on against bots', 4); return; } G.soloQuick = mode; startMatch(); G.soloQuick = 0; G.msg('NO CONNECTION', 'You are playing with bots only', 4);
+    if (tok !== wTok) return; N.looking = 0; if (G.warm) { G.msg('NO CONNECTION', 'Nobody can be found right now: you go on against bots', 4); return; } G.quickPick = 0; showPage('pgModes'); $$('modeMsg').textContent = 'The other players cannot be reached right now. Check your internet connection and try again, or play “Practice and bots”.'; // (nobody is put into a fight against bots unasked)
   };
   // the leader of a lobby looks for a match for everyone in it
   N.findForLobby = async () => {
@@ -895,9 +893,9 @@ const Net = (() => {
       p.on('open', () => { const c = p.connect(qId(3, k), { reliable: true }); c.on('open', () => c.send({ t: 'room?', n, party: code })); c.on('data', (d) => fin(d && d.t === 'room' && d.ok ? 'ok' : 'full')); c.on('close', () => fin('dead')); });
     });
   }
-  // The warm-up (user, 2026-12-27: "you don't want to just sit waiting for a load-in screen ... test your combat, warm up"): a fight against bots on your own screen only, from the very first moment of a search. You come back when you fall, nothing counts.
+  // The warm-up (user, 2026-12-27: "you don't want to just sit waiting for a load-in screen ... test your combat, warm up"): a fight against bots on your own screen only, whenever you click it during a search. You come back when you fall, nothing counts.
   // Behind it the search and the lobby go on. While it lasts everybody outside this file sees Net as switched off (below), so nothing of it reaches the others; when every place is taken by a real player the match loads over it.
-  N.startNow = () => { const m = N.qu ? N.qu.mode : N.looking; if (G.state !== 'menu' || !m || N.full) return; N.idleAt = 0; G.warmNext = m; startMatch(); seekTag(); };
+  N.startNow = () => { const m = N.qu ? N.qu.mode : N.looking; if (G.state !== 'menu' || !m || N.full) return; G.warmNext = m; startMatch(); seekTag(); };
   let seekWas = ''; function seekTag() {
     const m = G.warm && G.state !== 'menu' ? (N.qu ? N.qu.mode : N.looking) : 0, n = N.qu ? N.count || 1 : 1, key = m ? [m, n, N.full, N.qu && N.qu.playing].join() : ''; if (key === seekWas) return; seekWas = key; const e = $$('seekTag'); e.classList.toggle('on', !!m);
     if (m) e.innerHTML = '<i></i>' + (N.full ? 'Everyone is here<small>Starting the match…</small>' : N.qu && N.qu.playing ? 'Match found<small>You join it in the next round</small>' : m === 1 ? 'Looking for an opponent<small>The match starts when they are here</small>' : `Looking for players: ${n} of 6<small>The match starts when everyone is in</small>`);
@@ -907,7 +905,7 @@ const Net = (() => {
       const p = qPeer; qPeer = null; N.qu = null; for (const fr of friends.filter(f => f.pub)) { try { fr.conn.send({ t: 'bye' }); } catch (e) { } friends.splice(friends.indexOf(fr), 1); }
       setTimeout(() => { try { p.destroy(); } catch (e) { } }, 300); showLobby(true); pushLobby(); return;
     }
-    leave(); showPage('pgHome');
+    leave(); showPage('pgModes');
   };
 
   // ---------- the open war: always on ----------

@@ -4,7 +4,7 @@
 const Keys = {
   // the game's own code for each action -> what it is called, and further keys that do the same as long as you have not picked your own
   list: [['KeyW', 'Walk forward'], ['KeyS', 'Walk back'], ['KeyA', 'Walk left'], ['KeyD', 'Walk right'], ['Space', 'Jump / climb'], ['ShiftLeft', 'Dodge roll', ['ShiftRight']], ['KeyC', 'Crouch'], ['KeyZ', 'Lie down'],
-    ['KeyQ', 'Skill 1'], ['KeyR', 'Skill 2'], ['KeyF', 'Skill 3'], ['Digit1', 'Switch weapon'], ['KeyE', 'Health potion'], ['KeyB', 'Taunts (hold)'], ['Tab', 'Scoreboard'], ['Enter', 'Chat', ['NumpadEnter']], ['KeyH', 'Show hitboxes']],
+    ['KeyQ', 'Skill 1'], ['KeyR', 'Skill 2'], ['KeyF', 'Skill 3'], ['Digit1', 'Switch weapon'], ['Digit2', 'Second weapon'], ['KeyE', 'Health potion'], ['KeyB', 'Taunts (hold)'], ['Tab', 'Scoreboard'], ['Enter', 'Chat', ['NumpadEnter']], ['KeyH', 'Show hitboxes']],
   map: {}, names: null,
   at(a) { return this.map[a] || a; },
   // which action a key does now ('' = none any more; keys without an action come back as they are)
@@ -24,20 +24,20 @@ const Keys = {
   }
 };
 const Opt = {
-  KEY: 'papaya.options', DEF: { aim: 0.6, invert: false, toggle: false, quick: false, shake: 1, nums: 'mine', cross: 'cross', crossCol: '#ffffff', crossSize: 1, fps: false }, v: null, wait: null, tab: 'mouse',
+  KEY: 'papaya.options', DEF: { aim: 0.6, invert: false, toggle: false, quick: false, shake: 1, nums: 'mine', cross: 'cross', crossCol: '#ffffff', crossSize: 1, fps: false, swap: 'one' }, v: null, wait: null, tab: 'sound',
   load() {
     this.v = { ...this.DEF }; let s = {}; try { s = JSON.parse(localStorage.getItem(this.KEY) || '{}') || {}; } catch (e) { }
     for (const k in this.DEF) if (typeof s[k] === typeof this.DEF[k]) this.v[k] = s[k];
-    const v = this.v, n = (x, a, b, d) => (Number.isFinite(x) ? clamp(x, a, b) : d); v.aim = n(v.aim, 0.2, 1.5, 0.6); v.shake = n(v.shake, 0, 1, 1); v.crossSize = n(v.crossSize, 0.5, 2, 1);
-    if (!/^#[0-9a-f]{6}$/i.test(v.crossCol)) v.crossCol = this.DEF.crossCol; if (!['cross', 'dot', 'circle'].includes(v.cross)) v.cross = 'cross'; if (v.nums !== 'off') v.nums = 'mine';
+    const v = this.v, n = (x, a, b, d) => (Number.isFinite(x) ? clamp(x, a, b) : d); v.aim = n(v.aim, 0.1, 2, 0.6); v.shake = n(v.shake, 0, 1, 1); v.crossSize = n(v.crossSize, 0.5, 2, 1);
+    if (!/^#[0-9a-f]{6}$/i.test(v.crossCol)) v.crossCol = this.DEF.crossCol; if (!['cross', 'dot', 'circle'].includes(v.cross)) v.cross = 'cross'; if (v.nums !== 'off') v.nums = 'mine'; if (v.swap !== 'two') v.swap = 'one';
     Keys.map = {}; const m = s.keys; if (m && typeof m === 'object') for (const [a] of Keys.list) if (typeof m[a] === 'string' && /^[A-Za-z0-9]{2,20}$/.test(m[a]) && m[a] !== 'Escape') Keys.put(a, m[a]);
-    for (const a of ['KeyC', 'KeyZ', 'KeyB']) if (!Keys.map[a] && Keys.list.some(x => x[0] !== a && Keys.at(x[0]) === a)) Keys.put(a, ['KeyX', 'KeyV', 'KeyB', 'KeyN', 'KeyG'].find(c => !Keys.list.some(x => Keys.at(x[0]) === c)) || (a === 'KeyB' ? 'F8' : 'F9')); // (you use that key for something else since before crouching came: it gets a free one)
+    for (const a of ['KeyC', 'KeyZ', 'KeyB', 'Digit2']) if (!Keys.map[a] && Keys.list.some(x => x[0] !== a && Keys.at(x[0]) === a)) Keys.put(a, ['KeyX', 'KeyV', 'KeyB', 'KeyN', 'KeyG'].find(c => !Keys.list.some(x => Keys.at(x[0]) === c)) || ({ KeyB: 'F8', Digit2: 'F7' }[a] || 'F9')); // (you use that key for something else since before crouching came: it gets a free one)
     if (new Set(Keys.list.map(x => Keys.at(x[0]))).size < Keys.list.length) Keys.map = {}; // (two actions on one key: a broken save)
   },
   save() { try { localStorage.setItem(this.KEY, JSON.stringify({ ...this.v, keys: Keys.map })); } catch (e) { } this.apply(); },
   apply() {
     const c = $('cross'), v = this.v; c.classList.toggle('dot', v.cross === 'dot'); c.classList.toggle('circle', v.cross === 'circle'); c.style.setProperty('--cc', v.crossCol); c.style.setProperty('--cs', v.crossSize);
-    document.querySelectorAll('kbd[data-k]').forEach(e => { e.textContent = Keys.label(e.dataset.k); }); if (G.player && G.state !== 'menu') { try { buildSlots(); } catch (e) { } }
+    if (this.adsPut) this.adsPut(); document.querySelectorAll('kbd[data-k]').forEach(e => { e.textContent = Keys.label(e.dataset.k); }); if (G.player && G.state !== 'menu') { try { buildSlots(); } catch (e) { } }
     $('fpsN').style.display = v.fps ? '' : 'none'; if (v.fps) this.count();
   },
   // the numbers beside the health bars, on or off (words such as DODGE or EXHAUSTED always show; only your own ever do: hitfeel.js)
@@ -54,10 +54,12 @@ const Opt = {
   pick(id, list, val) { return list.map(([k, n]) => `<button class="btn sm${k === val ? ' on' : ''}" data-o="${id}" data-v="${k}">${n}</button>`).join(''); },
   draw() {
     const v = this.v, pc = (x) => Math.round(x * 100) + '%', yn = [['true', 'On'], ['false', 'Off']]; document.querySelectorAll('#opt [data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === this.tab));
+    const snd = this.tab === 'sound'; $('optSnd').style.display = snd ? '' : 'none'; $('optBody').style.display = snd ? 'none' : '';
     const pages = {
-      mouse: () => this.row('Mouse speed', this.range('sens', 0.3, 2.5, 0.05, G.sens || 1, pc)) + this.row('Speed while aiming', this.range('aim', 0.2, 1.5, 0.05, v.aim, pc), 'Musket and thrown weapons, compared with the normal speed') + this.row('Upside-down mouse', this.pick('invert', yn, String(v.invert)), 'Mouse forward looks down') +
+      sound: () => '', // (those stand in the page already: index.html, game.js)
+      mouse: () => this.row('Mouse speed', this.range('sens', 0.3, 2.5, 0.05, G.sens || 1, pc)) + this.row('Aiming sensitivity (ADS)', this.range('aim', 0.1, 2, 0.05, v.aim, pc), 'While aiming: 100% = same as your mouse speed') + this.row('Upside-down mouse', this.pick('invert', yn, String(v.invert)), 'Mouse forward looks down') +
         this.row('Block and aim', this.pick('toggle', [['false', 'Hold'], ['true', 'Press on / off']], String(v.toggle))) + this.row('Skills you place on the ground', this.pick('quick', [['false', 'Hold to aim'], ['true', 'Cast at once']], String(v.quick))),
-      keys: () => `<div class="oKeys">${Keys.list.map(([a, n]) => `<div class="oRow"><b>${n}</b><button class="btn sm oK${this.wait === a ? ' wait' : ''}" data-key="${a}">${this.wait === a ? 'Press a key…' : Keys.label(a)}</button></div>`).join('')}</div><p class="oP">Click one, then press a key or an extra mouse button. A key that is already taken swaps places. Esc cancels. Left and right click stay attack and block.</p><button class="btn sm" data-reset="1">Back to the normal keys</button>`,
+      keys: () => this.row('Switching weapons', this.pick('swap', [['one', 'One key: back and forth'], ['two', 'Two keys: one each']], v.swap), v.swap === 'two' ? `${Keys.label('Digit1')} takes your first weapon, ${Keys.label('Digit2')} your second` : `${Keys.label('Digit1')} switches to your other weapon`) + `<div class="oKeys">${Keys.list.filter(([a]) => a !== 'Digit2' || v.swap === 'two').map(([a, n]) => [a, a === 'Digit1' && v.swap === 'two' ? 'First weapon' : n]).map(([a, n]) => `<div class="oRow"><b>${n}</b><button class="btn sm oK${this.wait === a ? ' wait' : ''}" data-key="${a}">${this.wait === a ? 'Press a key…' : Keys.label(a)}</button></div>`).join('')}</div><p class="oP">Click one, then press a key or an extra mouse button. A key that is already taken swaps places. Esc cancels. Left and right click stay attack and block.</p><button class="btn sm" data-reset="1">Back to the normal keys</button>`,
       screen: () => this.row('Field of view', this.range('fov', 60, 95, 1, G.fov, (x) => x + '°')) + this.row('Camera shake on heavy hits', this.range('shake', 0, 1, 0.1, v.shake, pc)) + this.row('Damage numbers', this.pick('nums', [['mine', 'On'], ['off', 'Off']], v.nums)) +
         this.row('Crosshair', this.pick('cross', [['cross', 'Cross'], ['dot', 'Dot'], ['circle', 'Circle']], v.cross)) + this.row('Crosshair color', ['#ffffff', '#7dff6a', '#4fe3ff', '#ffe14a', '#ff5fd0'].map(c => `<button class="oC${c === v.crossCol ? ' on' : ''}" style="background:${c}" data-o="crossCol" data-v="${c}" aria-label="${c}"></button>`).join('')) +
         this.row('Crosshair size', this.range('crossSize', 0.5, 2, 0.1, v.crossSize, pc)) + this.row('Frames per second', this.pick('fps', yn, String(v.fps)), 'A small counter in the corner')
@@ -67,11 +69,11 @@ const Opt = {
   init() {
     this.load(); const box = $('opt'), nm = { sens: 1, fov: 1 };
     box.addEventListener('input', (e) => {
-      const id = (e.target.id || '').slice(2); if (e.target.type !== 'range') return; const x = parseFloat(e.target.value); $('o_' + id + 'N').textContent = id === 'fov' ? x + '°' : Math.round(x * 100) + '%';
+      const id = (e.target.id || '').slice(2); if (e.target.type !== 'range' || !/^o_/.test(e.target.id)) return; const x = parseFloat(e.target.value); $('o_' + id + 'N').textContent = id === 'fov' ? x + '°' : Math.round(x * 100) + '%';
       if (nm[id]) { G[id] = x; for (const i of id === 'sens' ? ['sens', 'sens2'] : ['fov']) $(i).value = x; saveSettings(); } else { this.v[id] = x; this.save(); }
     });
     box.addEventListener('click', (e) => {
-      const b = e.target.closest('button'); if (!b) { if (e.target === box) this.close(); return; } const d = b.dataset;
+      const b = e.target.closest('button'); if (!b) { if (e.target === box) this.close(); return; } if (b.closest('#optSnd')) return; const d = b.dataset;
       if (b.id === 'optDone') return this.close(); if (d.tab) { this.tab = d.tab; this.wait = null; } else if (d.key) { this.wait = this.wait === d.key ? null : d.key; b.blur(); } else if (d.reset) { Keys.map = {}; this.save(); }
       else if (d.o) { this.v[d.o] = d.v === 'true' ? true : d.v === 'false' ? false : d.v; this.save(); }
       this.draw();

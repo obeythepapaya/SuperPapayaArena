@@ -4,7 +4,7 @@
 // Loaded right after arts.js. It adds six passives to every branch and gives every node its place: y = row (0 to 4), x = column (0 to 4).
 // The kinds of bonuses and most numbers follow the genre; all names, icons and texts are ours.
 // With the big trees everybody hits harder and shooters gain the most (they use their bonuses all the time). The trees keep their numbers; the weapons themselves make up for it (from bot fights, dev/simmany.html)
-const TREE_EDGE = { gsword: 1.08, hammer: 1.07, sns: 1.1, spear: 1.08, gaxe: 1.07, hatchet: 1, void: 0.93, ice: 0.95, fire: 0.93, life: 0.93, musket: 1.104 }; // (musket: all its damage +20% on 2026-12-29, it was 0.92)
+const TREE_EDGE = { gsword: 1.08, hammer: 1.07, sns: 1.1, spear: 1.08, gaxe: 1.07, hatchet: 1, void: 0.93, ice: 0.95, fire: 0.93, life: 0.93, musket: 1.325 }; // (musket: all its damage +20% on 2026-12-29 and another +20% on 2026-12-30, it was 0.92 and then 1.104)
 {
   const L = (o, c) => !c.sk && !o.heavy && !o.quiet, H = (o, c) => !c.sk && !!o.heavy, own = (o, c) => !c.sk && !o.quiet; // a light hit, a heavy hit, either
   const low = (e, p) => e.hp < e.maxHp * p, foes = (f, r) => G.enemiesOf(f).filter(e => d2(e.pos, f.pos) < r).length, thrown = (o) => o.kind === 'ranged';

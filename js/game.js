@@ -508,10 +508,10 @@ function modeSum() {
   const pick = (c) => { const e = document.querySelector(c + '.sel'); return e ? e.textContent : ''; };
   $('modeSum').innerHTML = `${pick('.modeBtn')} <s>·</s> ${pick('.mapBtn')} <s>·</s> ${pick('.diffBtn')} bots <u>${$('modeSlotGear').classList.contains('shut') ? 'Change' : 'Done'}</u>`;
 }
-// The menu (user, 2026-12-27): it opens on the game modes (pgHome), with your class shown over them; the class has a page of its own (pgGear with G.step = 'class'). PLAY asks once more whether that is the class you want (askClass), until you tick that away.
+// The menu (user, 2026-12-27): it opens on three big buttons (pgHome): play, class, settings (user, 2026-12-30). PLAY leads to the game modes (pgModes), with your class shown over them; the class has a page of its own (pgGear with G.step = 'class'). PLAY asks once more whether that is the class you want (askClass), until you tick that away.
 // The same page is the weapons of a lobby, a queue or a running war; with G.step = 'bots' it is only the settings of a match against bots.
 function showPage(id) {
-  LookUI.page(id); for (const p of ['pgHome', 'pgOnline', 'pgGear', 'pgQueue', 'pgLook']) $(p).classList.toggle('hidden', p !== id);
+  LookUI.page(id); if (id === 'pgHome' || id === 'pgModes') G.menuRoot = id; if (id !== 'pgModes') $('modeMsg').textContent = ''; for (const p of ['pgHome', 'pgModes', 'pgOnline', 'pgGear', 'pgQueue', 'pgLook']) $(p).classList.toggle('hidden', p !== id);
   if (id !== 'pgGear' || Net.active || Net.looking || G.world || G.state === 'matchEnd') G.step = ''; const cls = G.step === 'class', bots = G.step === 'bots'; $('pgGear').classList.toggle('pickCls', cls); $('pgGear').classList.toggle('botsOnly', bots); if (bots) $('modeSlotGear').classList.remove('shut'); (bots ? $('clsSlotGear') : $('clsSlotHome')).appendChild($('myCls'));
   const online = Net.active || id === 'pgOnline';
   $(id === 'pgOnline' ? 'modeSlotOnline' : 'modeSlotGear').appendChild($('modeRow'));
@@ -519,7 +519,7 @@ function showPage(id) {
   const war = G.world || G.warPick, seek = G.quickPick && !Net.active && !Net.looking && !war, name = war ? (G.empty ? 'Free For All Teams' : 'Open war') : G.quickPick === 1 ? '1v1 Duels' : G.quickPick === 3 ? '3v3 Arena' : Net.active ? 'Your weapons' : cls ? 'Choose your class' : 'Practice and bots';
   $('gearT').textContent = name; $('startBtn').style.display = Net.active || Net.looking || war || G.quickPick || cls ? 'none' : ''; if (war) $('modeRow').style.display = 'none';
   $('warGo').style.display = $('warNote').style.display = id === 'pgGear' && (war || seek) ? '' : 'none'; $('warGo').textContent = G.world ? 'BACK TO THE FIGHT' : war ? 'JOIN THE BATTLE' : G.quickPick === 1 ? 'FIND A DUEL' : 'FIND A MATCH';
-  $('gearBack').innerHTML = G.world ? '&larr; Back to the fight' : G.state === 'matchEnd' ? '&larr; Back to the results' : Net.q || Net.looking ? '&larr; Back to the search' : Net.active ? '&larr; Back to the lobby' : '&larr; Back to the game modes';
+  $('gearBack').innerHTML = G.world ? '&larr; Back to the fight' : G.state === 'matchEnd' ? '&larr; Back to the results' : Net.q || Net.looking ? '&larr; Back to the search' : Net.active ? '&larr; Back to the lobby' : '&larr; Back';
   document.querySelectorAll('.modeBtn[data-n="0"]').forEach(b => b.style.display = online ? 'none' : '');
   $('modeSum').style.display = $('modeRow').style.display; $('modeFold').style.display = Net.isHost ? '' : 'none'; modeSum();
   $('menu').classList.toggle('gear', id === 'pgGear' && G.step !== 'bots');
@@ -553,6 +553,7 @@ function setupMenu() {
   sel('.diffBtn', 'd', G.diff); sel('.modeBtn', 'n', G.teamSize);
   $('modeRow').addEventListener('click', modeSum); $('modeSum').onclick = () => { $('modeSlotGear').classList.toggle('shut'); modeSum(); }; modeSum();
   for (const id of ['sens', 'sens2']) { $(id).value = G.sens; $(id).oninput = (e) => { G.sens = parseFloat(e.target.value); $('sens').value = $('sens2').value = G.sens; saveSettings(); }; }
+  { const e = $('ads'), n = $('adsN'), put = () => { e.value = Opt.v.aim; n.textContent = Math.round(Opt.v.aim * 100) + '%'; }; e.oninput = () => { Opt.v.aim = parseFloat(e.value); Opt.save(); put(); }; Opt.adsPut = put; }
   for (const id of ['vol', 'vol2']) { $(id).value = Sfx.volume; $(id).oninput = (e) => { Sfx.setVolume(parseFloat(e.target.value)); $('vol').value = $('vol2').value = Sfx.volume; saveSettings(); }; }
   $('lookSel').value = Gfx.real ? 'real' : 'paint'; $('lookSel').onchange = (e) => { G.look = e.target.value; saveSettings(); location.reload(); }; // (the whole look is built at the start: load afresh)
   for (const id of ['gfx', 'gfx2']) { $(id).value = Perf.mode; $(id).onchange = (e) => { Perf.set(e.target.value); $('gfx').value = $('gfx2').value = Perf.mode; saveSettings(); }; }
@@ -569,7 +570,10 @@ function setupMenu() {
   $('startBtn').onclick = () => { Sfx.init(); if (Net.active) return; startMatch(); };
   const calm = () => { Sfx.init(); if (G.warPick) { Net.leave(); G.warPick = false; } G.quickPick = 0; $('warMsg').textContent = ''; }; // (still looking for the war, and now something else)
   $('goBots').onclick = () => { calm(); G.step = 'bots'; showPage('pgGear'); };
-  $('clsNext').onclick = () => { Sfx.init(); showPage('pgHome'); }; $('preBtn').onclick = () => { Sfx.init(); Sfx.play('tick', 0.5); TreeUI.premade(!$('classes').classList.contains('open')); };
+  $('clsNext').onclick = () => { Sfx.init(); showPage(G.menuRoot || 'pgHome'); };
+  $('goModes').onclick = () => { Sfx.init(); showPage('pgModes'); }; $('modesBack').onclick = () => { calm(); showPage('pgHome'); }; $('goClass').onclick = () => $('clsChange').click();
+  $('goHow').onclick = () => { const b = $('howBox'), open = b.classList.toggle('hidden'); $('goHow').setAttribute('aria-expanded', String(!open)); if (!open) b.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); };
+  $('preBtn').onclick = () => { Sfx.init(); Sfx.play('tick', 0.5); TreeUI.premade(!$('classes').classList.contains('open')); };
   // the two lists lie over the page: a click beside them, or Escape, closes them
   const shutLists = (e) => { if ($('pgGear').classList.contains('hidden')) return; const at = e.target; if ($('classes').classList.contains('open') && !(at.closest && at.closest('#classes, #preBtn'))) TreeUI.premade(false); if (TreeUI.pick && !(at.closest && at.closest('#wBox'))) { TreeUI.pick = false; refreshCards(); } };
   document.addEventListener('pointerdown', shutLists); document.addEventListener('keydown', (e) => { if (e.key === 'Escape') shutLists({ target: document }); }); $('clsChange').onclick = () => { calm(); G.step = 'class'; showPage('pgGear'); };
@@ -586,14 +590,14 @@ function setupMenu() {
   $('warGear').onclick = () => { $('pause').classList.add('hidden'); $('menu').classList.remove('hidden'); showPage('pgGear'); }; // (the war goes on meanwhile)
   $('goOnline').onclick = () => { calm(); if (!Net.active) { G.teamSize = 3; document.querySelectorAll('.modeBtn').forEach(x => x.classList.toggle('sel', x.dataset.n === '3')); } showPage('pgOnline'); };
   $('qGear').onclick = () => showPage('pgGear'); $('endLeave').onclick = () => { Net.leave(); toMenu(); };
-  $('onlineBack').onclick = () => { if (Net.active) Net.leave(); showPage('pgHome'); };
-  $('gearBack').onclick = () => { if (G.world) return resume(); if (G.state === 'matchEnd') { $('menu').classList.add('hidden'); $('endScreen').classList.remove('hidden'); return; } if (Net.q || Net.looking) return showPage('pgQueue'); G.quickPick = 0; if (G.warPick) Net.leave(); G.warPick = false; showPage(Net.active ? 'pgOnline' : 'pgHome'); };
+  $('onlineBack').onclick = () => { if (Net.active) Net.leave(); showPage('pgModes'); };
+  $('gearBack').onclick = () => { if (G.world) return resume(); if (G.state === 'matchEnd') { $('menu').classList.add('hidden'); $('endScreen').classList.remove('hidden'); return; } if (Net.q || Net.looking) return showPage('pgQueue'); const bots = G.step !== 'class'; G.quickPick = 0; if (G.warPick) Net.leave(); G.warPick = false; showPage(Net.active ? 'pgOnline' : bots ? 'pgModes' : G.menuRoot || 'pgHome'); };
   $('mpGear').onclick = () => showPage('pgGear');
   $('mpStartBtn').onclick = () => { Sfx.init(); if (!Net.isHost) return; if (G.teamSize === 3 && $('mpFill').checked) Net.findForLobby(); else startMatch(); };
   $('rematchBtn').onclick = () => { Sfx.init(); if (Net.isClient) return; G.soloQuick = G.soloMatch || 0; startMatch(); G.soloQuick = 0; }; // (a duel or 3v3 against bots stays one)
   $('menuBtn').onclick = () => { if (!Net.q) return toMenu(); $('endScreen').classList.add('hidden'); $('menu').classList.remove('hidden'); showPage('pgGear'); }; // (after a quick match the next one starts by itself)
   $('giveUp').onclick = () => { resume(); if (Net.isClient) Net.giveUp(); else G.giveUp(G.player); };
-  $('quitBtn').onclick = () => { if (G.warm) Net.noAuto = true; /* (back to the search screen, the search goes on) */ else if (Net.isClient || G.world || Net.q || Net.looking) Net.leave(); toMenu(); };
+  $('quitBtn').onclick = () => { if (G.warm) { /* back to the waiting room, the search goes on */ } else if (Net.isClient || G.world || Net.q || Net.looking) Net.leave(); toMenu(); };
   $('resumeBtn').onclick = () => resume();
   Opt.init(); Net.setupMenu();
   showPage('pgHome');
@@ -897,7 +901,8 @@ function setupInput() {
     else if (code === 'KeyF') HoldCast.down('f');
     else if (code === 'KeyE') f.press('potion');
     else if (code === 'KeyT' && G.practice) { G.dpsLog = []; G.dpsTotal = 0; G.lastHitDmg = 0; }
-    else if (code === 'Digit1') f.press('swap'); // 1 = switch to your other weapon
+    else if (code === 'Digit1') f.press('swap', Opt.v.swap === 'two' ? 0 : undefined); // 1 = switch to your other weapon, or (Settings, Keys) 1 and 2 = one key for each weapon
+    else if (code === 'Digit2') { if (Opt.v.swap === 'two') f.press('swap', 1); }
     else if (code === 'KeyC') f.press('low', 1); // crouch
     else if (code === 'KeyZ') f.press('low', 2); // flat on the ground
     else if (code === 'Space') { if (f.tryJump()) Sfx3(f, 'jump'); }
@@ -934,7 +939,7 @@ function setupInput() {
   c.addEventListener('contextmenu', (e) => e.preventDefault());
   document.addEventListener('mousemove', (e) => {
     if (!document.pointerLockElement) return;
-    const sens = 0.0024 * (G.zoomT > 0.5 ? Opt.v.aim : 1) * (G.sens || 1);
+    const sens = 0.0024 * lerp(1, Opt.v.aim, G.zoomT) * (G.sens || 1); // (aiming has a speed of its own, and it comes and goes exactly with the zoom: it used to jump from 60 to 100 percent in one picture when you switched from the musket to the gauntlet with the right button held, while the view was still close; user, 2026-12-30: "it causes the mouse sensitivty to shoot up")
     G.camYaw -= e.movementX * sens;
     G.camPitch = clamp(G.camPitch + e.movementY * sens * (Opt.v.invert ? -1 : 1), -0.55, 1.15);
   });
@@ -1240,7 +1245,7 @@ function buildSlots() {
   const f = G.player, W = f.W;
   const wp = (w) => { const p = WeaponPics.get(f, w); return p ? `<img src="${p}" alt="">` : wIc(w); };
   $('weapName').innerHTML = `<div class="wBig" title="${W.name}">${wp(f.wid)}</div>`;
-  const o = f.wids[1 - f.wi]; $('altRow').innerHTML = o ? `<span class="wk" title="Switch weapons">${Keys.label('Digit1')}</span><div class="aW" title="${WEAPONS[o].name}">${wp(o)}</div>${['q', 'r', 'f'].map(k => `<div class="aS" id="alt_${k}" style="--w:${WEAPONS[o].color || '#a08050'}" title="${f.kit[o][k].name}"><span>${f.kit[o][k].icon}</span><b></b></div>`).join('')}` : ''; // (your other weapon, small: its skills and what they still have to wait)
+  const o = f.wids[1 - f.wi]; $('altRow').innerHTML = o ? `<span class="wk" title="Switch weapons">${Keys.label(Opt.v.swap === 'two' && !f.wi ? 'Digit2' : 'Digit1')}</span><div class="aW" title="${WEAPONS[o].name}">${wp(o)}</div>${['q', 'r', 'f'].map(k => `<div class="aS" id="alt_${k}" style="--w:${WEAPONS[o].color || '#a08050'}" title="${f.kit[o][k].name}"><span>${f.kit[o][k].icon}</span><b></b></div>`).join('')}` : ''; // (your other weapon, small: its skills and what they still have to wait)
   $('mpBar').style.display = f.wids.some(w => WEAPONS[w].mana) ? '' : 'none';
   const slots = $('slots'); slots.innerHTML = '';
   for (const k of ['q', 'r', 'f']) {

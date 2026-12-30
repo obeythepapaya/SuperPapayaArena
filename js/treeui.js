@@ -88,7 +88,7 @@ const TreeUI = {
   render() {
     const box = $('trees'); if (!box) return;
     // ---- the classes: ready pairs of weapons, the first thing you choose
-    const mine = classOf(G.playerWeapons); $('myClsB').innerHTML = `${G.playerWeapons.map(w => wPic(w)).join('')}${mine ? mine.name : 'Your own mix'} <small>${G.playerWeapons.map(w => WEAPONS[w].name).join(' + ')}</small>`;
+    const mine = classOf(G.playerWeapons); $('myClsB').innerHTML = `${G.playerWeapons.map(w => wPic(w)).join('')}${mine ? mine.name : 'Your own mix'} <small>${G.playerWeapons.map(w => WEAPONS[w].name).join(' + ')}</small>`; $('hubPics').innerHTML = G.playerWeapons.map(w => wPic(w)).join(''); $('hubCls').textContent = (mine ? mine.name + ': ' : '') + G.playerWeapons.map(w => WEAPONS[w].name).join(' + ');
     $('classes').innerHTML = CLASSES.map(c => `<div class="cls${mine === c ? ' on' : ''}" data-id="${c.id}" style="--c:${c.color}"><div class="clN">${wPic(c.wids[0])}${wPic(c.wids[1])}<br>${c.name}</div><div class="clW">${c.wids.map(w => WEAPONS[w].name).join(' + ')}</div><div class="clD">${c.desc}</div></div>`).join('');
     document.querySelectorAll('.cls').forEach(e => e.onclick = () => { G.playerWeapons = CLASSES.find(c => c.id === e.dataset.id).wids.slice(); G.pickSlot = 0; this.tab = 0; this.slot = 0; this.pick = false; this.premade(false); Sfx.init(); Sfx.play('take_' + G.playerWeapons[0], 0.8); refreshCards(); saveSettings(); });
     $('pgGear').classList.toggle('simple', FOCUS.on); if (FOCUS.on) return this.simple();
