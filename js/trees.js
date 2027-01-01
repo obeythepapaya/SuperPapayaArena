@@ -59,7 +59,7 @@ function plantSword(f, o) {
   f.addStatus('planted', real(PLANT.burst) + 0.1);
   f.startAct({ kind: 'ability', grit: true, dur: PLANT.dur, anim: 'plant', moveMul: 0, lockFace: true, range: o.r, tail: { from: PLANT.burst + 0.16, mul: 0.6 }, events: [
     { at: PLANT.stab, fn: () => { at.copy(f.pos); G.fx.crater(at, o.r, real(PLANT.burst - PLANT.stab)); Sfx3(f, 'block'); G.shakeAt(f, 0.15); } },
-    { at: PLANT.burst, fn: () => { G.fx.erupt(at, o.r); Sfx3(f, 'slam'); G.shakeAt(f, 0.42); G.aoe(f, at, o.r, o.dmg, Object.assign({ kind: 'melee' }, o.opts)); o.after(); } }] });
+    { at: PLANT.burst, fn: () => { G.fx.erupt(at, o.r); if (typeof PowerSnd !== 'undefined') PowerSnd.slam(f, at); Sfx3(f, 'slam'); G.shakeAt(f, 0.42); G.aoe(f, at, o.r, o.dmg, Object.assign({ kind: 'melee' }, o.opts)); o.after(); } }] });
   return true;
 }
 // ================= new skills =================
@@ -79,7 +79,7 @@ const NEW = {
         const bd = stC ? SkillTune.band(stC, 'gsword:Reaping Dash', -2, 2) : { lo: -2, hi: 2 };
         f.startAct({ kind: 'ability', grit: true, dur: DASH_SPIN.to, anim: 'dashspin', moveMul: 0, lockFace: true, range: dDist + 1, dash: { dist: dDist, from: 0, to: dTo }, steer: 0.55, tail: { from: dTo, mul: 0.8 }, // (bends slightly with the movement keys; once the rush is over you walk on while the blade still turns)
           update() { if (f.act.t > (stC && stC.dur || DASH_SPIN.to)) return; const o = stC ? SkillTune.shiftLocal(f.pos.clone(), f, stC, 'gsword:Reaping Dash') : f.pos; for (const e of G.targets(f)) if (e.alive && !seen.has(e) && d2(e.pos, o) < dR + e.radius && e.pos.y >= o.y + Math.min(-2, bd.lo) && e.pos.y <= o.y + Math.max(2, bd.hi) && Phys.los(f.pos, e.pos)) { seen.add(e); G.damage(f, e, dDmg, { kind: 'melee', slow: { mul: 0.7, t: 3 } }); if (!f.act) return; } },
-          events: [{ at: 0.02, fn: () => Sfx3(f, 'heavySwing', 1.1) }, { at: DASH_SPIN.stop, fn: () => { Sfx3(f, 'slam', 0.55); G.shakeAt(f, 0.3); } }] }); // (what it looks like: E.dashStorm in blade.js, every screen draws its own)
+          events: [{ at: 0.02, fn: () => Sfx3(f, 'heavySwing', 1.1) }, { at: DASH_SPIN.stop, fn: () => { if (typeof PowerSnd === 'undefined' || !PowerSnd.K) Sfx3(f, 'slam', 0.55); G.shakeAt(f, 0.3); } }] }); // (what it looks like: E.dashStorm in blade.js, every screen draws its own)
         Sfx3(f, 'charge'); return true;
       } },
     { name: 'Impale', cd: 14, icon: '📍', desc: 'Lunge 2.8 m with the point first and stagger whoever it finds, then a wide swipe across everything in front of you (160 degrees). Both follow the camera. Each hit returns 15 stamina.', ai: { min: 0, max: 4.6 },

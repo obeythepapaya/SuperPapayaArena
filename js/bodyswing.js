@@ -31,11 +31,12 @@ const BodySwing = {
   },
   // the same for the skills and heavy attacks of a weapon, by the path they use (studied 2026-12-27: in the best of them the whole body coils low, then opens; ours stood nearly upright)
   SKILL: { gsword: {
-    sweep: { w: [-0.58, 0.12, -0.08, 0.7], m: [0.1, -0.02, 0.06, 0.85], e: [0.62, -0.14, 0.12, 1.05] },
-    sweep2: { w: [0.6, -0.14, -0.05, 0.95], m: [-0.1, 0.02, 0.06, 0.85], e: [-0.58, 0.12, 0.1, 0.8] },
+    // (user, 2027-01-01: the greatsword's skills with more weight: wound up lower, the whole body thrown after the blade, caught deep)
+    sweep: { w: [-0.74, 0.16, -0.13, 1.1], m: [0.12, -0.02, 0.09, 1.1], e: [0.78, -0.18, 0.20, 1.55] },
+    sweep2: { w: [0.62, -0.15, -0.07, 1.15], m: [-0.1, 0.02, 0.07, 0.95], e: [-0.60, 0.13, 0.13, 1.0] },
     chop: { w: [-0.34, 0.05, -0.11, 0.3], m: [0.06, 0, 0.08, 0.85], e: [0.28, -0.05, 0.19, 1.4] },
-    upper: { w: [-0.5, 0.1, -0.08, 1.6], m: [0, 0, 0.07, 0.9], e: [0.34, -0.06, 0.05, 0.12], f: [-0.3, 0.08, -0.05, 0.75] }, // (f: the weight of the blade settles over the shoulder, the knees give)
-    poke: { w: [-0.6, 0.08, -0.15, 1.05], m: [0.12, 0, 0.1, 1.0], e: [0.46, -0.05, 0.2, 1.2] }
+    upper: { w: [-0.62, 0.14, -0.12, 2.05], m: [0, 0, 0.12, 1.1], e: [0.42, -0.08, 0.12, 0.05], f: [-0.3, 0.08, -0.05, 0.75] }, // (f: the weight of the blade settles over the shoulder, the knees give)
+    poke: { w: [-0.68, 0.08, -0.18, 1.25], m: [0.12, 0, 0.14, 1.2], e: [0.5, -0.05, 0.28, 1.65] }
   }, hammer: {
     sweep: { w: [-0.74, 0.16, -0.12, 0.95], m: [0.12, -0.02, 0.08, 1.0], e: [0.8, -0.2, 0.17, 1.4] },
     // the slams end down over the hammer

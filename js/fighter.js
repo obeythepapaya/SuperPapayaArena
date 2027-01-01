@@ -31,7 +31,7 @@ const ROLL = { cost: 45, dur: 1.0, safe: 0.86, free: 0.76, dist: 5.8, to: 0.84, 
 // Where the body faces while it rolls (user, 2026-12-31: rolls "feel off at times ... fast movement ... spamming different directions, camera angle"). It used to follow the camera all the way: a flick of the mouse spun you like a top in the middle of the roll (measured: up to 955 degrees a second).
 // Now it does what a person does: while pushing off you turn into the way you go, over the shoulder with the direction held, and as you come up you turn to where you look. (Backwards you go over backwards.) Only the look: aim, blocks and the way itself are as before.
 // How far the turning body comes down (or up) so that its lowest part touches, over the share of the roll, in inches (measured with dev/rollcurve.code over six weapons): over the shoulder, and backwards
-const ROLL_FLOOR = [[-1, 2, 6.3, 4, 0, -14, -12.5, -5, 4, 11, 11, 15, 15, 10, 11, 11.5, 9.5, 5, 4.5, 4, 3], [-1, 1, 3, -1, 8, 11, 9.5, 0, -10, -14.5, -11.5, 0, 5, 10, 13, 12.5, 10.5, 6.5, 3, 3, 3]].map(Y => (u) => { const q = Math.min(u, 0.9999) * (Y.length - 1), i = Math.floor(q), f = q - i, p = (k) => Y[clamp(k, 0, Y.length - 1)], a = p(i - 1), b = p(i), c = p(i + 1), d = p(i + 2); return 0.0254 * (b + 0.5 * f * (c - a + f * (2 * a - 5 * b + 4 * c - d + f * (3 * (b - c) + d - a)))); });
+const ROLL_FLOOR = [[-1, 2, 5, 2, -4.5, -11, -11.5, -5.5, 4, 11, 11, 15, 15, 10, 11, 11.5, 9.5, 5, 4.5, 4, 3], [-1, 1, 3, -1, 8, 11, 9.5, 0, -10, -14.5, -11.5, 0, 5, 10, 13, 12.5, 10.5, 6.5, 3, 3, 3]].map(Y => (u) => { const q = Math.min(u, 0.9999) * (Y.length - 1), i = Math.floor(q), f = q - i, p = (k) => Y[clamp(k, 0, Y.length - 1)], a = p(i - 1), b = p(i), c = p(i + 1), d = p(i + 2); return 0.0254 * (b + 0.5 * f * (c - a + f * (2 * a - 5 * b + 4 * c - d + f * (3 * (b - c) + d - a)))); });
 // A body has weight (user, 2026-12-31: "fast movement ... spamming different directions"): the game turns your way round within one picture, full speed left to full speed right. What you SEE goes on for a blink the old way and swings over (at most about 6 inches, gone after a tenth of a second); where you are, what hits you and how fast you react stay exactly as they were. Not during blows: those land where they land.
 // Your own body on your own screen (user, 2026-12-31: "there's still that like momentum back and the camera follows that. I don't think we want that momentum to carry over to the camera"): the camera is fixed to where you are, without any delay, and the body hardly trails behind that spot.
 // Leaning into the run moves head and chest 10 inches out of the middle: the hips go half of it the other way, so the trunk stays over the spot and you keep your place on the screen. The movement itself is the same; everybody else is drawn as before, and what hits you is measured without this shift (bodyshape.js).
@@ -532,7 +532,7 @@ class Fighter {
     if (type === 'low') return this.goLow(arg);
     const ok = this.doInput(type, arg);
     if (!ok && ['light', 'heavy'].includes(type) && this.queued()) return ok; // (a click never goes before a waiting skill)
-    if (!ok && this.alive && G.state === 'fight' && (this.act || this.has('stagger') || G.time < this._swEnd)) this.ibuf = { type, arg, until: G.time + (type === 'dodge' ? 0.1 : Math.max(0.3, this.reeling() ? this.st.stagger.t + 0.12 : 0, type === 'heavy' && this.act ? Math.max((this.act.dur - this.act.t) / pace(this.act), shotWaits(this) ? this.axeCd : 0) + 0.15 : 0)) }; // (a heavy let go during another blow comes right after it, however long that one still takes) // (a roll does not wait in line: you mash it)
+    if (!ok && this.alive && G.state === 'fight' && (this.act || this.has('stagger') || G.time < this._swEnd)) this.ibuf = { type, arg, until: G.time + (type === 'dodge' ? 0.28 : /* (a roll pressed a little early is kept like an attack is: it was forgotten after a tenth of a second. user, 2027-01-01: "needs to feel super nice clean responsive") */ Math.max(0.3, this.reeling() ? this.st.stagger.t + 0.12 : 0, type === 'heavy' && this.act ? Math.max((this.act.dur - this.act.t) / pace(this.act), shotWaits(this) ? this.axeCd : 0) + 0.15 : 0)) }; // (a heavy let go during another blow comes right after it, however long that one still takes) // (a roll does not wait in line: you mash it)
     return ok;
   }
   // Skills and weapon switches pressed too early wait in line (this.line) and go off in the order you pressed them, the moment they can:
@@ -637,6 +637,7 @@ class Fighter {
   }
   startAct(a) {
     if (!['drink', 'swap'].includes(a.kind) && a.anim !== 'dive') this.low = lowFor(this, a); // (whatever you fight with stands you up: low.js)
+    if (this.act && this.act.kind === 'dodge' && this.act.anim === 'roll' && ['light', 'heavy', 'ability'].includes(a.kind) && !(a.dash && a.dash.dist > 3)) this._rc = this.velEst.clone().setY(0).clampLength(0, 6.5); // (a blow straight out of a roll: the way you were going runs out within a stride, it is not cut off in one picture)
     a.wid = this.wid; a.slow = slowOf(this.wid, a.kind); if (HEFT[a.wid] && a.kind === 'ability' && a.events && a.events.length && !a.onEnd && !isThrow(a.anim)) a.dur = Math.max(a.dur, lastBlow(a) + (a.heft ?? HEFT_LOOK[a.wid]) * pace(a) + 0.03); // (the weapon comes back up as slowly as it is heavy)
     if (a.slow !== 1 && a.snds) for (const s of a.snds) s.at = Math.max(0, s.hit - s.lead / a.slow); // (the whoosh keeps its own length: it still peaks as the blade lands)
     a.t = a.kind === 'light' && a.sweep ? Math.min(this._early || 0, Math.max(0, swingWindow(a.sweep.at, a.cut)[0] - 0.02)) : 0; a.n = (G.actN = (G.actN || 0) + 1); a.events = a.events || []; a.events.forEach(e => (e.done = false));
@@ -716,7 +717,7 @@ class Fighter {
     const a = this.act, aT = a ? a.t : 0;
     if (a) {
       a.t += dt * pace(a); G.curSkill = a.sk || null;
-      if (a.snds) for (const s of a.snds) if (!s.done && a.t >= s.at) { s.done = true; const n = skillSound(s.name); Sfx3(this, n === s.name && AIR[this.wid] && AIR[this.wid][n] || n, s.vol); } // (a swing is heard as it speeds up, and is loudest when it lands)
+      if (a.snds) for (const s of a.snds) if (!s.done && a.t >= s.at) { s.done = true; if (a.kind === 'ability' && typeof PowerSnd !== 'undefined') PowerSnd.air(this); const n = skillSound(s.name); Sfx3(this, n === s.name && AIR[this.wid] && AIR[this.wid][n] || n, s.vol); } // (a swing is heard as it speeds up, and is loudest when it lands)
       for (const e of a.events) {
         if (!e.done && a.t >= e.at) { e.done = true; if (this.act !== a) break; e.fn(); if (!this.alive) { G.curSkill = null; return; } }
       }
@@ -765,6 +766,7 @@ class Fighter {
     if (ac && ac.dash && ac.dash.near && !ac.dash.stopped && ac.t <= ac.dash.to) for (const e of G.targets(this)) { const x = e.pos.x - this.pos.x, z = e.pos.z - this.pos.z, m = Math.hypot(x, z); if (m < ac.dash.near && x * ac.dash.dir.x + z * ac.dash.dir.z > m * 0.5) { ac.dash.speed = 0; break; } } // (the step ends at the enemy, not inside them)
     if (ac && ac.dash && !ac.dash.stopped && ac.t >= ac.dash.from && ac.t <= ac.dash.to + dt && !this.has('root') && !stunned) this.pos.addScaledVector(ac.dash.dir, ac.dash.speed * (ac.dash.ease ? dt * pace(ac) * rollSpeed(ac.t / ac.dash.to) : Math.max(0, Math.min(ac.t, ac.dash.to) - Math.max(ac.t - dt * pace(ac), ac.dash.from)))); // (only the part of this frame inside the dash: as far on a slow computer as on a fast one)
     if (ac && ac.dash && ac.dash.ease && !ac.dash.stopped && !stunned && ac.t <= ac.dash.to + dt) { mv.copy(ac.dash.dir).multiplyScalar(ac.dash.speed * rollSpeed(1)); this.rollOut = true; }
+    if (this._rc) { const c = this._rc, l = c.length(); if (l < 0.3 || stunned || !this.act || this.act.kind === 'dodge' || this.has('root') || G.targets(this).some(e => { const x = e.pos.x - this.pos.x, z = e.pos.z - this.pos.z, m = Math.hypot(x, z); return m < 1.25 && x * c.x + z * c.z > m * l * 0.4; })) this._rc = null; else { this.pos.addScaledVector(c, dt); c.multiplyScalar(Math.exp(-dt / 0.085)); } }
     this.pos.addScaledVector(this.knock, dt); this.knock.multiplyScalar(Math.exp(-5 * dt));
     for (const o of G.fighters) {
       if (o === this || !o.alive || (ac && ac.anim === 'gspin') || (o.act && o.act.anim === 'gspin')) continue; // (the great sword's whirl goes through people)

@@ -77,6 +77,7 @@ function skillTell(f, ab, second) {
   // hit: the light belongs to the blow, not to the start of the move (user, 2026-12-27: a big star at the start hid the fighter). At the start only a small glint, so the other one can still read what is coming; where the blade lands: hitStar (swing.js)
   const k = s.hit || s.small ? 0.42 : 1; if (s.hit && f.act) f.act.glow = s.col;
   if (second) { G.fx.tell(f, '', 0.25, s.col, k); return; } // (the second press has its own swing and sound; the color says which skill it belongs to)
+  if (typeof PowerSnd !== 'undefined') PowerSnd.start(f);
   if (s.pose && f.act) f.act.anim = s.pose;
   if (s.cue) Sfx3(f, s.cue); if (ab.key === 'Lunging Cleave') { Sfx3(f, 'sk_scrape', 0.9); G.later(0.22, () => { if (f.act && f.act.anim === 'axdrag') Sfx3(f, 'sk_scrape', 0.8); }); } // (the axe over the stone)
   if (f.act && TOSS[f.act.anim]) return; // (you see the thing in the hand: no flash on the gun)

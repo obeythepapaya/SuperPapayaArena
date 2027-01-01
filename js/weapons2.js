@@ -148,14 +148,14 @@ function gravityBall(f) {
   Sfx3(f, 'holeHit'); let hum = -1, humT = 0; const sing = (t, k) => { let i = 0; while (i < 3 && k >= HUMS[i + 1][0]) i++; if (i > hum || t >= humT) { hum = i; humT = t + HUMS[i][2]; Sfx3At(p, HUMS[i][1]); } }; G.fx.gravBall(puckAt(f), p, G_.r, fly, G_.life); G.fx.burst(puckAt(f), 0xc0a0ff, 14, 7); G.shakeAt(f, 0.2);
   const inside = () => G.enemiesOf(f).filter(e => e.alive && e.chest().distanceTo(p) < G_.r + e.radius && Phys.clear(p, e.chest()));
   const pop = () => {
-    over = true; const was = G.curSkill; G.curSkill = sk; G.fx.gravPop(p, G_.r); Sfx3At(p, 'holePop');
+    over = true; const was = G.curSkill; G.curSkill = sk; G.fx.gravPop(p, G_.r); if (typeof PowerSnd !== 'undefined' && PowerSnd.K) Sfx3At(p, 'pw_gaPit', PowerSnd.K); else Sfx3At(p, 'holePop');
     for (const e of inside()) { if (!G.damage(f, e, G_.dmg, { kind: 'magic', stagger: true, knock: 0.01, unblockable: true }) || !e.alive || e.stands()) continue; dragTo(p, e, 0.5); const up = p.y - e.chest().y; if (up > 0.4) { e.vy = clamp(up * 3, 2.5, 7); e.yOff = Math.max(e.yOff, 0.05); } }
     G.curSkill = was;
   };
   for (let t = 0.1; t < G_.life + 0.05; t += 0.1) G.later(fly + t, () => {
     if (over) return;
     for (const e of inside()) { if (e.has('tomb')) continue; e.addStatus('slow', Math.max(0.25, (e.has('slow') && e.st.slow.t) || 0), { mul: Math.min(0.55, (e.has('slow') && e.st.slow.mul) || 1) }); }
-    if (t > G_.life - 0.05) pop(); else sing(t, t / G_.life);
+    if (t > G_.life - 0.05) pop(); else if (typeof PowerSnd !== 'undefined' && PowerSnd.K) { if (hum < 0) { hum = 0; PowerSnd.life = G_.life - t; Sfx3At(p, 'pw_gaVoid', PowerSnd.K); } } else sing(t, t / G_.life);
   });
 }
 // Reap: the axe shoots out low along the ground, as far as a roll goes, hooks everybody in front of you and drags them a few feet back, staggered.

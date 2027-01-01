@@ -226,7 +226,7 @@ art('gaxe:Twin Spin', { cd: 28, desc: 'Spin like a top for 3 s with the axe held
 ups('gaxe:Twin Spin', null, ['ax_turn2', 'Feed It', '♻️', 'Every hit takes 1 s off its cooldown.', { hit: (f, e, o, c) => cutOne(f, c.sk, 1) }]);
 art("gaxe:Executioner's Chop", { cd: 25, desc: 'Jump high, up to 3.5 m forward, and slam the axe down on everyone within 2.2 m of where it lands: 200% damage.',
   use: (f) => jumpSlam(f, { dur: 0.98, up: [0.1, 9.2], fall: 0.48, at: 0.55, dist: 3.5, range: 5, grit: up(f, 'ax_mercy2'), hit: () => {
-    const stC = typeof SkillTune !== 'undefined' ? SkillTune.forAct(f.act) : null, impF = stC && SkillTune.has(stC, 'impactFwd') ? SkillTune.m(stC, "gaxe:Executioner's Chop", 'impactFwd') : 1.4; const p = ahead(f, impF); G.fx.crack(p, 2.3, 0xff4030, 3.2, 1); G.fx.rocks(p, 0.4); G.fx.dust(p); Sfx3(f, 'slam', 0.8); G.shakeAt(f, 0.4); G.aoe(f, p, 2.2, pc('gaxe', 200), { kind: 'melee', heavy: true });
+    const stC = typeof SkillTune !== 'undefined' ? SkillTune.forAct(f.act) : null, impF = stC && SkillTune.has(stC, 'impactFwd') ? SkillTune.m(stC, "gaxe:Executioner's Chop", 'impactFwd') : 1.4; const p = ahead(f, impF); G.fx.crack(p, 2.3, 0xff4030, 3.2, 1); G.fx.rocks(p, 0.4); G.fx.dust(p); if (typeof PowerSnd !== 'undefined' && PowerSnd.K) Sfx3(f, 'pw_gaLand', PowerSnd.K); else Sfx3(f, 'slam', 0.8); G.shakeAt(f, 0.4); G.aoe(f, p, 2.2, pc('gaxe', 200), { kind: 'melee', heavy: true });
   } }) });
 ups("gaxe:Executioner's Chop",
   ['ax_mercy', 'No Mercy', '☠️', '+30% damage to enemies below half health.', { mul: (f, e) => (e.hp < e.maxHp * 0.5 ? 1.3 : 1) }],
