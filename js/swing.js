@@ -246,7 +246,7 @@ function edgeOf(name) {
 function turnEdge(f, dt) {
   if (f.wid === 'gsword') { const k = f.act && f.act.kind !== 'swap' && f.act.kind !== 'drink', e = f.edge.rotation, to = k || f.blocking ? 0 : Math.PI / 2; e.z += (to - e.z) * (1 - Math.exp(-dt * (k ? 40 : 14))); return; } // (carried, the greatsword is turned a quarter round its own length, hands and pose stay: user, 2026-12-31, "need to be twisted like 90 degrees. i think i forgot that in my set up". For blows and blocks it lies as it always did)
   const a = f.act, spin = a && ['spin', 'dashspin', 'axSpin', 'bey', 'gspin'].includes(a.anim), n = !a || !f.edge ? null : spin ? 'sweep' : swingName(widM(f), swingSeg(a, a.t).anim);
-  const to = n && a.kind !== 'swap' ? edgeOf(n) : Math.PI, e = f.edge.rotation; e.z = wrapAngle(e.z + wrapAngle(to - e.z) * (1 - Math.exp(-dt * (n ? 40 : 14)))); // (at rest the edge looks forward)
+  let to = n && a.kind !== 'swap' ? edgeOf(n) : Math.PI; const e = f.edge.rotation; if (f.wid === 'hammer' && Math.abs(wrapAngle(to - e.z)) > Math.PI / 2) to += Math.PI; /* (a hammer has two faces: the nearer one comes round) */ e.z = wrapAngle(e.z + wrapAngle(to - e.z) * (1 - Math.exp(-dt * (n ? 40 : 14)))); // (at rest the edge looks forward)
 }
 
 // Separate saved poses written by dev/tuner.html (woman/man x stand/walk/run/block).
