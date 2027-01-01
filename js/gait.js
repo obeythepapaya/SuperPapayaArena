@@ -22,7 +22,7 @@ const Gait = (() => {
     // upright at the right shoulder in both hands, and there it stays: walking, running, circling, the body moves under a quiet blade (after the user's own clips, 2026-12-27; before, over the shoulder)
     gsword: { cad: 0.92, len: 1.06, crouch: 0.08, lean: 0.115, sway: 0.035, twist: 0.24, bob: 1.05, roll: 0.02, run: [-0.102, 1.061, 0.301, 0.15, 0.031, 0, -0.88, 0.1], walk: [-0.102, 1.061, 0.301, 0.15, 0.031, 0, -0.88, 0.1], pump: [0.012, 0.022, 0.018, 0.02, 0.03] },
     // slanting across the body in both hands, a wide prowling run
-    gaxe: { cad: 0.94, len: 1.04, crouch: 0.13, lean: 0.18, sway: 0.05, twist: 0.24, bob: 1, wide: 0.05, roll: 0.02, run: [-0.02, 1.36, 0.27, -2.64, 0.62, 0, -0.10, 0.08], walk: [-0.02, 1.365, 0.265, -2.64, 0.64, 0, -0.10, 0.06], pump: [0.015, 0.02, 0.035, 0.07, 0.04] },
+    gaxe: { cad: 0.94, len: 1.04, crouch: 0.13, lean: 0.18, sway: 0.05, twist: 0.24, bob: 1, wide: 0, roll: 0.02, run: [-0.02, 1.36, 0.27, -2.64, 0.62, 0, -0.10, 0.08], walk: [-0.02, 1.365, 0.265, -2.64, 0.64, 0, -0.10, 0.06], pump: [0.015, 0.02, 0.035, 0.07, 0.04] },
     // the weight on the shoulder: heavy, stamping, rolling from side to side
     hammer: { cad: 0.86, len: 1.0, crouch: 0.09, lean: 0.12, sway: 0.055, twist: 0.18, bob: 1.1, wide: 0.05, roll: 0.02, run: [-0.04, 1.36, 0.28, -2.66, 0.66, 0, -0.10, 0.09], walk: [-0.04, 1.365, 0.275, -2.66, 0.68, 0, -0.10, 0.06], pump: [0.012, 0.045, 0.02, 0.03, 0.1] },
     // level at the hip, point forward, light quick feet

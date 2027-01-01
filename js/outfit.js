@@ -306,8 +306,8 @@ Fighter.prototype.moveSkirt = function (dt, speed) {
       case 'gaxe': case 'hammer': // a long haft; the head of the axe turns with the swing
         set.twohand = true; part(w, hold); if (w === 'gaxe') { set.edge = new THREE.Group(); hold.add(set.edge); part('gaxeH', set.edge); } set.grips = [0.26, -0.24]; set.holdTilt = -0.95; mark(hold, 1.6, 0.9); return true;
       case 'sns': {
-        const s = oneHand(); part('sns', s); mark(s, 1.05, 0.25); const sh = new THREE.Group(); L.add(sh); set.shield = sh; for (const q of part('shield', sh)) q.position.set(0.04, 0, 0.085); /* (in front of the fist) */
-        if (this.skel) { sh.userData.bar = new THREE.Vector3(0, 1, 0); const bar = (r, l, x, y, z, rx, mt) => { put(new THREE.CylinderGeometry(r, r, l, 14), mt, sh, x, y, z, { r: [rx, 0, 0] }).userData.bar = true; }; const hide = mat(0x4a3322, { roughness: 0.85, metalness: 0 }), iron = mat(0x34363b, { roughness: 0.5, metalness: 0.75 }); hide.map = Tex.leather(); bar(0.0192, 0.15, 0, 0, 0, 0, hide); for (const y of [-0.078, 0.078]) { bar(0.0215, 0.012, 0, y, 0, 0, iron); bar(0.009, 0.085, 0, y, 0.042, Math.PI / 2, iron); } } /* (what the left fist holds: a wrapped bar on two irons behind the boards. The fist had held nothing) */ return true;
+        const s = oneHand(); part('sns', s); mark(s, 1.05, 0.25); const sh = new THREE.Group(); L.add(sh); set.shield = sh; for (const q of part('shield', sh)) { q.position.set(0.04, 0, 0.085); q.userData.boards = true; } /* (in front of the fist. The one rule for every shield there will ever be: the BAR lies at 0, 0, 0 of this group, upright, and never moves, because the fist is laid round it; a skin or a saved place only moves the boards. The bar's own mark is lost when parts are welded together, so it moved along and the fist closed 3.6 inches beside it. user, 2026-12-31: "the grip is critical cause we will use this stuff for skins") */
+        if (this.skel) { sh.userData.bar = new THREE.Vector3(0, 1, 0); const bar = (r, l, x, y, z, rx, mt) => { put(new THREE.CylinderGeometry(r, r, l, 14), mt, sh, x, y, z, { r: [rx, 0, 0] }).userData.bar = true; }; const hide = mat(0x4a3322, { roughness: 0.85, metalness: 0 }), iron = mat(0x34363b, { roughness: 0.5, metalness: 0.75 }); hide.map = Tex.leather(); bar(0.0192, 0.15, 0, 0, 0, 0, hide); for (const y of [-0.078, 0.078]) { bar(0.0215, 0.012, 0, y, 0, 0, iron); bar(0.009, 0.092, 0, y, 0.046, Math.PI / 2, iron); } } /* (what the left fist holds: a wrapped bar on two irons behind the boards. The fist had held nothing) */ return true;
       }
       case 'hatchet': { const s = oneHand(); part('hatchet', s); const hd = set.edge = new THREE.Group(); s.add(hd); part('hatchetH', hd); mark(s, 0.62, 0.15); return true; }
       case 'spear': set.twohand = true; part('spear', hold); set.grips = [-0.1, 0.3]; mark(hold, 2.0, 1.35); return true;
@@ -321,8 +321,11 @@ Fighter.prototype.moveSkirt = function (dt, speed) {
         muzzle(hold, 0, 0, 1.25); set.grips = [-0.1, 0.3]; set.holdTilt = -1.15; return true;
       }
       case 'ice': case 'void': {
-        // an armored gauntlet on the right arm (the left hand stays bare), from fingertip to elbow: crystals growing out of the ice ones, claws and a dark heart on the void ones
-        const I = w === 'ice', c = glowOf(this, I ? 0x8fdcff : 0xa060ff), RL = typeof Gfx !== 'undefined' && Gfx.real, plate = mat(I ? (RL ? 0x56707f : 0xb8d4e8) : 0x1c1526, { roughness: RL ? 0.42 : 0.28, metalness: 0.8 }), core = mat(c, { emissive: c, roughness: 0.15, metalness: 0.1 }); plate.map = Tex.metal(); core.emissiveIntensity = I ? 0.55 : 1.1; const edge = I ? m.steel : mat(0x8a6ab8, { roughness: 0.3, metalness: 0.9 });
+        // FULL-ARM takeover from shoulder to fingertips: Ice = rich translucent glacier plates, frost spires & giant sculpted crystal fist; Void = parasitic obsidian alien chitin, wet tendrils, glowing slit-pupil eye & curved horror claws
+        const I = w === 'ice', c = I ? 0x3fd0ff : 0xb028ff;
+        const plate = mat(I ? 0x1b6ea6 : 0x0b0412, { emissive: I ? 0x041d38 : 0x0d021a, roughness: I ? 0.11 : 0.19, metalness: I ? 0.22 : 0.58, flatShading: I, ...(I ? { transparent: true, opacity: 0.92 } : {}) });
+        const core = mat(c, { emissive: I ? 0x1fb8f5 : 0x8d0eff, roughness: 0.12, metalness: 0.05, flatShading: I }); core.emissiveIntensity = I ? 0.65 : 0.98;
+        const edge = I ? mat(0x9bdbf5, { emissive: 0x11456b, roughness: 0.26, metalness: 0.15, flatShading: true }) : mat(0x1b0b29, { emissive: 0x090212, roughness: 0.28, metalness: 0.56 });
         if (this.skel) { buildGauntlet(this, w, set, plate, core, edge); muzzle(R, 0, -0.07, 0); }
         else {
         for (const a of [R]) {
@@ -362,31 +365,287 @@ const WICON = {
 const wPic = (w) => `<img class="wpic" src="img/w_${w}.webp?v=1" alt="" draggable="false">`;
 const wIc = (w, cls) => { const i = WICON[w]; return i ? `<span class="wic ${cls || ''}" style="--w:${i[0]}" title="${WEAPONS[w].name}"><svg viewBox="0 0 32 32" fill="none">${i[1]}</svg></span>` : `<span class="wic em ${cls || ''}" style="--w:${WEAPONS[w].color || '#ccc'}" title="${WEAPONS[w].name}">${WEAPONS[w].icon}</span>`; };
 
-// ---------- the gauntlets: cut out of the skin of the hand and the forearm, so they sit on the fingers, bend at the wrist and turn with the arm ----------
-function buildGauntlet(f, w, set, plate, core, edge) {
-  const H = Human, P = H.P, I = w === 'ice', elbow = P.shY - P.armA, wrist = elbow - P.armW, arm = f.armR, FE = f.look.body === 1, over = f.foreOut || 0; // (over: how thick the sleeve or plate below it is)
-  const p = (v, n) => v.part[n] || 0, fore = (v) => p(v, 'farm') + p(v, 'hand'), Y = (v) => v.r[1], me = (v) => -0.05 - v.r[0], top = elbow - 0.035;
-  // how far out: tight on the fingers, a little more on the back of the hand, then opening toward the elbow over the sleeve
-  const base = (v) => { const u = clamp((Y(v) - wrist) / (top - wrist), 0, 1), h = clamp((wrist + 0.012 - Y(v)) / 0.03, 0, 1); return lerp(lerp(0.017 + over, 0.05 + over * 0.4, u * u), 0.0075, h); }, band = (y, h) => (v) => [me(v), fore(v) - 0.35, Y(v) - y + h, y + h - Y(v)], out = (d) => (v) => base(v) + d;
-  const front = (v) => v.r[2] - P.shZ, ang = (v) => Math.atan2(front(v), -v.r[0] - P.shX); // (round the arm; 0 = straight out to the side)
-  const G0 = new THREE.Group(); f.group.add(G0); set.roots.push(G0); G0.userData.skin = true;
-  const add = (key, list, m) => { const q = m.clone(); f.mats.push(q); H.wear(f, H.piece('gaunt_' + w + key + over + (FE ? 'F' : ''), list, FE), q); for (const l of f.skins) G0.add(l[l.length - 1]); return q; };
-  add('plate', [[(v) => mn3(me(v), fore(v) - 0.35, top - Y(v)), out(0), H.flat(2), true], // glove and vambrace in one
-    [band(wrist + 0.055, 0.028), out(0.009), H.flat(2), true], [band(wrist + 0.118, 0.03), out(0.011), H.flat(2), true], [band(wrist + 0.185, 0.032), out(0.013), H.flat(2), true], // plates over it, like the tail of a lobster
-    [(v) => [me(v), p(v, 'hand') - 0.6, wrist - 0.018 - Y(v), Y(v) - wrist + 0.078, 0.95 - Math.abs(ang(v))], (v) => 0.0155, H.flat(2), true]], plate); // the back of the hand
-  add('edge', [[band(top - 0.008, 0.009), out(0.006), H.flat(2), true], [band(wrist + 0.012, 0.0085), out(0.009), H.flat(2), true], [band(wrist + 0.087, 0.005), out(0.0135), H.flat(2), true], [band(wrist + 0.152, 0.005), out(0.0155), H.flat(2), true]], edge);
-  add('core', [[(v) => [me(v), fore(v) - 0.35, Y(v) - wrist - 0.03, top - 0.02 - Y(v), 0.17 - Math.abs(ang(v))], out(0.0165), H.flat(2), true]], core); // a vein of light from the wrist to the elbow
-  // what grows out of it hangs on the bones, from the outer side of the forearm
-  const put = (geo, mt, par, x, y, z, r, s) => { const q = new THREE.Mesh(geo, mt); q.castShadow = true; q.position.set(x, y, z); if (r) q.rotation.set(...r); if (s) q.scale.set(...s); par.add(q); return q; };
-  const low = new THREE.Group(), hand = new THREE.Group(); arm.userData.tw[0].add(low); arm.userData.hand.add(hand); set.roots.push(low, hand); const o = over;
-  if (I) for (const [a, y, h, r, lean] of [[0.15, -0.075, 0.24, 0.028, 0.75], [0.75, -0.105, 0.17, 0.021, 0.7], [-0.6, -0.1, 0.19, 0.022, 0.7], [0.3, -0.16, 0.13, 0.017, 0.8], [-0.35, -0.175, 0.1, 0.014, 0.8]]) { // crystals, leaning back toward the elbow
-    const R0 = 0.06 + o + (y + 0.2) * 0.16, g = new THREE.Group(); g.position.set(-Math.cos(a) * R0, y, Math.sin(a) * R0); g.rotation.y = a; low.add(g); put(new THREE.CylinderGeometry(0.001, r, h, 5), core, g, -Math.cos(lean) * h * 0.36, Math.sin(lean) * h * 0.36, 0, [0, 0.4, Math.PI / 2 - lean]);
-  } else for (const [a, y, h] of [[0, -0.085, 0.15], [0, -0.15, 0.12], [0, -0.215, 0.09]]) { // hooked thorns
-    const R0 = 0.062 + o + (y + 0.2) * 0.16, g = new THREE.Group(); g.position.set(-Math.cos(a) * R0, y, Math.sin(a) * R0); g.rotation.y = a; low.add(g);
-    put(new THREE.ConeGeometry(0.017, h, 6), edge, g, -h * 0.3, h * 0.3, 0, [0, 0, Math.PI / 4]);
+// ---------- hide the real right arm & its armor piece on EVERY skin when Ice or Void Gauntlet replaces it ----------
+const _noArmCache = new WeakMap();
+function maskRightArm(f, on) {
+  if (!f.skel || !f.armR) return;
+  const armBones = new Set();
+  const addB = (obj) => { const idx = f.skel.bones.indexOf(obj); if (idx >= 0) armBones.add(idx); };
+  addB(f.armR);
+  if (f.armR.userData.low) addB(f.armR.userData.low);
+  if (f.armR.userData.tw) { addB(f.armR.userData.tw[0]); addB(f.armR.userData.tw[1]); }
+  if (f.armR.userData.hand) addB(f.armR.userData.hand); const share = f.skel.bones.map((_, b) => (typeof Gauntlet !== 'undefined' ? Gauntlet.parts(f.skel)[b].reduce((a, [k, y]) => a + (armBones.has(k) ? y : 0), 0) : armBones.has(b) ? 1 : 0)); // (the helper joints of elbow, shoulder and wrist too: specks of bare skin stayed there)
+  const wRoots = new Set();
+  if (f.wsets) for (const k in f.wsets) for (const r of f.wsets[k].roots) wRoots.add(r);
+  const inW = (obj) => { for (let p = obj; p; p = p.parent) if (wRoots.has(p)) return true; return false; };
+  // Hide/restore any rigid armor pieces attached directly to the right arm bones (pauldrons, elbow guards, bracers)
+  for (const joint of [f.armR, f.armR.userData.low, f.armR.userData.tw && f.armR.userData.tw[0], f.armR.userData.tw && f.armR.userData.tw[1], f.armR.userData.hand]) {
+    if (!joint) continue;
+    for (const c of joint.children) {
+      if (wRoots.has(c) || c === f.armR.userData.low || c === f.armR.userData.hand || c === f.armR.userData.anchor) continue;
+      if (f.armR.userData.tw && (c === f.armR.userData.tw[0] || c === f.armR.userData.tw[1])) continue;
+      if (on) { if (c.visible && !c.userData._armHid) { c.visible = false; c.userData._armHid = true; } }
+      else if (c.userData._armHid) { c.visible = true; delete c.userData._armHid; }
+    }
   }
-  // the heart on the back of the hand, with a soft light round it
-  const gem = put(I ? new THREE.OctahedronGeometry(0.02) : new THREE.SphereGeometry(0.017, 12, 8), core, hand, -0.036, -0.052, -0.006, null, [0.6, 1.3, 1]);
-  const halo = new THREE.Mesh(new THREE.SphereGeometry(0.03, 12, 8), new THREE.MeshBasicMaterial({ color: glowOf(f, I ? 0x8fdcff : 0xa060ff), transparent: true, opacity: 0.13, blending: THREE.AdditiveBlending, depthWrite: false })); halo.position.copy(gem.position); hand.add(halo); set.gemGlow = halo;
+  // Mask triangles belonging to the right arm on every SkinnedMesh of the fighter (works for Raven, Seraph, Wraith, Halo, Knight, Mage, Raider, Ranger, and bare underwear!)
+  if (!f.skins) return;
+  for (const list of f.skins) for (const m of list) {
+    if (!m || inW(m) || !m.geometry) continue;
+    if (!on) {
+      if (m.userData._armFull && m.geometry === m.userData._armCut) {
+        m.geometry = m.userData._armFull;
+        delete m.userData._armFull; delete m.userData._armCut;
+      }
+      continue;
+    }
+    const g0 = m.geometry === m.userData._armCut ? m.userData._armFull : m.geometry;
+    if (m.userData._armFull === g0 && m.geometry === m.userData._armCut) continue;
+    const si = g0.attributes && g0.attributes.skinIndex, sw = g0.attributes && g0.attributes.skinWeight;
+    if (!si || !sw) continue;
+    let cut = _noArmCache.get(g0);
+    if (!cut) {
+      const idx = g0.index, nVert = g0.attributes.position.count;
+      const isArm = new Uint8Array(nVert);
+      for (let v = 0; v < nVert; v++) {
+        let wArm = 0;
+        for (let k = 0; k < 4; k++) wArm += sw.array[v * 4 + k] * (share[si.array[v * 4 + k]] || 0);
+        if (wArm > 0.42) isArm[v] = wArm > 0.62 ? 2 : 1;
+      }
+      const keep = [];
+      if (idx) {
+        const arr = idx.array;
+        for (let t = 0; t < arr.length; t += 3) {
+          const a = arr[t], b = arr[t + 1], c = arr[t + 2];
+          if (isArm[a] + isArm[b] + isArm[c] < 2) keep.push(a, b, c);
+        }
+        if (keep.length < arr.length) {
+          cut = g0.clone();
+          cut.setIndex(keep);
+        }
+      } else {
+        for (let t = 0; t < nVert; t += 3) {
+          if (isArm[t] + isArm[t + 1] + isArm[t + 2] < 2) keep.push(t, t + 1, t + 2);
+        }
+        if (keep.length < nVert) {
+          cut = g0.clone();
+          cut.setIndex(keep);
+        }
+      }
+      if (!cut) cut = g0;
+      _noArmCache.set(g0, cut);
+    }
+    if (cut !== g0) {
+      m.userData._armFull = g0;
+      m.userData._armCut = cut;
+      m.geometry = cut;
+    }
+  }
+}
+
+// ---------- FULL-ARM gauntlets (shoulder -> upper arm -> forearm -> oversized fist / alien claw) ----------
+function gauntletTick(f, dt) {
+  const fx = f.gauntFx; if (!fx) return;
+  maskRightArm(f, true);
+  const t = G.time + (f.id || 0) * 1.7;
+  if (fx.core) fx.core.emissiveIntensity = fx.baseE + Math.sin(t * (fx.ice ? 2.2 : 3.6)) * (fx.ice ? 0.14 : 0.28);
+  if (fx.eye) {
+    const bl = Math.pow(Math.max(0, Math.sin(t * 0.52)), 26);
+    fx.eye.scale.set(1, Math.max(0.16, 1 - bl * 0.86), 1 + Math.sin(t * 2.9) * 0.05);
+  }
+  if (fx.motes) fx.motes.forEach((m, i) => {
+    const a = t * m.sp + m.ph;
+    m.o.position.set(m.cx + Math.cos(a) * m.r, m.cy + Math.sin(a * 1.3 + i) * m.bob, m.cz + Math.sin(a) * m.r);
+    m.o.rotation.x += dt * m.rx; m.o.rotation.y += dt * m.ry;
+  });
+  if (fx.halo) fx.halo.opacity = (fx.ice ? 0.09 : 0.14) + 0.03 * Math.sin(t * 3.4);
+  if (fx.tendrils) fx.tendrils.forEach((q, i) => {
+    q.rotation.z = q.userData.rz + Math.sin(t * 2.4 + i * 1.4) * 0.045;
+    q.rotation.x = q.userData.rx + Math.cos(t * 1.9 + i * 1.9) * 0.035;
+  });
+}
+function buildGauntlet(f, w, set, plate, core, edge) {
+  const I = w === 'ice', FE = f.look.body === 1, sc = FE ? 0.90 : 1.0;
+  const arm = f.armR, A = Human.P.armA, W = Human.P.armW; // 0.325 upper, 0.272 fore
+  const upG = new THREE.Group(), loG = new THREE.Group(), haG = new THREE.Group();
+  arm.add(upG); arm.userData.tw[0].add(loG); arm.userData.hand.add(haG);
+  set.roots.push(upG, loG, haG);
+  const put = (geo, mt, par, x, y, z, r, s) => {
+    const q = new THREE.Mesh(geo, mt); q.castShadow = true; q.position.set(x, y, z);
+    if (r) q.rotation.set(r[0], r[1], r[2]); if (s) q.scale.set(s[0], s[1], s[2]); par.add(q); return q;
+  };
+  const tube = (pts, r0, seg, mt, par, taper) => {
+    const c = new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(p[0], p[1], p[2])));
+    const g = new THREE.TubeGeometry(c, seg || 14, r0, 7, false);
+    if (taper) {
+      const pos = g.attributes.position, n = pos.count, v = new THREE.Vector3(), p0 = new THREE.Vector3();
+      for (let i = 0; i < n; i++) {
+        const u = Math.min(1, Math.floor(i / 8) / (seg || 14));
+        const k = lerp(1, taper, u);
+        c.getPointAt(u, p0); v.fromBufferAttribute(pos, i).sub(p0).multiplyScalar(k).add(p0);
+        pos.setXYZ(i, v.x, v.y, v.z);
+      }
+      g.computeVertexNormals();
+    }
+    const q = new THREE.Mesh(g, mt); q.castShadow = true; par.add(q); return q;
+  };
+  const motes = [], tendrils = [];
+  const mkMote = (par, cx, cy, cz, r, sz, mt, sp, bob, ph) => {
+    const o = new THREE.Mesh(new THREE.OctahedronGeometry(sz, 0), mt); par.add(o);
+    motes.push({ o, cx, cy, cz, r, sp, bob, ph, rx: 1.4, ry: 1.9 });
+  };
+  // Now that the real right arm & its armor are HIDDEN, these sleek anatomical proportions ARE the arm itself!
+  const rU = 0.056 * sc, rE = 0.048 * sc, rW = 0.036 * sc;
+  const darkIron = new THREE.MeshStandardMaterial({ color: I ? 0x1b2e40 : 0x13061d, roughness: 0.30, metalness: 0.86, flatShading: I });
+  const frost = new THREE.MeshStandardMaterial({ color: 0xaadff5, emissive: 0x154b70, emissiveIntensity: 0.16, roughness: 0.30, metalness: 0.10, flatShading: true });
+  const deepIce = new THREE.MeshStandardMaterial({ color: 0x0d4269, emissive: 0x03182e, roughness: 0.14, metalness: 0.25, flatShading: true });
+  const darkVein = new THREE.MeshStandardMaterial({ color: 0x1a0629, emissive: 0x260542, emissiveIntensity: 0.35, roughness: 0.20, metalness: 0.45 });
+  const boneHorn = new THREE.MeshStandardMaterial({ color: 0x624580, emissive: 0x160526, roughness: 0.38, metalness: 0.28 });
+  const slitBlack = new THREE.MeshBasicMaterial({ color: 0x030006 });
+  const irisHot = new THREE.MeshBasicMaterial({ color: 0xe05cff });
+  f.mats.push(darkIron, frost, deepIce, darkVein, boneHorn, slitBlack, irisHot);
+
+  if (I) {
+    // ================= ICE GAUNTLET: Glacier-bound full arm + MASSIVE sculpted faceted ice fist =================
+    // 1) Shoulder cap sealing cleanly into torso socket + 4 sweeping translucent spires
+    put(new THREE.SphereGeometry(rU * 1.48, 7, 5), deepIce, upG, 0.004 * sc, 0.008, 0, [0, 0.2, 0.56], [1.15, 0.95, 1.1]);
+    put(new THREE.SphereGeometry(rU * 1.30, 6, 4, 0, Math.PI * 2, 0, Math.PI * 0.52), frost, upG, -0.018 * sc, 0.028, 0, [0, 0.5, 0.52], [0.98, 0.72, 1.02]);
+    for (const [x, y, z, h, r, rx, rz, mt] of [
+      [-rU * 1.12, 0.082, -0.015, 0.21, 0.028, -0.22, 0.68, core],
+      [-rU * 0.96, 0.052,  0.048, 0.145, 0.022,  0.30, 0.88, plate],
+      [-rU * 1.08, 0.032, -0.064, 0.165, 0.024, -0.54, 0.82, frost],
+      [-rU * 0.52, 0.098, -0.036, 0.135, 0.020, -0.42, 0.40, edge]
+    ]) put(new THREE.ConeGeometry(r, h, 5), mt, upG, x, y, z, [rx, 0.4, rz]);
+
+    // 2) Sleek sculpted upper-arm glacier limb + overlapping crystal plates
+    put(new THREE.CylinderGeometry(rU * 1.12, rE * 1.08, A * 1.02, 7, 1), deepIce, upG, 0, -A * 0.50, 0);
+    for (const [y, rt, rb, tilt, mt] of [
+      [-0.085, rU * 1.28, rU * 1.12, 0.10, plate],
+      [-0.170, rU * 1.20, rE * 1.14, 0.05, edge],
+      [-0.255, rE * 1.22, rE * 1.09, -0.04, plate]
+    ]) put(new THREE.CylinderGeometry(rt, rb, 0.074, 7, 1), mt, upG, 0, y, 0, [0, 0.35, tilt]);
+    for (const y of [-0.11, -0.23]) put(new THREE.TorusGeometry(rU * 1.10, 0.007, 5, 12), darkIron, upG, 0, y, 0, [Math.PI / 2, 0, 0]);
+    put(new THREE.BoxGeometry(0.015, 0.24, 0.018), core, upG, -rU * 1.20, -0.17, 0.004, [0, 0, 0.02]);
+    for (const [y, z, h, rz] of [[-0.145, -0.018, 0.105, 2.25], [-0.225, 0.018, 0.090, 2.38]])
+      put(new THREE.ConeGeometry(0.017, h, 5), frost, upG, -rU * 1.24, y, z, [0.15, 0.3, rz]);
+
+    // 3) Jagged glacier elbow joint
+    put(new THREE.SphereGeometry(rE * 1.18, 7, 5), deepIce, loG, 0, 0.0, 0);
+    put(new THREE.OctahedronGeometry(rE * 1.15, 0), plate, loG, -rE * 0.54, -0.005, -rE * 0.26, [0.2, 0.4, 0.45], [0.95, 1.12, 1.12]);
+    put(new THREE.ConeGeometry(0.024, 0.135, 5), core, loG, -rE * 1.04, 0.048, -rE * 0.40, [-0.42, 0.2, 0.92]);
+    put(new THREE.ConeGeometry(0.018, 0.095, 5), frost, loG, -rE * 0.85, -0.025, -rE * 0.60, [-0.62, 0.2, 1.12]);
+
+    // 4) Sleek tapered forearm ice limb (flaring dramatically into the giant fist!)
+    put(new THREE.CylinderGeometry(rE * 1.16, rW * 1.38, W * 1.04, 7, 1), deepIce, loG, 0, -W * 0.50, 0);
+    for (const [u, len, ex, mt] of [[0.18, 0.080, 0.012, plate], [0.48, 0.086, 0.018, edge], [0.78, 0.092, 0.024, plate]]) {
+      const y = -W * u, rad = lerp(rE, rW * 1.25, u) * 1.14 + ex;
+      put(new THREE.CylinderGeometry(rad, rad * 1.08, len, 7, 1), mt, loG, 0, y, 0, [0, 0.3 * u, 0.04]);
+    }
+    for (const y of [-0.072, -0.175]) put(new THREE.TorusGeometry(lerp(rE, rW * 1.25, -y / W) * 1.18, 0.007, 5, 12), darkIron, loG, 0, y, 0, [Math.PI / 2, 0, 0]);
+    put(new THREE.BoxGeometry(0.016, W * 0.88, 0.020), core, loG, -rE * 1.24, -W * 0.49, 0.002, [0, 0, -0.02]);
+    for (const [a, y, h, r, tilt] of [
+      [0.06, -0.08, 0.165, 0.023, 2.38],
+      [0.54, -0.115, 0.13, 0.018, 2.48],
+      [-0.50, -0.11, 0.135, 0.019, 2.45],
+      [0.14, -0.185, 0.115, 0.016, 2.35],
+      [-0.22, -0.22, 0.085, 0.013, 2.32]
+    ]) {
+      const rad = lerp(rE, rW * 1.25, -y / W) * 1.16;
+      const g = new THREE.Group(); g.position.set(-Math.cos(a) * rad, y, Math.sin(a) * rad); g.rotation.y = a; loG.add(g);
+      put(new THREE.ConeGeometry(r, h, 5), a === 0.06 || a === 0.14 ? core : frost, g, -h * 0.24, h * 0.34, 0, [0, 0.35, tilt - Math.PI]);
+    }
+
+    // 5) *** THE BIG SCULPTED ICE FIST *** (~1.8x hand size — unmistakably HUGE next to the sleek frost arm!)
+    put(new THREE.CylinderGeometry(rW * 1.48, rW * 1.98, 0.062, 7, 1), darkIron, haG, -0.002, -0.010, 0);
+    put(new THREE.CylinderGeometry(rW * 1.56, rW * 2.02, 0.044, 7, 1), edge, haG, -0.003, -0.026, 0);
+    put(new THREE.CylinderGeometry(0.076 * sc, 0.082 * sc, 0.110 * sc, 6, 1), deepIce, haG, -0.008 * sc, -0.086 * sc, 0.004, [0, 0.52, 0], [0.96, 1.0, 1.06]);
+    put(new THREE.OctahedronGeometry(0.080 * sc, 1), plate, haG, -0.018 * sc, -0.084 * sc, 0.004, [0.18, 0.22, 0.12], [0.94, 0.94, 1.06]);
+    put(new THREE.OctahedronGeometry(0.041 * sc, 0), darkIron, haG, -0.082 * sc, -0.078 * sc, 0.004, [0, 0, 0], [0.42, 1.28, 1.0]);
+    put(new THREE.OctahedronGeometry(0.030 * sc, 0), core, haG, -0.092 * sc, -0.078 * sc, 0.004, [0, 0, 0], [0.42, 1.22, 0.94]);
+    for (let i = 0; i < 4; i++) {
+      const z = (0.050 - i * 0.033) * sc, len = [0.076, 0.086, 0.080, 0.066][i] * sc;
+      put(new THREE.OctahedronGeometry(0.025 * sc, 0), i % 2 ? deepIce : frost, haG, -0.050 * sc, -0.144 * sc, z, [0.2, 0.15, 0.3], [1.18, 0.88, 0.92]);
+      put(new THREE.BoxGeometry(0.036 * sc, len, 0.025 * sc), i === 1 ? edge : plate, haG, -0.016 * sc, -0.166 * sc, z, [0, 0, -0.78]);
+      put(new THREE.ConeGeometry(0.013 * sc, (0.066 + (i === 1 ? 0.026 : 0)) * sc, 5), i === 1 || i === 2 ? core : frost, haG, -0.074 * sc, -0.149 * sc, z, [0, 0, 1.72]);
+    }
+    put(new THREE.BoxGeometry(0.044 * sc, 0.070 * sc, 0.040 * sc), frost, haG, 0.036 * sc, -0.106 * sc, 0.066 * sc, [-0.55, 0.25, -0.35]);
+    put(new THREE.ConeGeometry(0.017 * sc, 0.058 * sc, 5), deepIce, haG, 0.024 * sc, -0.135 * sc, 0.080 * sc, [2.1, 0, -0.6]);
+    const halo = new THREE.Mesh(new THREE.SphereGeometry(0.115 * sc, 12, 8), new THREE.MeshBasicMaterial({ color: 0x38c8ff, transparent: true, opacity: 0.09, blending: THREE.AdditiveBlending, depthWrite: false }));
+    halo.position.set(-0.026 * sc, -0.096 * sc, 0.004); haG.add(halo); set.gemGlow = halo;
+    for (let i = 0; i < 4; i++) mkMote(haG, -0.02 * sc, -0.096 * sc, 0, 0.122 * sc, 0.012 * sc, i % 2 ? core : frost, 1.45 + i * 0.2, 0.04, i * 1.57);
+    for (let i = 0; i < 2; i++) mkMote(loG, -0.01 * sc, -W * (0.35 + i * 0.35), 0, 0.092 * sc, 0.011 * sc, core, -1.2 - i * 0.3, 0.025, i * 3.14);
+    f.gauntFx = set.gauntFx = { ice: true, core, baseE: 0.65, halo: halo.material, motes };
+  } else {
+    // ================= VOID GAUNTLET: Alien symbiote / cosmic horror full-arm takeover =================
+    // 1) Asymmetric hunched alien shoulder parasite fusing straight into the torso socket + creeping neck tendrils
+    put(new THREE.SphereGeometry(rU * 1.46, 12, 8), plate, upG, 0.006 * sc, 0.010, -0.004, [0.05, 0.1, 0.56], [1.18, 0.92, 1.14]);
+    for (const [tz, tx, ty] of [[0.032, 0.068, 0.045], [-0.035, 0.078, 0.058], [0.0, 0.055, 0.074]])
+      tube([[-rU * 0.62, 0.025, tz], [-0.005, 0.066, tz * 0.9], [tx, ty, tz * 0.45]], 0.014 * sc, 10, darkVein, upG, 0.22);
+    for (const [pts, r0, mt] of [
+      [[[-rU * 0.88, 0.04, -0.01], [-rU * 1.72, 0.11, -0.04], [-rU * 2.15, 0.20, -0.10]], 0.020 * sc, boneHorn],
+      [[[-rU * 0.82, 0.02, -0.045], [-rU * 1.52, 0.068, -0.095], [-rU * 1.85, 0.13, -0.16]], 0.016 * sc, boneHorn],
+      [[[-rU * 0.78, 0.03, 0.038], [-rU * 1.45, 0.08, 0.055], [-rU * 1.72, 0.15, 0.025]], 0.015 * sc, plate]
+    ]) tube(pts, r0, 12, mt, upG, 0.12);
+
+    // 2) Sleek dark glossy alien obsidian upper arm + split bone ribs + wriggling tendrils + organic glowing veins
+    put(new THREE.CylinderGeometry(rU * 1.08, rE * 1.04, A * 1.02, 12, 1), plate, upG, 0, -A * 0.50, 0);
+    for (const [y, tilt, s] of [[-0.085, 0.18, 1.16], [-0.155, -0.12, 1.12], [-0.225, 0.14, 1.10], [-0.285, -0.08, 1.08]])
+      put(new THREE.TorusGeometry(lerp(rU, rE, -y / A) * s, 0.0095 * sc, 6, 14), edge, upG, 0, y, 0, [Math.PI / 2 + tilt, 0, 0.10]);
+    tube([[-rU * 1.14, -0.04, 0.005], [-rU * 1.18, -0.12, -0.018], [-rE * 1.15, -0.21, 0.020], [-rE * 1.14, -0.29, -0.008]], 0.0095 * sc, 14, core, upG, 0.85);
+    for (let i = 0; i < 4; i++) {
+      const a0 = i * Math.PI * 0.5 + 0.3, pts = [];
+      for (let k = 0; k <= 5; k++) {
+        const u = k / 5, a = a0 + u * 2.1 * (i % 2 ? 1 : -1), rr = lerp(rU, rE, u) * 1.16;
+        pts.push([Math.cos(a) * rr, -0.03 - u * (A - 0.03), Math.sin(a) * rr]);
+      }
+      const td = tube(pts, 0.009 * sc, 14, i % 2 ? darkVein : boneHorn, upG, 0.45); td.userData = { rx: 0, rz: 0 }; tendrils.push(td);
+    }
+
+    // 3) Alien elbow joint carapace + curved bone spur
+    put(new THREE.SphereGeometry(rE * 1.18, 10, 8), plate, loG, 0, 0, 0);
+    tube([[-rE * 0.65, -0.01, -0.02], [-rE * 1.56, 0.055, -0.06], [-rE * 1.96, 0.14, -0.11]], 0.018 * sc, 12, boneHorn, loG, 0.12);
+
+    // 4) Sleek dark segmented alien forearm + glowing branching rift veins + curved spines + living tendrils
+    put(new THREE.CylinderGeometry(rE * 1.12, rW * 1.24, W * 1.04, 12, 1), plate, loG, 0, -W * 0.50, 0);
+    for (const [u, len, ex, tilt] of [[0.16, 0.066, 0.012, 0.14], [0.40, 0.070, 0.016, -0.10], [0.64, 0.066, 0.014, 0.11], [0.86, 0.058, 0.012, -0.06]]) {
+      const y = -W * u, rad = lerp(rE, rW, u) * 1.14 + ex;
+      put(new THREE.CylinderGeometry(rad, rad * 0.94, len, 10, 1), edge, loG, 0, y, 0, [tilt, 0.4 * u, 0.05]);
+    }
+    tube([[-rE * 1.18, -0.02, 0.012], [-rE * 1.20, -0.09, -0.015], [-lerp(rE, rW, 0.62) * 1.22, -0.17, 0.022], [-rW * 1.30, -0.25, -0.004]], 0.0105 * sc, 16, core, loG, 0.72);
+    tube([[-rE * 1.12, -0.05, -0.028], [-lerp(rE, rW, 0.45) * 1.18, -0.13, -0.042], [-rW * 1.22, -0.22, -0.022]], 0.0075 * sc, 12, core, loG, 0.55);
+    for (const [y, h, dz] of [[-0.075, 0.15, -0.005], [-0.145, 0.125, 0.012], [-0.21, 0.10, -0.010]]) {
+      const rad = lerp(rE, rW, -y / W) * 1.16;
+      tube([[-rad, y, dz], [-rad - h * 0.46, y + h * 0.34, dz - 0.016], [-rad - h * 0.64, y + h * 0.76, dz - 0.036]], 0.0135 * sc, 10, boneHorn, loG, 0.10);
+    }
+    for (let i = 0; i < 3; i++) {
+      const a0 = i * 2.1, pts = [];
+      for (let k = 0; k <= 5; k++) {
+        const u = k / 5, a = a0 + u * 3.0, rr = lerp(rE, rW, u) * 1.20;
+        pts.push([Math.cos(a) * rr, -0.02 - u * (W - 0.01), Math.sin(a) * rr]);
+      }
+      const td = tube(pts, 0.008 * sc, 14, darkVein, loG, 0.38); td.userData = { rx: 0, rz: 0 }; tendrils.push(td);
+    }
+
+    // 5) *** ALIEN MAW-EYE & SLEEK CURVED HORROR CLAWS *** (completely replaces the real right hand!)
+    put(new THREE.CylinderGeometry(rW * 1.24, rW * 1.48, 0.046, 10, 1), darkVein, haG, -0.004, -0.010, 0);
+    put(new THREE.SphereGeometry(0.056 * sc, 12, 8), plate, haG, -0.012 * sc, -0.066 * sc, 0.002, null, [0.95, 1.18, 1.12]);
+    for (const s of [-1, 1])
+      put(new THREE.TorusGeometry(0.030 * sc, 0.0095 * sc, 8, 14, Math.PI), darkVein, haG, -0.054 * sc, -0.066 * sc, 0.002 + s * 0.003, [0, Math.PI / 2, s > 0 ? 0 : Math.PI], [1.22, 0.88, 1]);
+    const eye = new THREE.Group(); eye.position.set(-0.056 * sc, -0.066 * sc, 0.002); haG.add(eye);
+    put(new THREE.SphereGeometry(0.025 * sc, 14, 10), core, eye, 0, 0, 0, null, [0.40, 1.16, 0.90]);
+    put(new THREE.SphereGeometry(0.017 * sc, 10, 8), irisHot, eye, -0.005 * sc, 0, 0, null, [0.35, 1.05, 0.80]);
+    put(new THREE.BoxGeometry(0.014 * sc, 0.042 * sc, 0.0055 * sc), slitBlack, eye, -0.012 * sc, 0, 0);
+    for (let i = 0; i < 4; i++) {
+      const z = (0.038 - i * 0.025) * sc, len = [0.122, 0.144, 0.132, 0.106][i] * sc;
+      put(new THREE.OctahedronGeometry(0.014 * sc, 0), boneHorn, haG, -0.034 * sc, -0.110 * sc, z);
+      tube([[-0.034 * sc, -0.112 * sc, z], [-0.010 * sc, -0.112 * sc - len * 0.56, z * 1.10], [0.030 * sc, -0.112 * sc - len * 0.98, z * 0.96]], 0.0115 * sc, 10, i === 1 || i === 2 ? boneHorn : plate, haG, 0.08);
+    }
+    tube([[0.024 * sc, -0.078 * sc, 0.054 * sc], [0.044 * sc, -0.118 * sc, 0.074 * sc], [0.024 * sc, -0.165 * sc, 0.056 * sc]], 0.011 * sc, 10, boneHorn, haG, 0.08);
+    const halo = new THREE.Mesh(new THREE.SphereGeometry(0.086 * sc, 12, 8), new THREE.MeshBasicMaterial({ color: 0x9820ff, transparent: true, opacity: 0.14, blending: THREE.AdditiveBlending, depthWrite: false }));
+    halo.position.set(-0.054 * sc, -0.066 * sc, 0.002); haG.add(halo); set.gemGlow = halo;
+    for (let i = 0; i < 3; i++) mkMote(haG, -0.04 * sc, -0.072 * sc, 0, 0.098 * sc, 0.010 * sc, core, -1.9 - i * 0.35, 0.035, i * 2.09);
+    for (let i = 0; i < 2; i++) mkMote(upG, -0.01 * sc, -0.12 - i * 0.12, 0, 0.096 * sc, 0.010 * sc, core, 1.4 + i * 0.4, 0.03, i * 3.14);
+    f.gauntFx = set.gauntFx = { ice: false, core, baseE: 0.98, eye, halo: halo.material, motes, tendrils };
+  }
 }
 const mn3 = (...a) => Math.min(...a);

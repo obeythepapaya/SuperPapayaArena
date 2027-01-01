@@ -366,7 +366,7 @@ const Human = (() => {
   }
   // where a point of the body ends up, all joints straight (the final shape: clothes are cut by this)
   const at = (v, fem) => (fem === 1 ? herForm(v, v.she) : lean(v)).map((q, i) => v.r[i] + q);
-  return { at, again: () => { lodsF = null; for (const k in cache) delete cache[k]; }, D, P, KINDS, lods, inv, rest, back, shape: (fem) => build(+fem)[0], depth, smooth01, boot, piece, flat, faceUv, facePaint, eyeTex, EYE, EYEZ, joints, sink, shIn, hipIn, BACK, LEGS, ARMS, SIZE, rise, wear, near, fists, armTurn, has: (k) => KINDS.has(k) };
+  return { helpers: () => ({ HELP, HAT, ARM_AT }), at, again: () => { lodsF = null; for (const k in cache) delete cache[k]; }, D, P, KINDS, lods, inv, rest, back, shape: (fem) => build(+fem)[0], depth, smooth01, boot, piece, flat, faceUv, facePaint, eyeTex, EYE, EYEZ, joints, sink, shIn, hipIn, BACK, LEGS, ARMS, SIZE, rise, wear, near, fists, armTurn, has: (k) => KINDS.has(k) };
 })();
 
 // ---------- the hand turns so that the fist closes around what it holds, and the arm reaches so that the wrist fits ----------
@@ -374,7 +374,7 @@ const Human = (() => {
   const old = Fighter.prototype.armTo, oldAim = Fighter.prototype.aimHeld3, T = { q: new THREE.Quaternion(), n: new THREE.Quaternion(), a: new THREE.Vector3(), b: new THREE.Vector3(), g: new THREE.Vector3(), s: new THREE.Vector3(), r: new THREE.Quaternion(), b4: new THREE.Quaternion() }, UPY = new THREE.Vector3(0, 1, 0), AXX = new THREE.Vector3(1, 0, 0), ZZ = new THREE.Vector3(0, 0, 1);
   // the positions set by hand in dev/tuner.html (SAVED_POSES in swing.js): where the weapon is and where the hands lie on it, while nothing is being struck; the man takes the woman's where he has none
   const applySavedPose = (f) => {
-    f._elSwing = null; f._musketY = null; f._handFlip = null;
+    f._elSwing = null; f._musketY = null; f._handFlip = null; f._gripRoll = null;
     if (f._tuneLive && f._tuneLive.on && f._tuneLive.S) {
       const s = f._tuneLive.S;
       f.hold.position.set(s.x, s.y, s.z); f.hold.rotation.set(-s.pitch, s.yaw, s.roll, 'XYZ'); f.hold.quaternion.setFromEuler(f.hold.rotation);
@@ -382,19 +382,25 @@ const Human = (() => {
       if (s.elR || s.elL) f._elSwing = [s.elR || 0, s.elL || 0];
       if (s.flipR || s.flipL) f._handFlip = [s.flipR ? 1 : 0, s.flipL ? 1 : 0];
       if (f.wid === 'musket' && (s.myR != null || s.myL != null)) f._musketY = [s.myR ?? 0.003, s.myL ?? -0.005];
-      if (f.wid === 'sns' && f.shield && s.sx != null) for (const c of f.shield.children) if (!c.userData.bar) c.position.set(s.sx, s.sy, s.sz);
+      if (f.wid === 'sns' && f.shield && s.sx != null) for (const c of f.shield.children) if (c.userData.boards) c.position.set(s.sx, s.sy, s.sz);
       return;
     }
-    if (typeof SAVED_POSES === 'undefined' || !SAVED_POSES[f.wid] || f.act || f._roll || f.has('down') || f._prone > 0.05) return;
-    const bk = f.look && f.look.body === 1 ? 'woman' : 'man', bt = SAVED_POSES[f.wid][bk] || SAVED_POSES[f.wid].woman; if (!bt) return;
-    const spd = f.mvV ? Math.hypot(f.mvV.x, f.mvV.z) : 0, mode = f.blocking ? 'block' : spd > 3.2 ? 'run' : spd > 0.6 ? 'walk' : 'stand';
-    const p = bt[mode] || (mode === 'run' ? bt.walk || bt.stand : mode === 'walk' ? bt.run || bt.stand : null); if (!p) return;
-    if (p.hold) { f.hold.position.set(p.hold[0], p.hold[1], p.hold[2]); f.hold.rotation.set(-p.hold[4], p.hold[3], p.hold[5] || 0, 'XYZ'); f.hold.quaternion.setFromEuler(f.hold.rotation); }
-    if (p.grips && f.twohand) { f.gripAt = p.grips[0]; f.gripL = p.grips[1]; if (f.wid === 'musket') f._gl = p.grips[1]; }
-    if (p.elbows) f._elSwing = p.elbows;
+    // a place set by hand comes and goes softly: with the first picture of a blow the greatsword's point jumped 24 inches, the hand of the sword 7 (user, 2026-12-31: "bugs with some of the weapons, stutters")
+    const A = typeof SAVED_POSES === 'undefined' ? null : SAVED_POSES[f.wid], H = f.hold, s = f._sp || (f._sp = { w: 0, p: new THREE.Vector3(), q: new THREE.Quaternion(), t: -9, g: null, u: 0, uv: 0, wid: '', P: new THREE.Vector3(), Q: new THREE.Quaternion() }); if (!A) { s.w = 0; s.wid = f.wid; f._shA = null; return; }
+    const off = f.act || f._roll || f.has('down') || f._prone > 0.05, bk = f.look && f.look.body === 1 ? 'woman' : 'man', bt = A[bk] || A.woman, spd = f.mvV ? Math.hypot(f.mvV.x, f.mvV.z) : 0, mode = f.blocking || (f.aiming && f.wid === 'hatchet') ? 'block' : spd > 3.2 ? 'run' : spd > 0.6 ? 'walk' : 'stand';
+    const p = off || !bt ? null : bt[mode] || (mode === 'run' ? bt.walk || bt.stand : mode === 'walk' ? bt.run || bt.stand : null), dt = G.time - s.t, fresh = s.wid !== f.wid || !(dt >= 0 && dt < 0.2);
+    if (dt !== 0 || fresh) { s.t = G.time; s.wid = f.wid; const to = p && p.hold ? 1 : 0, was = s.w; s.r = fresh ? to : clamp((s.r || 0) + (to ? dt / 0.34 : -dt / 0.13), 0, 1); s.w = s.r * s.r * (3 - 2 * s.r); /* (back to it in a third of a second, out of it in an eighth) */
+      if (to) { T.e = T.e || new THREE.Euler(); T.a.set(p.hold[0], p.hold[1], p.hold[2]); T.q.setFromEuler(T.e.set(-p.hold[4], p.hold[3], p.hold[5] || 0, 'XYZ')); const k = fresh || was < 0.02 ? 1 : 1 - Math.exp(-dt * 13); s.p.lerp(T.a, k); s.q.slerp(T.q, k); if (p.grips) s.g = s.g && k < 1 ? [lerp(s.g[0], p.grips[0], k), lerp(s.g[1], p.grips[1], k)] : p.grips.slice(); else s.g = null; }
+      if (s.w > 0) { s.P.copy(s.p); s.Q.copy(s.q); { const o = 24, x = s.u - (f.wid === 'sns' && p ? f._ap || 0 : 0), j = (s.uv + o * x) * clamp(dt, 0, 0.05), e = Math.exp(-o * clamp(dt, 0, 0.05)); s.u += (x + j) * e - x; s.uv = (s.uv - o * j) * e; if (fresh) s.u = s.uv = 0; } const u = s.u; if (Math.abs(u) > 1e-4) { s.P.y += u * 0.085; s.P.z += u * 0.15; s.Q.premultiply(T.q.setFromAxisAngle(AXX, u * 0.05)); } /* (sword and shield: the arm pumps with the run round the place set by hand: walktune.js) */
+        s.P.lerp(H.position, 1 - s.w); s.Q.slerp(H.quaternion, 1 - s.w); } }
+    if (f.shield) { const ar = s.ar || (s.ar = [0, 0, 0, 0, 0]), want = p && p.arm, k = fresh ? 1 : 1 - Math.exp(-clamp(dt, 0, 0.1) * 13); if (dt !== 0 || fresh) for (let i = 0; i < 5; i++) ar[i] = lerp(ar[i], want ? want[i] || 0 : p ? 0 : ar[i], k); f._shA = s.w > 0 && ar.some(x => Math.abs(x) > 1e-4) ? (f._shA0 || (f._shA0 = [0, 0, 0, 0, 0])).map((_, i) => ar[i] * s.w) : null; } /* (arm: how far the shield arm is moved from where it would be [right-left, up, forward, turn, tip], set by hand in the walk tuner) */
+    if (s.w <= 0) return; H.position.copy(s.P); H.quaternion.copy(s.Q);
+    if (s.g && f.twohand && f.grips) { f.gripAt = lerp(f.gripAt ?? f.grips[0], s.g[0], s.w); f.gripL = lerp(f.gripL ?? f.grips[1], s.g[1], s.w); if (f.wid === 'musket') f._gl = f.gripL; }
+    if (!p) return; if (p.elbows) f._elSwing = p.elbows;
     if (p.flip) f._handFlip = p.flip;
+    if (p.roll) f._gripRoll = p.roll;
     if (p.musketY) f._musketY = p.musketY;
-    if (p.shield && f.wid === 'sns' && f.shield) for (const c of f.shield.children) if (!c.userData.bar) c.position.set(p.shield[0], p.shield[1], p.shield[2]);
+    if (p.shield && f.wid === 'sns' && f.shield) for (const c of f.shield.children) if (c.userData.boards) c.position.set(p.shield[0], p.shield[1], p.shield[2]);
   };
   // how uncomfortable a hand is on its forearm: the forearm turns about 80 degrees either way, the wrist bends 60 toward the palm or the back of the hand and about 30 sideways (a shaft lies slanted in the palm, so a little more here)
   const ease = (q, sg) => { const tw = wrapAngle(2 * Math.atan2(q.y, q.w)), c = Math.cos(tw / 2), s = -Math.sin(tw / 2), X = c * q.x + s * q.z, Y = c * q.y + s * q.w, Z = c * q.z - s * q.x, W = c * q.w - s * q.y, dx = -2 * (X * Y - W * Z), dy = -(1 - 2 * (X * X + Z * Z)), dz = -2 * (Y * Z + W * X), fl = Math.atan2(dx, -dy), sd = Math.atan2(dz, Math.hypot(dx, dy)), o = (v, m) => { const e = Math.max(0, Math.abs(v) - m); return e * e * 6 + e; }; return o(tw, 1.35) + o(fl, 1.0) + o(sd, 0.6) + 0.12 * (tw * tw * 0.5 + fl * fl + sd * sd); };
@@ -478,7 +484,7 @@ const Human = (() => {
   const reach = Fighter.prototype.reachGrips;
   Fighter.prototype.reachGrips = function () {
     if (!this.skel) return reach.call(this);
-    applySavedPose(this); if (typeof WalkTune !== 'undefined') WalkTune.hold(this);
+    applySavedPose(this); if (typeof WalkTune !== 'undefined') WalkTune.hold(this); if (typeof Inertia !== 'undefined') Inertia.hold(this);
     if (!this.gun && (this.twohand || MELEE[this.wid]) && this.alive) this.turnIn();
     this._shaft = (this._sh3 || (this._sh3 = new THREE.Vector3())).set(0, 0, 1).applyQuaternion(this.hold.quaternion);
     reach.call(this);
