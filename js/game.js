@@ -44,7 +44,7 @@ function hurtShell(src, tgt, amt, o) {
   return false; // (none of the blow's other effects get through)
 }
 G.targets = (f) => G.enemiesOf(f).concat(G.pylons(f)); // everything an attack can hit
-G.shakeAt = (f, amt) => { if (camera && camera.position.distanceTo(f.pos) < 12) G.shake = Math.min(1, G.shake + amt); };
+G.shakeAt = (f, amt) => { if (f && f.act && f.act._st && typeof SkillTune !== 'undefined' && SkillTune.has(f.act._st, 'shakeMul')) amt *= f.act._st.shakeMul / 100; if (camera && camera.position.distanceTo(f.pos) < 12) G.shake = Math.min(1, G.shake + amt); };
 
 G.onAttackStart = (f, act) => {
   for (const e of G.fighters) {
@@ -67,7 +67,7 @@ const whatHit = (src, o) => o.what || (G.curSkill && G.curSkill.id) || ((o.hard 
 const DTYPE = { sns: 'Slash', gsword: 'Slash', hatchet: 'Slash', gaxe: 'Slash', spear: 'Thrust', hammer: 'Crush', musket: 'Thrust', void: 'Void', fire: 'Fire', ice: 'Ice', life: 'Life', burn: 'Fire', bleed: 'Bleed', poison: 'Poison', ballista: 'Thrust',
   sns_0: 'Crush', sns_3: 'Crush', sns_5: 'Thrust', gsword_0: 'Crush', gsword_8: 'Thrust', gsword_9: 'Crush', spear_1: 'Crush', spear_3: 'Crush', spear_6: 'Slash', hatchet_2: 'Thrust', hatchet_5: 'Thrust', hatchet_7: 'Thrust', hatchet_8: 'Thrust', gsword_4: 'Slash', hammer_3: 'Crush', musket_8: 'Crush' }, MAGIC_W = ['fire', 'ice', 'void', 'life'];
 const typeHit = (src, o, what) => { if (DTYPE[what]) return DTYPE[what]; const sk = /^([a-z]+)_\d+$/.exec(what || ''); if (sk && DTYPE[sk[1]]) return DTYPE[sk[1]]; if (!src) return ''; if (src.beast) return 'Slash'; if (o.kind === 'magic' && !MAGIC_W.includes(src.wid)) return DTYPE[Object.keys(src.kit || {}).find(w => MAGIC_W.includes(w))] || ''; if (o.kind === 'ranged' && src.wid !== 'hammer') return DTYPE[src.wid] === 'Slash' ? 'Thrust' : DTYPE[src.wid] || 'Thrust'; const an = o.kind === 'melee' && src.act ? src.act.anim || '' : ''; return /^(thrust|poke|stab|gstab)/.test(an) ? 'Thrust' : /^(bash|shbang|shcharge|shswipe)$/.test(an) ? 'Crush' : DTYPE[src.wid] || ''; };
-G.damage = (src, tgt, amt, o) => { o = o || {}; const was = G.hitSrc, w = G.hitWhat, ty = G.hitType; G.hitSrc = src; G.hitWhat = whatHit(src, o); G.hitType = typeHit(src, o, G.hitWhat); try { return strike(src, tgt, amt, o); } finally { G.hitSrc = was; G.hitWhat = w; G.hitType = ty; } };
+G.damage = (src, tgt, amt, o) => { o = (typeof SkillTune !== 'undefined' ? SkillTune.patchDamage(src, tgt, o || {}) : (o || {})); const was = G.hitSrc, w = G.hitWhat, ty = G.hitType; G.hitSrc = src; G.hitWhat = whatHit(src, o); G.hitType = typeHit(src, o, G.hitWhat); try { return strike(src, tgt, amt, o); } finally { G.hitSrc = was; G.hitWhat = w; G.hitType = ty; } };
 // everything a melee weapon deals: lights, heavies, skills, throws, bleeding (user, 2026-12-30: "nerf melee by like 50% they do insane damage"). Cinderhorn and the ballista are not weapons
 const VOID_CUT = 0.75; // (it dealt 107 a second standing still, the musket 69 from the hip and 107 aimed. user: "even VG does a ton more than musket")
 const MELEE_CUT = 0.65 /* (halved on 2026-12-30, then +30% on 2026-12-31: "give melees 30% damage boost") */, meleeCut = (f, o) => (f.boss || o.what === 'ballista' ? 1 : MELEE_WIDS.has(f.wid) ? MELEE_CUT : f.wid === 'void' ? VOID_CUT : 1), MELEE_WIDS = new Set(['gsword', 'sns', 'hatchet', 'spear', 'gaxe', 'hammer']);
@@ -276,15 +276,21 @@ function headHit(from, p, e) {
 }
 // Does a swing (sector of radius `range`, total angle `arc`) reach this fighter's body?
 G.inSwing = (f, e, range, arc) => {
-  const c = G.capsule(e);
-  const d = d2(f.pos, e.pos);
+  const stC = typeof SkillTune !== 'undefined' ? (SkillTune.forAct(f.act) || SkillTune.active) : null, stK = stC ? (SkillTune.keyOf(f.act) || SkillTune.activeKey) : null;
+  const c = G.capsule(e), o = stC ? SkillTune.shiftLocal(f.pos.clone(), f, stC, stK) : f.pos;
+  const d = d2(o, e.pos);
   range *= MELEE_REACH; // all melee swings and melee abilities reach a bit further
+  if (stC && (stK === 'spear:Rending Flurry' || stK === 'sns:Rimstrike') && SkillTune.has(stC, 'range')) range = SkillTune.m(stC, stK, 'range');
+  if (stC && (stK === 'spear:Spear Rush' || stK === 'spear:Pole Vault' || stK === 'sns:Bulwark Charge' || stK === 'gaxe:Lunging Cleave') && SkillTune.has(stC, 'hitR')) range = SkillTune.m(stC, stK, 'hitR');
+  if (stC && (stK === 'spear:Rending Flurry' || stK === 'sns:Rimstrike') && SkillTune.has(stC, 'arc')) arc = stC.arc;
+  if (stC && (stK === 'spear:Spear Rush' || stK === 'spear:Pole Vault' || stK === 'sns:Bulwark Charge' || stK === 'gaxe:Lunging Cleave') && SkillTune.has(stC, 'hitArc')) arc = stC.hitArc;
+  const bd = stC ? SkillTune.band(stC, stK, 0.1, 2.4) : { lo: 0.1, hi: 2.4 };
   if (d - c.r > range) return false;
   // vertical: a swing sweeps from the shins to above the head
-  if ((c.my1 ?? c.y1) < f.pos.y + 0.1 || c.y0 > f.pos.y + 2.4) return false;
+  if ((c.my1 ?? c.y1) < o.y + bd.lo || c.y0 > o.y + bd.hi) return false;
   if (d < 0.8) return true; // hugging: always hit
   const half = arc * Math.PI / 360 + Math.asin(Math.min(1, c.r / d)); // the body's edge counts, not just its middle
-  return Math.abs(wrapAngle(yawTo(f.pos, e.pos) - f.yaw)) <= half;
+  return Math.abs(wrapAngle(yawTo(o, e.pos) - f.yaw)) <= half;
 };
 // is an enemy pylon standing between f and e? (then the blow hits the pylon, not e)
 G.shielded = (f, e) => {
@@ -292,6 +298,8 @@ G.shielded = (f, e) => {
   return G.pylons(f).some(h => { const a = h.pos.x - f.pos.x, b = h.pos.z - f.pos.z, k = (a * x + b * z) / L; return k > 0 && k < 1 && Math.hypot(a - x * k, b - z * k) < PYLON.r * 0.8 && Math.abs(h.pos.y - f.pos.y) < 2; });
 };
 G.melee = (f, range, arc, dmg, o, onHit) => {
+  const stC = typeof SkillTune !== 'undefined' ? (SkillTune.forAct(f.act) || SkillTune.active) : null, stK = stC ? (SkillTune.keyOf(f.act) || SkillTune.activeKey) : null;
+  if (stC && SkillTune.has(stC, 'dmg')) dmg = stC.dmg;
   let n = 0;
   for (const e of G.targets(f)) {
     if (!e.alive || !G.inSwing(f, e, range, arc)) continue;
@@ -307,11 +315,22 @@ G.melee = (f, range, arc, dmg, o, onHit) => {
   return n;
 };
 G.aoe = (f, p, r, dmg, o) => {
+  const stC = typeof SkillTune !== 'undefined' ? (SkillTune.forAct(f.act) || SkillTune.active) : null, stK = stC ? (SkillTune.keyOf(f.act) || SkillTune.activeKey) : null;
+  let cp = p, bd = { lo: -3, hi: 3 };
+  if (stC && stK !== 'hammer:Fault Line') {
+    if (SkillTune.has(stC, 'r')) r = SkillTune.m(stC, stK, 'r');
+    if (SkillTune.has(stC, 'dmg')) dmg = stC.dmg;
+    if (SkillTune.has(stC, 'knock') && o) o = Object.assign({}, o, { knock: stC.knock });
+    cp = SkillTune.shiftLocal(p.clone(), f, stC, stK);
+    if (SkillTune.has(stC, 'yLow') || SkillTune.has(stC, 'yHigh')) bd = SkillTune.band(stC, stK, -3, 3);
+  }
   let n = 0;
   for (const e of G.targets(f)) {
     if (!e.alive) continue;
-    if (d2(p, e.pos) > r + e.radius || Math.abs(e.pos.y - p.y) > 3) continue;
-    if (!(o && o.through) && !Phys.blast(p, e.pos)) continue; // walls and hills give cover from blasts (through: a skill made to ignore them)
+    if (d2(cp, e.pos) > r + e.radius) continue;
+    if (stC && (SkillTune.has(stC, 'yLow') || SkillTune.has(stC, 'yHigh'))) { const ec = G.capsule(e); if ((ec.my1 ?? ec.y1) < cp.y + bd.lo || ec.y0 > cp.y + bd.hi) continue; }
+    else if (Math.abs(e.pos.y - cp.y) > 3) continue;
+    if (!(o && o.through) && !Phys.blast(cp, e.pos)) continue; // walls and hills give cover from blasts (through: a skill made to ignore them)
     if (G.damage(f, e, dmg, o)) n++;
   }
   return n;
@@ -353,6 +372,16 @@ G.hitscan = (f, dmg, range, o) => {
 };
 
 G.projectile = (f, o) => {
+  const stC = typeof SkillTune !== 'undefined' ? (SkillTune.forAct(f.act) || SkillTune.active) : null, stK = stC ? (SkillTune.keyOf(f.act) || SkillTune.activeKey) : null;
+  if (stC && (stK === 'spear:Hurl Spear' || stK === 'hatchet:Hurl Axe' || stK === 'hatchet:Parting Throw' || stK === 'hatchet:Blight Throw')) {
+    o = { ...o, opts: { ...o.opts } };
+    if (SkillTune.has(stC, 'speed')) o.speed = SkillTune.m(stC, stK, 'speed');
+    if (SkillTune.has(stC, 'radius')) o.radius = SkillTune.m(stC, stK, 'radius');
+    if (SkillTune.has(stC, 'gravity')) o.gravity = stC.gravity;
+    if (SkillTune.has(stC, 'life')) o.life = stC.life;
+    if (SkillTune.has(stC, 'dmg')) o.dmg = stC.dmg;
+    if (SkillTune.has(stC, 'knock')) o.opts.knock = stC.knock;
+  }
   if (basicShot(f)) { const hard = f.act.kind === 'heavy'; o = { ...o, opts: { ...o.opts, basic: true, hard } }; if (o.explode) o.explode = { ...o.explode, opts: { ...o.explode.opts, basic: true, hard } }; }
   const hr = o.from ? null : handRay(f), dir = o.dir ? o.dir.clone() : hr ? hr.dir.clone() : f.aimDir.clone(); if (o.lift) { dir.y += o.lift; dir.normalize(); }
   if (o.yawOff) dir.applyAxisAngle(UP, o.yawOff);
@@ -676,7 +705,7 @@ function botLoadout(used) {
 // Takes something out of the world and gives its shapes back to the graphics card (every match used to leave its fighters behind in memory).
 // A shape that others still use is simply sent to the card again when it is next drawn.
 function dropMesh(m) { if (!m) return; scene.remove(m); m.traverse(o => { if (o.geometry && !o.geometry.userData.keep) o.geometry.dispose(); if (o.skeleton) o.skeleton.dispose(); }); }
-function dropFighter(f) { f.dropped = true; dropMesh(f.group); if (f.trail) dropMesh(f.trail.mesh); dropMesh(f.hbox); }
+function dropFighter(f) { f.dropped = true; if (typeof BloodEyes !== 'undefined') BloodEyes.drop(f); dropMesh(f.group); if (f.trail) dropMesh(f.trail.mesh); dropMesh(f.hbox); }
 function clearArena() {
   for (const p of G.projectiles) dropMesh(p.mesh);
   for (const h of G.hazards) dropMesh(h.mesh);

@@ -61,6 +61,6 @@ Object.assign(Samples.sets, { y_gsword: 5, y_gswordH: 4, y_gaxe: 5, y_gaxeH: 4, 
     if (isNew) { q.k8 = key; q.w8 = q.e8 = false; const gun = w === 'musket' && a.kind !== 'ability'; if (!gun && a.kind !== 'heavy') say((a.kind === 'ability' ? 'wuH_' : 'wu_') + w, own); q.g8 = gun; }
     const sg = swingSeg(a, 0), hit = sg ? sg.at : 0.2;
     if (WHIP[w] && !q.w8 && !f.has('voidblade') && a.anim !== 'flames' && a.t >= Math.max(0, hit - 0.09)) { q.w8 = true; if (a.t < hit + 0.1) say((a.kind === 'light' ? 'whip_' : 'whipH_') + w, own); }
-    if (!q.e8 && !q.g8 && a.t >= Math.min(a.dur * 0.9, Math.max(hit + 0.2, a.dur * 0.72))) { q.e8 = true; say('end_' + w, own); }
+    if (!q.e8 && !q.g8 && a.t >= Math.min(a.dur * 0.9, a.anim === 'bey' ? 99 : Math.max(hit + 0.2, a.dur * 0.72))) { q.e8 = true; say('end_' + w, own); }
   };
 }

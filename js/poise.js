@@ -100,7 +100,7 @@ function showRage(f, dt) {
 }
 Fighter.prototype.showGrit = function (dt) {
   this.showShield(dt); Guard.fx(this, dt); this.showWhirl(dt); this.showIceBlock(dt);
-  if (!this.gritU) return; showRage(this, dt); const on = this.alive && this.hasGrit(), a = this.act;
+  if (!this.gritU) return; showRage(this, dt); if (typeof BloodEyes !== 'undefined') BloodEyes.step(this, dt); const on = this.alive && this.hasGrit(), a = this.act;
   this.gritK += ((on ? 1 : 0) - this.gritK) * (1 - Math.exp(-dt * (on ? 24 : 30))); this.gritPulse = on ? Math.max(0, this.gritPulse - dt * 3.2) : 0;
   const k = this.gritK + this.gritPulse * 0.7; this.gritU.uGrit.value = k < 0.02 ? 0 : k * (this.has('vanish') ? 0.1 : 1); this.gritU.uGT.value = G.time % 1000;
   // the bubble: only during a grit attack (charging it, a heavy, a skill), gone the moment its grit ends; grit from a buff shows on the armor alone

@@ -51,13 +51,14 @@ function abNova(f, o) {
 }
 // The second half of Low Spin: the spear goes down into whoever lies in front (up to about 3 m)
 function groundStab(f, still) { // (still: without the step forward)
-  const sk = f.act && f.act.sk;
-  f.startAct({ kind: 'ability', grit: true, dur: 0.56, anim: 'gstab', still, moveMul: still ? 0 : 0.15, lockFace: true, range: 3.4, dash: still ? undefined : { dist: 0.7, from: 0, to: 0.2 }, snds: [swingSnd(0.22, 'stab', 1)], events: [{ at: 0.22, fn: () => {
-    const p = ahead(f, 1.7);
-    G.fx.ring(p, 1, 0xffe0a0); G.fx.dust(p); G.fx.burst(new V3(p.x, p.y + 0.25, p.z), 0xd8c8a8, 9, 4); Sfx3(f, 'slam', 0.7); G.shakeAt(f, 0.18);
-    G.aoe(f, p, 1, 130, { kind: 'melee', heavy: true });
+  const sk = f.act && f.act.sk, K = 'spear:Low Spin', c = typeof SkillTune !== 'undefined' ? SkillTune.rawCfg(K) : null, far = c && c.stabFar != null ? SkillTune.m(c, K, 'stabFar') : 2.4, R = c && c.stabR != null ? SkillTune.m(c, K, 'stabR') : 1.1, dmg = c && c.stabDmg != null ? c.stabDmg : 130;
+  f.startAct({ kind: 'ability', grit: true, dur: 0.56, anim: 'gstab', still, moveMul: still ? 0 : 0.15, lockFace: true, range: 3.4, guide: { to: 0.2 }, dash: still ? undefined : { dist: 0.7, from: 0, to: 0.2 }, snds: [swingSnd(0.22, 'stab', 1)], events: [{ at: 0.22, fn: () => {
+    // (it goes down where the camera looks, as far as the spear reaches: user, 2027-01-01)
+    const own = f.isPlayer || f.human, d = own && f.aimPoint ? Math.hypot(f.aimPoint.x - f.pos.x, f.aimPoint.z - f.pos.z) : 1.7, p = ahead(f, clamp(d, 1, far));
+    G.fx.ring(p, R, 0xffe0a0); G.fx.dust(p); G.fx.burst(new V3(p.x, p.y + 0.25, p.z), 0xd8c8a8, 9, 4); Sfx3(f, 'slam', 0.7); G.shakeAt(f, 0.18);
+    G.aoe(f, p, R, dmg, { kind: 'melee', heavy: true });
   } }] });
-  if (f.act) f.act.sk = sk;
+  if (f.act) { f.act.sk = sk; f.act._st = {}; f.act._stKey = K; if (c && c.speedMul) f.act.slow *= c.speedMul / 100; } // (the size of the sweep is not the size of the stab)
 }
 const cleanse = (f, list) => { for (const k of list || ['burn', 'bleed', 'poison', 'slow', 'root', 'rend']) delete f.st[k]; };
 

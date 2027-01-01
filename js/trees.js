@@ -51,6 +51,8 @@ const extend = (e, by) => { for (const k of DEBUFFS) { const s = e.st[k]; if (s 
 const pushFrom = (p, e, n) => { if (e.stands()) return; const d = new V3(e.pos.x - p.x, 0, e.pos.z - p.z); if (d.lengthSq() > 1e-3) e.knock.addScaledVector(d.normalize(), n * 3); };
 
 // Earthroar: the sword goes down into the stone (PLANT.stab), the floor cracks at once, and the crater bursts about a second after that (PLANT.burst; half a second later than before: user, 2026-12-25)
+// The first stab of Steadfast Lunge holds whoever it finds until the slash that follows has landed, and a good moment longer (user, 2027-01-01: "to basically guarantee they get hit by the next slash")
+const lungeHold = (f) => { const c = typeof SkillTune !== 'undefined' ? SkillTune.rawCfg('gsword:Impale') : null, t1 = c && c.hitAt != null ? c.hitAt : 0.18, t2 = c && c.hit2 != null ? c.hit2 : 0.47, sp = (c && c.speedMul ? c.speedMul : 100) / 100; return Math.max(0.1, t2 - t1) * PACE.ability / (slowOf(f.wid, 'ability') * sp) + 0.45; };
 const PLANT = { stab: 0.19, burst: 0.8125, dur: 1.1725 };
 function plantSword(f, o) {
   const real = (t) => t * PACE.ability / slowOf(f.wid, 'ability'), at = f.pos.clone();
@@ -69,17 +71,22 @@ const NEW = {
       follow: { node: 'gs_sky', name: 'Skyfall', icon: '🌠', click: true, win: 1.3, max: 4, use: (f) => { f.vy = 6; abSwing(f, { anim: 'chop', wind: 0.24, dur: 0.6, range: 3.3, arc: 100, lunge: 2, dmg: 170, grit: true, sound: 'slam', opts: { heavy: true } }); } } },
     { name: 'Reaping Dash', cd: 16, icon: '🌀', desc: 'Dash 7 m through enemies as a spinning blade you can steer a little. Anyone the blade touches, from the first moment to the last, takes the full 220 damage once and is slowed by 30% for 3 s.', ai: { min: 2, max: 7 },
       use: (f) => {
-        const seen = new Set();
-        f.startAct({ kind: 'ability', grit: true, dur: DASH_SPIN.to, anim: 'dashspin', moveMul: 0, lockFace: true, range: 8, dash: { dist: 7, from: 0, to: 0.42 }, steer: 0.55, tail: { from: 0.42, mul: 0.8 }, // (bends slightly with the movement keys; once the rush is over you walk on while the blade still turns)
-          update() { if (f.act.t > DASH_SPIN.to) return; for (const e of G.targets(f)) if (e.alive && !seen.has(e) && d2(e.pos, f.pos) < DASH_SPIN.r + e.radius && Math.abs(e.pos.y - f.pos.y) < 2 && Phys.los(f.pos, e.pos)) { seen.add(e); G.damage(f, e, 220, { kind: 'melee', slow: { mul: 0.7, t: 3 } }); if (!f.act) return; } },
+        const seen = new Set(), stC = typeof SkillTune !== 'undefined' ? SkillTune.rawCfg('gsword:Reaping Dash') : null;
+        const dR = stC && SkillTune.has(stC, 'r') ? SkillTune.m(stC, 'gsword:Reaping Dash', 'r') : DASH_SPIN.r;
+        const dDist = stC && SkillTune.has(stC, 'dist') ? SkillTune.m(stC, 'gsword:Reaping Dash', 'dist') : 7;
+        const dTo = stC && SkillTune.has(stC, 'dashTo') ? stC.dashTo : 0.42;
+        const dDmg = stC && SkillTune.has(stC, 'dmg') ? stC.dmg : 220;
+        const bd = stC ? SkillTune.band(stC, 'gsword:Reaping Dash', -2, 2) : { lo: -2, hi: 2 };
+        f.startAct({ kind: 'ability', grit: true, dur: DASH_SPIN.to, anim: 'dashspin', moveMul: 0, lockFace: true, range: dDist + 1, dash: { dist: dDist, from: 0, to: dTo }, steer: 0.55, tail: { from: dTo, mul: 0.8 }, // (bends slightly with the movement keys; once the rush is over you walk on while the blade still turns)
+          update() { if (f.act.t > (stC && stC.dur || DASH_SPIN.to)) return; const o = stC ? SkillTune.shiftLocal(f.pos.clone(), f, stC, 'gsword:Reaping Dash') : f.pos; for (const e of G.targets(f)) if (e.alive && !seen.has(e) && d2(e.pos, o) < dR + e.radius && e.pos.y >= o.y + Math.min(-2, bd.lo) && e.pos.y <= o.y + Math.max(2, bd.hi) && Phys.los(f.pos, e.pos)) { seen.add(e); G.damage(f, e, dDmg, { kind: 'melee', slow: { mul: 0.7, t: 3 } }); if (!f.act) return; } },
           events: [{ at: 0.02, fn: () => Sfx3(f, 'heavySwing', 1.1) }, { at: DASH_SPIN.stop, fn: () => { Sfx3(f, 'slam', 0.55); G.shakeAt(f, 0.3); } }] }); // (what it looks like: E.dashStorm in blade.js, every screen draws its own)
         Sfx3(f, 'charge'); return true;
       } },
     { name: 'Impale', cd: 14, icon: '📍', desc: 'Lunge 2.8 m with the point first and stagger whoever it finds, then a wide swipe across everything in front of you (160 degrees). Both follow the camera. Each hit returns 15 stamina.', ai: { min: 0, max: 4.6 },
-      use: (f) => abSwing(f, { anim: 'lungeswipe', hits: [0.18, 0.47], dur: 0.76, range: 3.4, arc: [40, 104], lunge: 2.8, dmg: [60, 130], grit: true, follow: {}, sound: ['stab', 'heavySwing'], opts: (i) => (i ? { heavy: true } : { stagger: true, sure: 0.5 }),
+      use: (f) => abSwing(f, { anim: 'lungeswipe', hits: [0.18, 0.47], dur: 0.76, range: 3.4, arc: [40, 104], lunge: 2.8, dmg: [60, 130], grit: true, follow: {}, sound: ['stab', 'heavySwing'], opts: (i) => (i ? { heavy: true } : { stagger: true, sure: lungeHold(f), slow: { mul: 0.35, t: lungeHold(f) - 0.3 } }),
         onHit: () => stamina(f, 15) }) },
     { name: 'Earthroar', cd: 16, icon: '🦁', desc: 'Plant the sword in the ground: the floor breaks open 4 m around you, and one second later the crater bursts and staggers everyone still in it. You stand firm and take 60% less damage until it does. Pushes enemies away, or pulls them in while you are in Fury.', ai: { min: 0, max: 3.8 },
-      use: (f) => plantSword(f, { r: 4, dmg: 130, opts: { stagger: true }, after: () => { for (const e of G.enemiesOf(f)) if (d2(e.pos, f.pos) < 4.4 && Phys.los(f.pos, e.pos)) pushFrom(f.pos, e, f.has('fury') ? -2.4 : 2.4); } }) }
+      use: (f) => { const stC = typeof SkillTune !== 'undefined' ? SkillTune.rawCfg('gsword:Earthroar') : null, rr = stC && SkillTune.has(stC, 'r') ? SkillTune.m(stC, 'gsword:Earthroar', 'r') : 4, pf = stC && SkillTune.has(stC, 'push') ? stC.push : 2.4, dm = stC && SkillTune.has(stC, 'dmg') ? stC.dmg : 130; return plantSword(f, { r: rr, dmg: dm, opts: { stagger: true }, after: () => { for (const e of G.enemiesOf(f)) if (d2(e.pos, f.pos) < rr + 0.4 && Phys.los(f.pos, e.pos)) pushFrom(f.pos, e, f.has('fury') ? -pf : pf); } }); } }
   ],
   hatchet: [
     { name: 'Blight Throw', cd: 14, icon: '☣️', desc: 'A small leap forward and a fouled axe out of the air: healing on the target is cut by 40% and its damage by 10% for 7 s.', ai: { min: 3, max: 18 },
@@ -120,8 +127,10 @@ const NEW = {
     { name: 'Fault Line', cd: 16, icon: '⛰️', desc: 'Hit the ground and it goes off three times in wide circles, 2, 7 and 11 m out, each one bigger (3.8, 4.4 and 5.2 m to every side). They run under walls. Enemies hit are staggered and deal 10% less damage for 5 s.', ai: { min: 1, max: 13 },
       use: (f) => {
         f.startAct({ kind: 'ability', grit: true, dur: 0.82, anim: 'chop', moveMul: 0.1, lockFace: true, range: 13, guide: { to: 0.36 }, snds: [swingSnd(0.4, 'heavySwing')], events: [{ at: 0.4, fn: () => {
+          const stC = typeof SkillTune !== 'undefined' ? SkillTune.rawCfg('hammer:Fault Line') : null, gap = stC && SkillTune.has(stC, 'gap') ? stC.gap : 0.34;
+          const blasts = stC ? [1, 2, 3].map((k, i) => [SkillTune.has(stC, 'f' + k) ? SkillTune.m(stC, 'hammer:Fault Line', 'f' + k) : RUIN[i][0], SkillTune.has(stC, 'r' + k) ? SkillTune.m(stC, 'hammer:Fault Line', 'r' + k) : RUIN[i][1], stC.dmg ?? RUIN[i][2]]) : RUIN;
           const from = f.pos.clone(), d = fwd(f.yaw), seen = new Set(), sk = G.curSkill;
-          for (const [i, [far, r, dmg]] of RUIN.entries()) G.later(i * 0.34, () => {
+          for (const [i, [far, r, dmg]] of blasts.entries()) G.later(i * gap, () => {
             const p = from.clone().addScaledVector(d, far); p.y = groundH(p.x, p.z); if (Math.hypot(p.x, p.z) > ARENA_R || Phys.inside(p.x, p.z, p.y + 0.5, 0)) return; // (under a wall: it comes up again behind it)
             const was = G.curSkill; G.curSkill = sk; G.fx.quake(p, r); G.fx.rocks(p, 0.95 + i * 0.3); for (let k = 0; k < 4; k++) { const a = i + k / 4 * TAU, q = new V3(p.x + Math.cos(a) * r * 0.6, p.y, p.z + Math.sin(a) * r * 0.6); q.y = groundH(q.x, q.z); G.fx.rocks(q, 0.45 + i * 0.1); } Sfx3At(p, 'sk_hmBoom' + i); G.shakeAt(f, 0.4);
             for (const e of G.targets(f)) if (!seen.has(e) && d2(e.pos, p) < r + e.radius && Math.abs(e.pos.y - p.y) < 2.2) { seen.add(e); G.damage(f, e, dmg, { kind: 'melee', stagger: true, weaken: 5 }); }
@@ -516,7 +525,7 @@ const WORK_NAMES = {
   'Rift Blade': 'Void Edge', 'Rift Ground': 'Oblivion Ground', 'Rift Scream': 'Petrifying Howl', 'Withering Orb': 'Orb of Rot', 'Siphon Tether': 'Tether Drain', 'Open Wound': 'Rupturing Bolt',
   'Flame Geyser': 'Fire Pillar', 'Falling Embers': 'Meteor Rain', 'Cinder Comet': 'Great Fireball', 'Combustion Wave': 'Incinerating Wave', 'Ember Dash': 'Burning Dash',
   'Rime Path': 'Ice Spike Path', 'Blizzard Field': 'Ice Blizzard', 'Shard Volley': 'Ice Shard Volley', 'Frost Totem': 'Ice Totem', 'Frozen Shell': 'Ice Tomb', 'Hoarfrost Burst': 'Wind Chill Burst',
-  'Lunging Cleave': 'Reckless Charge', 'Twin Spin': 'Reaper Whirl', "Executioner's Chop": 'Execution Chop', 'Reaping Hook': 'Reaping Pull', 'Vortex': 'Gravity Pit', 'Undertow': 'Maelstrom Pull',
+  'Lunging Cleave': 'Reckless Charge', 'Twin Spin': 'Reaper Whirl', "Executioner's Chop": 'Execution Chop', 'Reaping Hook': 'Reaping Pull', 'Vortex': 'Blackhole Pit', 'Undertow': 'Maelstrom Pull',
   'Sunder': 'Armor Crusher', 'Gavel Fall': 'Great Gavel', 'Rampage': 'Wrecking Slam', 'Earthshaker': 'Shockwave Slam', 'Whirlwind Smash': 'Clear the Way', 'Fault Line': 'Path of Ruin'
 };
 {

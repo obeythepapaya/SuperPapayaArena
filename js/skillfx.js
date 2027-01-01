@@ -13,7 +13,7 @@ const SKILLFX = {
   gsword_1: { col: 0x5ab4ff, map: { ironwill: 'sk_guard', heavySwing: 'sk_counter' } },
   gsword_8: { col: 0xff6a5a, hit: true, map: { stab: 'sk_impale' } },
   gsword_9: { col: 0xffd36b, small: true, cue: 'sk_roarUp', map: { slam: 'sk_earth' } },
-  hatchet_0: { col: 0xff4030, small: true, flo: ['roar', 0.9], map: { ironwill: 'sk_blood' } },
+  hatchet_0: { col: 0xff4030, small: true, flo: ['rage', 1.15], map: { ironwill: 'sk_blood' } },
   hatchet_1: { col: 0xff8a4a, hit: true, cue: 'sk_pounce' },
   hatchet_3: { col: 0xffb070, hit: true, map: { dagger: 'sk_whirl' } },
   hatchet_2: { col: 0xffc048, small: true, pose: 'thHurl', map: { javelin: 'sk_axe' } },
@@ -78,7 +78,7 @@ function skillTell(f, ab, second) {
   const k = s.hit || s.small ? 0.42 : 1; if (s.hit && f.act) f.act.glow = s.col;
   if (second) { G.fx.tell(f, '', 0.25, s.col, k); return; } // (the second press has its own swing and sound; the color says which skill it belongs to)
   if (s.pose && f.act) f.act.anim = s.pose;
-  if (s.cue) Sfx3(f, s.cue);
+  if (s.cue) Sfx3(f, s.cue); if (ab.key === 'Lunging Cleave') { Sfx3(f, 'sk_scrape', 0.9); G.later(0.22, () => { if (f.act && f.act.anim === 'axdrag') Sfx3(f, 'sk_scrape', 0.8); }); } // (the axe over the stone)
   if (f.act && TOSS[f.act.anim]) return; // (you see the thing in the hand: no flash on the gun)
   G.fx.tell(f, s.flo ? s.flo[0] : '', s.flo ? s.flo[1] * 1.25 : 0.35, s.col, k);
 }

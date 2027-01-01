@@ -18,6 +18,8 @@ const SWINGS = {
     f: [-0.24, 1.62, 0.05, -0.2, 2.58, 0, -0.4, -0.02] }, // (f = the finish: its own weight carries the blade on over the shoulder, from where Skyfall comes down)
   // a diagonal blow with both hands: from high over the right shoulder down to the left knee
   cleave: { w: [-0.3, 1.76, 0, -0.9, 1.75, 0, -0.55, -0.12], s: [[-0.24, 1.72, 0.28, -0.6, 0.95, 0, -0.3, 0.06], [-0.1, 1.36, 0.48, 0, 0.05, 0, 0.08, 0.22], [0.1, 1.08, 0.42, 0.7, -0.5, 0, 0.45, 0.32], [0.16, 1.0, 0.28, 1.15, -0.62, 0, 0.6, 0.34]] },
+  // the great axe after Reckless Charge: dragged along behind on the right, then ripped up through the front to high on the left (user, 2027-01-01)
+  haul: { w: [-0.42, 0.94, -0.04, -2.45, -0.34, 0, -1.05, 0.30], s: [[-0.32, 0.92, 0.32, -1.25, -0.42, 0, -0.55, 0.28], [-0.07, 1.14, 0.52, 0, 0.02, 0, 0.1, 0.15], [0.16, 1.48, 0.40, 1.0, 0.62, 0, 0.62, 0], [0.24, 1.70, 0.16, 1.7, 1.15, 0, 0.92, -0.10]] },
   // the greatsword's three light attacks, with the whole body (user, 2026-12-27; bodyswing.js): from high behind the right shoulder through to low on the left; back up from there to the right; and straight down from overhead
   gsA: { w: [-0.36, 1.42, -0.04, -2.2, 0.62, 0, -1.3, -0.02], s: [[-0.3, 1.34, 0.34, -1.1, 0.25, 0, -0.6, 0.1], [-0.04, 1.18, 0.48, 0, -0.04, 0, 0.15, 0.2], [0.22, 1.06, 0.42, 1.1, -0.2, 0, 0.75, 0.26], [0.36, 1.04, 0.24, 1.95, -0.16, 0, 1.1, 0.24]] },
   gsB: { w: [0.3, 1.06, 0.16, 2.1, -0.12, 0, 1.15, 0.22], s: [[0.14, 1.1, 0.4, 1.05, -0.08, 0, 0.55, 0.2], [-0.08, 1.24, 0.48, 0, 0.02, 0, -0.1, 0.13], [-0.28, 1.38, 0.34, -1.1, 0.18, 0, -0.75, 0.05], [-0.36, 1.48, 0.06, -1.95, 0.4, 0, -1.15, -0.03]] },
@@ -52,7 +54,7 @@ const SWINGS = {
 // sword and shield: the hatchet's first two cuts and its overhead one, under a body of their own (the shield stays in front; bodyswing.js)
 { const up = (n, a, b) => { const K = SWINGS[n], s = K.s.map(q => q.slice()); s[2][4] = a; s[3][4] = b; s[2][1] += 0.05; s[3][1] += 0.08; return { w: K.w, s }; }; SWINGS.snA = up('haA', -0.24, -0.2); SWINGS.snB = SWINGS.haB; SWINGS.axC = { w: [-0.12, 1.82, -0.04, -0.14, 2.3, 0, -0.5, -0.2], s: [[-0.11, 1.86, 0.26, -0.1, 1.42, 0, -0.22, -0.02], [-0.07, 1.5, 0.52, 0, 0.36, 0, 0.08, 0.22], [-0.04, 1.2, 0.52, 0.04, -0.3, 0, 0.24, 0.34], [-0.02, 1.12, 0.46, 0.06, -0.44, 0, 0.28, 0.37]] }; SWINGS.hmA = SWINGS.axA; SWINGS.hmB = SWINGS.gsC; SWINGS.snC = up('haD', -0.36, -0.5); } // (a sword is longer: it ends higher, or its point drags through the floor)
 const SWING_ALT = { sweep: 'sweep2', sweep2: 'sweep', slash: 'slash2', slash2: 'slash', stabR: 'stabL', stabL: 'stabR' };
-const SWING_MULTI_SKIP = ['spin', 'shoot', 'cast', 'throw', 'dash', 'roll', 'wheel', 'lowspin', 'axSpin', 'dashspin', 'plant'];
+const SWING_MULTI_SKIP = ['spin', 'shoot', 'cast', 'throw', 'dash', 'roll', 'wheel', 'lowspin', 'axSpin', 'bey', 'dashspin', 'plant'];
 // How far from the middle of the body the end of the swing reaches (m): 10 to 20 cm past the metal as it is drawn (measured, dev/reach.js; user, 2026-12-25: hits have to fit the size of the weapon), and the trail is drawn to it.
 // Every skill that strikes with the blade itself reaches exactly as far (addSweeps, bladeR). Changing WEAPON_SIZE means measuring these again.
 // two = both hands on it. top = seconds from the start of a heavy until the weapon is at its highest. rest = how it is held between attacks. charge = the swing a charged heavy starts from.
@@ -125,6 +127,8 @@ function swingPose(name, t, at, dur, from, rest, out, hard, cut) {
   let k = clamp((t - s1) / Math.max(0.05, dur - s1), 0, 1); const hang = hard ? 0.42 : cut ? 0.36 : 0.25; k = clamp((k - hang) / (1 - hang), 0, 1); // hangs in the follow-through a moment
   return poseMix(SWINGS[name].s[3], rest, k * k * (3 - 2 * k), out);
 }
+// Reaper Whirl: how many turns in how many real seconds (the spin speed of the tuner counts: 100% = 1.5 a second)
+const BEY = { turns(s) { const c = typeof SkillTune !== 'undefined' ? SkillTune.rawCfg('gaxe:Twin Spin') : null; return Math.max(1, Math.round(s * 1.5 * (c && c.speedMul ? c.speedMul : 100) / 100)); } };
 // The Guard Spin: the body turns once all the way round while the blade itself sweeps from right to left, so its point travels more than a full circle.
 // One clock (act.t) for the body, the blade, the blue streak behind it and who is hit when.
 const DASH_SPIN = { to: 0.62, r: 2.3, turns: 1, stop: 0.52 }, dashTurn = (t) => { const x = clamp(t / DASH_SPIN.stop, 0, 1), k = 0.05; return (x - k * (1 - Math.exp(-x / k))) / (1 - k * (1 - Math.exp(-1 / k))) * DASH_SPIN.turns; }; // (dashTurn: ONE turn from the moment the key is pressed, no wind-up ("it should be fluently done when pressed"), swinging a little past the front before it stands. user, 2026-12-29: "make it look bad ass during animation", then "just spin once, the 2 spins is to much. Could be a little more than 1 spin")
@@ -162,11 +166,11 @@ function segToAxis(a, b, x, z, y0, y1, at) {
 const _ba = new THREE.Vector3(), _bb = new THREE.Vector3(), _bc = new THREE.Vector3();
 // Slight melee tracking: while a blow winds up and lands it bends a little after the enemy in front of it, so someone who only steps to the side is still hit.
 // A roll, a wall, turning the camera away or simply being too far round the side shakes it off. (rate = how fast it can turn, radians a second; max = how far in all)
-const TRACK = { rate: 2, max: 0.42, cone: 0.7, far: 1.4, skill: 0.75, bot: 0.5 }, NO_TRACK = new Set(['spin', 'gspin', 'dashspin', 'axSpin', 'lowspin', 'wheel', 'roll', 'plant']);
+const TRACK = { rate: 2, max: 0.42, cone: 0.7, far: 1.4, skill: 0.75, bot: 0.5 }, NO_TRACK = new Set(['spin', 'gspin', 'dashspin', 'axSpin', 'bey', 'lowspin', 'wheel', 'roll', 'plant']), TRACK_OF = { hammer: { rate: 5, max: 1.15, cone: 1.25, far: 3.6 } }; // (the war hammer is the slowest: it follows the most, in every blow. user, 2027-01-01: "should have the most generous of tracking of weapons as its slow")
 function trackAct(f, a) {
   if (!['light', 'heavy', 'ability'].includes(a.kind) || !a.lockFace || a.guide || a.steer || !(a.range < 5) || !a.events.length || isThrow(a.anim) || NO_TRACK.has(a.anim) || (a.dash && a.dash.dirVec)) return;
   if (!STEEL.has(f.wid) && !f.has('voidblade')) return;
-  a.track = { to: Math.max(...a.events.map(e => e.at)), sum: 0, e: null };
+  a.track = Object.assign({ to: Math.max(...a.events.map(e => e.at)), sum: 0, e: null }, TRACK_OF[f.wid]);
 }
 // A leap that goes after somebody (Skewer Rush and Pole Vault; user, 2026-12-27: "spear needs a little help with tracking"): it bends after an enemy who steps aside, and a leap of measured length (reach: how far at most)
 // also lands where they are by then, not where they stood. A roll, or being out of the way from the start, still shakes it off.
@@ -175,7 +179,7 @@ function trackStep(f, a, dt) {
   const T = a.track; if (!T || a.t > T.to || f.has('stun')) return; const own = f.isPlayer || f.human, look = own ? f.aimYaw ?? f.faceYaw : f.yaw;
   const fits = (e) => e.alive && !e.pylon && !e.has('vanish') && !(e.act && e.act.kind === 'dodge') && d2(f.pos, e.pos) < (T.far || (MELEE[f.wid] ? MELEE[f.wid].reach + 0.45 : a.range * MELEE_REACH) + TRACK.far) && Math.abs(wrapAngle(yawTo(f.pos, e.pos) - look)) < (T.cone || TRACK.cone);
   if (T.e && !fits(T.e)) { T.to = -1; return; } // (shaken off: this blow goes straight on)
-  if (!T.e) { let b = TRACK.cone; for (const e of G.targets(f)) { if (!fits(e)) continue; const w = Math.abs(wrapAngle(yawTo(f.pos, e.pos) - f.yaw)); if (w < b && Phys.los(f.pos, e.pos)) { b = w; T.e = e; } } if (!T.e) return; }
+  if (!T.e) { let b = T.cone || TRACK.cone; for (const e of G.targets(f)) { if (!fits(e)) continue; const w = Math.abs(wrapAngle(yawTo(f.pos, e.pos) - f.yaw)); if (w < b && Phys.los(f.pos, e.pos)) { b = w; T.e = e; } } if (!T.e) return; }
   if (T.reach && a.dash && !a.dash.stopped && a.t < a.dash.to - 0.02) a.dash.speed = clamp((d2(f.pos, T.e.pos) - 0.9) / (a.dash.to - Math.max(a.t, a.dash.from)), 1, T.reach / (a.dash.to - a.dash.from));
   if (d2(f.pos, T.e.pos) < 0.5) return; const r = (T.rate || TRACK.rate * (a.kind === 'ability' ? TRACK.skill : 1)) * (own ? 1 : TRACK.bot) * dt, most = T.max || TRACK.max;
   const w = clamp(clamp(wrapAngle(yawTo(f.pos, T.e.pos) - f.yaw), -r, r), -most - T.sum, most - T.sum); if (!w) return;
@@ -200,13 +204,15 @@ function sweepOne(f, a, sw, t0, t1) {
   if (sw.off) { t0 -= sw.off; t1 -= sw.off; }
   const [s0, s1] = swingWindow(sw.at, sw.cut), from = Math.max(t0, s0), to = Math.min(t1, s1);
   if (to < from || t0 > s1 || t1 < s0) return;
-  const n = Math.max(1, Math.ceil((to - from) / 0.004)), reach = sw.reach || MELEE[widM(f)].reach;
-  const pad = name === 'sweep' || name === 'sweep2' || name === 'gsA' || name === 'gsB' || name === 'slash' || name === 'slash2' || name === 'haA' || name === 'haB' || name === 'haC' || name === 'snA' || name === 'snB' || name === 'axA' || name === 'axB' || name === 'hmA' ? 0.08 : 0.15; // narrow moves get a bit more
-  const near = G.targets(f).filter(e => !sw.hit.has(e) && d2(e.pos, f.pos) < reach + 1.6);
+  const stC = typeof SkillTune !== 'undefined' ? SkillTune.forAct(a) : null, stK = stC ? SkillTune.keyOf(a) : null;
+  const n = Math.max(1, Math.ceil((to - from) / 0.004)), reach = stC && SkillTune.has(stC, 'reach') ? SkillTune.m(stC, stK, 'reach') : (sw.reach || MELEE[widM(f)].reach);
+  const pad = stC && SkillTune.has(stC, 'pad') ? SkillTune.m(stC, stK, 'pad') : (name === 'sweep' || name === 'sweep2' || name === 'gsA' || name === 'gsB' || name === 'slash' || name === 'slash2' || name === 'haA' || name === 'haB' || name === 'haC' || name === 'snA' || name === 'snB' || name === 'axA' || name === 'axB' || name === 'hmA' ? 0.08 : 0.15); // narrow moves get a bit more
+  const near = G.targets(f).filter(e => !sw.hit.has(e) && d2(e.pos, f.pos) < reach + 2.4);
   for (let i = 0; i <= n && near.length; i++) {
     const t = from + (to - from) * i / n, k = t1 > t0 ? clamp((t - t0) / (t1 - t0), 0, 1) : 1;
     strikePose(name, (t - s0) / (s1 - s0), _sp); slopeTilt(_sp, f, reach);
     bladeLine(_sp, lerp(f.prevPos.x, f.pos.x, k), f.pos.y, lerp(f.prevPos.z, f.pos.z, k), f.yaw, reach, _ba, _bb);
+    if (stC) { SkillTune.shiftLocal(_ba, f, stC, stK); SkillTune.shiftLocal(_bb, f, stC, stK); }
     for (let j = near.length - 1; j >= 0; j--) {
       const e = near[j], c = G.capsule(e);
       let gap = G.bladeGap(_ba, _bb, c, _bc) - pad;
@@ -221,7 +227,7 @@ function sweepOne(f, a, sw, t0, t1) {
         G.fx.burst(spot, blocked ? 0xfff2c0 : 0xff7060, a.kind === 'heavy' ? 10 : 6, a.kind === 'heavy' ? 4.5 : 3);
         const big = a.kind === 'heavy' || (a.kind === 'ability' && !blocked && (sw.dmg >= 120 || !!(sw.opts && (sw.opts.heavy || sw.opts.launch)))); if (a.glow && !blocked) G.fx.hitStar(spot, a.glow, big ? 1.3 : 0.85);
         if (sw.onHit) sw.onHit(e);
-        f._bite = Math.max(f._bite || 0, big ? 0.07 : 0.03); // the blade bites for an instant: it stops where it is, then goes on (it used to be put back in time: 2 m in one picture)
+        f._bite = Math.max(f._bite || 0, stC && SkillTune.has(stC, 'hitStop') ? stC.hitStop : (big ? 0.07 : 0.03)); // the blade bites for an instant: it stops where it is, then goes on (it used to be put back in time: 2 m in one picture)
       }
       if (f.act !== a) return; // countered
     }
@@ -239,7 +245,7 @@ function edgeOf(name) {
 }
 function turnEdge(f, dt) {
   if (f.wid === 'gsword') { const k = f.act && f.act.kind !== 'swap' && f.act.kind !== 'drink', e = f.edge.rotation, to = k || f.blocking ? 0 : Math.PI / 2; e.z += (to - e.z) * (1 - Math.exp(-dt * (k ? 40 : 14))); return; } // (carried, the greatsword is turned a quarter round its own length, hands and pose stay: user, 2026-12-31, "need to be twisted like 90 degrees. i think i forgot that in my set up". For blows and blocks it lies as it always did)
-  const a = f.act, spin = a && ['spin', 'dashspin', 'axSpin', 'gspin'].includes(a.anim), n = !a || !f.edge ? null : spin ? 'sweep' : swingName(widM(f), swingSeg(a, a.t).anim);
+  const a = f.act, spin = a && ['spin', 'dashspin', 'axSpin', 'bey', 'gspin'].includes(a.anim), n = !a || !f.edge ? null : spin ? 'sweep' : swingName(widM(f), swingSeg(a, a.t).anim);
   const to = n && a.kind !== 'swap' ? edgeOf(n) : Math.PI, e = f.edge.rotation; e.z = wrapAngle(e.z + wrapAngle(to - e.z) * (1 - Math.exp(-dt * (n ? 40 : 14)))); // (at rest the edge looks forward)
 }
 

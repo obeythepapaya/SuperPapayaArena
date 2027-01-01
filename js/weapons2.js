@@ -32,26 +32,44 @@ function chargeAct(f, o) {
 function guardSpin(f) {
   const sk = G.curSkill || (f.act && f.act.sk); for (const k of ['q', 'r', 'f']) if (f.kit[f.wid][k] === sk) delete f.st['fu_' + k];
   delete f.st.defiant; if (f.st.brace) f.st.brace.t = 1; // (the hits it took still count for the blow)
+  const stC = typeof SkillTune !== 'undefined' ? SkillTune.rawCfg('gsword:Steadfast Guard') : null;
+  const gR = stC && SkillTune.has(stC, 'r') ? SkillTune.m(stC, 'gsword:Steadfast Guard', 'r') : WHIRL.r;
+  const gDur = stC && SkillTune.has(stC, 'spinDur') ? stC.spinDur : WHIRL.dur;
+  const gDmg = stC && SkillTune.has(stC, 'dmg') ? stC.dmg : 200;
   const seen = new Set(); // the blade cuts each enemy as it comes past them, all the way round
-  f.startAct({ kind: 'ability', grit: true, dur: WHIRL.dur, anim: 'gspin', moveMul: 0, guide: { to: WHIRL.to }, lockFace: true, range: WHIRL.r, tail: { from: WHIRL.to, mul: 1 }, snds: [swingSnd(0.15, 'heavySwing')],
+  f.startAct({ kind: 'ability', grit: true, dur: WHIRL.dur, anim: 'gspin', moveMul: 0, guide: { to: WHIRL.to }, lockFace: true, range: gR, tail: { from: WHIRL.to, mul: 1 }, snds: [swingSnd(0.15, 'heavySwing')],
     update() {
       const th = whirlAngle(f.act ? f.act.t : 0); if (th == null) return;
       for (const e of G.enemiesOf(f)) {
-        if (seen.has(e) || d2(e.pos, f.pos) > WHIRL.r + e.radius || Math.abs(e.pos.y - f.pos.y) > 2 || !Phys.los(f.pos, e.pos)) continue;
+        if (seen.has(e) || d2(e.pos, f.pos) > gR + e.radius || Math.abs(e.pos.y - f.pos.y) > 2 || !Phys.los(f.pos, e.pos)) continue;
         let a = wrapAngle(yawTo(f.pos, e.pos) - f.yaw); if (a < WHIRL.a0) a += TAU; if (th < a) continue;
-        seen.add(e); G.damage(f, e, 200, { kind: 'melee', knock: 3, heavy: true }); if (!f.act) return;
+        seen.add(e); G.damage(f, e, gDmg, { kind: 'melee', knock: 3, heavy: true }); if (!f.act) return;
       }
     },
-    events: [{ at: WHIRL.to, fn: () => { G.fx.ring(f.pos, WHIRL.r, 0x5ab4ff); G.fx.dust(f.pos); } }] });
+    events: [{ at: WHIRL.to, fn: () => { G.fx.ring(f.pos, gR, 0x5ab4ff); G.fx.dust(f.pos); } }] }); if (f.act) f.act.slow *= WHIRL.dur / Math.max(0.2, gDur); // (a shorter spin is a quicker one: it used to be cut off half way round)
   f.act.sk = sk;
 }
 function leapAct(f, o) { // (k = how long it takes: 1 = as usual, 0.85 = a tad faster)
+  const stC = typeof SkillTune !== 'undefined' ? SkillTune.active : null, stK = stC ? SkillTune.activeKey : null;
+  if (stC && stK === 'sns:Leaping Cut') {
+    if (SkillTune.has(stC, 'dist')) o.dist = SkillTune.m(stC, stK, 'dist');
+    if (SkillTune.has(stC, 'vy')) o.vy = stC.vy;
+    if (SkillTune.has(stC, 'r')) o.r = SkillTune.m(stC, stK, 'r');
+    if (SkillTune.has(stC, 'dmg')) o.dmg = stC.dmg;
+  }
   const k = o.k || 1; return { kind: 'ability', grit: true, dur: 0.78 * k, anim: 'leap', moveMul: 0, lockFace: true, range: o.dist + 1, dash: { dist: o.dist, from: o.now ? 0 : 0.05, to: 0.56 * k }, events: [ // (now: off the ground the moment the key is pressed)
     { at: o.now ? 0 : 0.06, fn: () => { f.vy = o.vy || 7.5 * k; } },
     { at: 0.58 * k, fn: () => { if (f.shield) G.fx.leapLand(f, o.r); else { G.fx.ring(f.pos, o.r, o.color || 0xe0c080); G.fx.dust(f.pos); } G.aoe(f, f.pos, o.r, o.dmg, Object.assign({ kind: 'melee' }, o.opts)); Sfx3(f, 'slam'); G.shakeAt(f, 0.3); } }] };
 }
 // Straight up, a moment in the air, then down hard: `hit` runs as the blow lands. up = [start (s), speed], fall = when it comes down, at = the blow
 function jumpSlam(f, o) {
+  const stC = typeof SkillTune !== 'undefined' ? SkillTune.active : null, stK = stC ? SkillTune.activeKey : null;
+  if (stC && (stK === "gaxe:Executioner's Chop" || stK === 'hammer:Earthshaker')) {
+    if (SkillTune.has(stC, 'dist')) o.dist = SkillTune.m(stC, stK, 'dist');
+    if (SkillTune.has(stC, 'vy')) o.up = [o.up[0], stC.vy];
+    if (SkillTune.has(stC, 'hitAt')) o.at = stC.hitAt;
+    if (SkillTune.has(stC, 'dur')) o.dur = stC.dur;
+  }
   let rose = false, fell = false;
   f.startAct({ kind: 'ability', jump: true, grit: o.grit !== false, dur: o.dur, anim: 'leap', moveMul: o.moveMul || 0, lockFace: true, range: o.range, dash: o.dist ? { dist: o.dist, from: o.up[0], to: o.at } : undefined, guide: { to: o.at }, snds: [swingSnd(o.at, 'heavySwing')],
     update() {
@@ -104,46 +122,54 @@ WEAPONS.hammer = {
 };
 
 // ============================== GREAT AXE ==============================
-// The end of Lunging Cleave: a diagonal chop, down from the right shoulder, as soon as somebody is in reach (or at the end of the run)
+// The end of Lunging Cleave: ripped up from low on the right to high on the left (user, 2027-01-01), as soon as somebody is in reach (or at the end of the run)
 function cleave(f) {
-  const sk = f.act && f.act.sk, glow = f.act && f.act.glow;
-  abSwing(f, { anim: 'cleave', wind: 0.19, dur: 0.72, range: 3.2, arc: 130, wide: [0.7, 0.7], lunge: 0.5, dmg: pc('gaxe', 120), grit: true, sound: 'heavySwing', opts: { stagger: true } });
-  if (f.act) { f.act.sk = sk; f.act.glow = glow; }
+  const sk = f.act && f.act.sk, glow = f.act && f.act.glow, stC = f.act && f.act._st;
+  const prev = typeof SkillTune !== 'undefined' ? SkillTune.active : null, prevK = typeof SkillTune !== 'undefined' ? SkillTune.activeKey : null;
+  if (stC) { SkillTune.active = stC; SkillTune.activeKey = 'gaxe:Lunging Cleave'; }
+  abSwing(f, { anim: 'haul', wind: 0.19, dur: 0.72, range: 3.2, arc: 130, wide: [0.7, 0.7], lunge: 0.5, dmg: pc('gaxe', 120), grit: true, sound: 'heavySwing', opts: { stagger: true } });
+  if (f.act) { f.act.sk = sk; f.act.glow = glow; if (stC) SkillTune.patchAct(f, f.act, 'gaxe:Lunging Cleave', stC); }
+  if (stC) { SkillTune.active = prev; SkillTune.activeKey = prevK; }
 }
 // The gravity ball: flies to where you aimed and hangs there. p = its middle
-const GRAV = { r: 3.5, far: 16, low: 1.5, speed: 24, inside: 3.6, life: 7 }; // (inside = how long somebody has to be in it before it bursts, life = at the latest)
+const GRAV = { r: 3.5, far: 16, low: 1.5, speed: 24, life: 3 }; // (life = it blows up this long after it has opened, always: user, 2027-01-01)
 const HUMS = [[0, 'holeHum', 1.4], [0.4, 'holeHum2', 1.15], [0.66, 'holeHum3', 0.85], [0.86, 'holeHum4', 9]]; // the nearer the burst, the higher, faster and louder it hums: [from how near on, sound, s until the next]
 const puckAt = (f) => { const p = f.pos.clone().addScaledVector(fwd(f.yaw), 1.5); p.y = Math.max(f.pos.y, groundH(p.x, p.z)) + 0.36; return p; }; // (where the axe meets it)
+// Where it goes: along the crosshair to the ground or a wall, past whoever stands in between. You place it, it does not stick to a fighter (user, 2027-01-01: "it shouldnt be a lock on, you decide where it goes")
+const pitAt = (f) => { const p = f.aimPoint.clone(), r = f.aimRay; if (!r) return p; const o = p.clone().addScaledVector(r, -0.05), h = Phys.ray3(o, r, 40); return o.addScaledVector(r, Math.max(0, h.t - (h.what === 'side' ? 0.4 : 0))); };
 function gravityBall(f) {
-  const own = f.isPlayer || f.human, from = f.chest(), tg = f.ctrl && f.ctrl.target, to = own ? f.aimPoint.clone() : tg ? tg.chest() : from.clone().addScaledVector(fwd(f.yaw), 8);
-  const d = to.sub(from), L = Math.min(GRAV.far, d.length() || 1); d.normalize();
+  const stC = typeof SkillTune !== 'undefined' ? (SkillTune.forAct(f.act) || SkillTune.rawCfg('gaxe:Vortex')) : null;
+  const G_ = stC ? { r: SkillTune.has(stC, 'r') ? SkillTune.m(stC, 'gaxe:Vortex', 'r') : GRAV.r, far: SkillTune.has(stC, 'far') ? SkillTune.m(stC, 'gaxe:Vortex', 'far') : GRAV.far, low: SkillTune.has(stC, 'low') ? SkillTune.m(stC, 'gaxe:Vortex', 'low') : GRAV.low, speed: SkillTune.has(stC, 'speed') ? SkillTune.m(stC, 'gaxe:Vortex', 'speed') : GRAV.speed, life: stC.life ?? GRAV.life, dmg: stC.dmg ?? 150 } : Object.assign({ dmg: 150 }, GRAV);
+  const own = f.isPlayer || f.human, from = f.chest(), tg = f.ctrl && f.ctrl.target, to = own ? pitAt(f) : tg ? tg.chest() : from.clone().addScaledVector(fwd(f.yaw), 8);
+  const d = to.sub(from), L = Math.min(G_.far, d.length() || 1); d.normalize();
   const go = Math.max(0.3, Math.min(L, Phys.ray3(from, d, L + 0.5).t - 0.5)), p = from.clone().addScaledVector(d, go); // (stops short of walls and of the ground)
-  const lim = Math.hypot(p.x, p.z) / (ARENA_R - 0.5); if (lim > 1) { p.x /= lim; p.z /= lim; } p.y = Math.max(p.y, groundH(p.x, p.z) + GRAV.low);
-  const fly = Math.max(0.12, go / GRAV.speed), sk = G.curSkill, held = new Map(); let over = false;
-  Sfx3(f, 'holeHit'); let hum = -1, humT = 0; const sing = (t, k) => { let i = 0; while (i < 3 && k >= HUMS[i + 1][0]) i++; if (i > hum || t >= humT) { hum = i; humT = t + HUMS[i][2]; Sfx3At(p, HUMS[i][1]); } }; G.fx.gravBall(puckAt(f), p, GRAV.r, fly, GRAV.life); G.fx.burst(puckAt(f), 0xc0a0ff, 14, 7); G.shakeAt(f, 0.2);
-  const inside = () => G.enemiesOf(f).filter(e => e.alive && e.chest().distanceTo(p) < GRAV.r + e.radius && Phys.clear(p, e.chest()));
+  const lim = Math.hypot(p.x, p.z) / (ARENA_R - 0.5); if (lim > 1) { p.x /= lim; p.z /= lim; } p.y = Math.max(p.y, groundH(p.x, p.z) + G_.low);
+  const fly = Math.max(0.12, go / G_.speed), sk = G.curSkill; let over = false;
+  Sfx3(f, 'holeHit'); let hum = -1, humT = 0; const sing = (t, k) => { let i = 0; while (i < 3 && k >= HUMS[i + 1][0]) i++; if (i > hum || t >= humT) { hum = i; humT = t + HUMS[i][2]; Sfx3At(p, HUMS[i][1]); } }; G.fx.gravBall(puckAt(f), p, G_.r, fly, G_.life); G.fx.burst(puckAt(f), 0xc0a0ff, 14, 7); G.shakeAt(f, 0.2);
+  const inside = () => G.enemiesOf(f).filter(e => e.alive && e.chest().distanceTo(p) < G_.r + e.radius && Phys.clear(p, e.chest()));
   const pop = () => {
-    over = true; const was = G.curSkill; G.curSkill = sk; G.fx.gravPop(p, GRAV.r); Sfx3At(p, 'holePop');
-    for (const e of inside()) { if (!G.damage(f, e, 150, { kind: 'magic', stagger: true, knock: 0.01, unblockable: true }) || !e.alive || e.stands()) continue; dragTo(p, e, 0.5); const up = p.y - e.chest().y; if (up > 0.4) { e.vy = clamp(up * 3, 2.5, 7); e.yOff = Math.max(e.yOff, 0.05); } }
+    over = true; const was = G.curSkill; G.curSkill = sk; G.fx.gravPop(p, G_.r); Sfx3At(p, 'holePop');
+    for (const e of inside()) { if (!G.damage(f, e, G_.dmg, { kind: 'magic', stagger: true, knock: 0.01, unblockable: true }) || !e.alive || e.stands()) continue; dragTo(p, e, 0.5); const up = p.y - e.chest().y; if (up > 0.4) { e.vy = clamp(up * 3, 2.5, 7); e.yOff = Math.max(e.yOff, 0.05); } }
     G.curSkill = was;
   };
-  for (let t = 0.1; t < GRAV.life + 0.05; t += 0.1) G.later(fly + t, () => {
-    if (over) return; let full = t > GRAV.life - 0.05;
-    for (const e of inside()) { if (e.has('tomb')) continue; const n = (held.get(e) || 0) + 0.1; held.set(e, n); e.addStatus('slow', Math.max(0.25, (e.has('slow') && e.st.slow.t) || 0), { mul: Math.min(0.55, (e.has('slow') && e.st.slow.mul) || 1) }); if (n >= GRAV.inside - 0.01) full = true; }
-    if (full) pop(); else sing(t, Math.max(t / GRAV.life, ...[...held.values()].map(n => n / GRAV.inside)));
+  for (let t = 0.1; t < G_.life + 0.05; t += 0.1) G.later(fly + t, () => {
+    if (over) return;
+    for (const e of inside()) { if (e.has('tomb')) continue; e.addStatus('slow', Math.max(0.25, (e.has('slow') && e.st.slow.t) || 0), { mul: Math.min(0.55, (e.has('slow') && e.st.slow.mul) || 1) }); }
+    if (t > G_.life - 0.05) pop(); else sing(t, t / G_.life);
   });
 }
 // Reap: the axe shoots out low along the ground, as far as a roll goes, hooks everybody in front of you and drags them a few feet back, staggered.
 // It follows the ground, not the crosshair's height; somebody who is up in the air (a jump, a ledge) is not caught. A block saves you from the drag.
-const reapFar = (f) => (up(f, 'ax_barb') ? 8 : REAP.far);
+const reapFar = (f) => { const stC = typeof SkillTune !== 'undefined' ? SkillTune.rawCfg('gaxe:Reaping Hook') : null; if (stC && SkillTune.has(stC, 'far')) return SkillTune.m(stC, 'gaxe:Reaping Hook', 'far'); return up(f, 'ax_barb') ? 8 : REAP.far; };
 const REAP = { far: 5.8, back: 2, near: 1.6, at: 0.3, wide: 0.95, high: 0.75 };
 function reapPull(f) {
-  f.startAct({ kind: 'ability', grit: true, dur: 0.86, anim: 'reap', moveMul: 0.2, lockFace: true, range: reapFar(f), guide: { to: REAP.at }, snds: [swingSnd(REAP.at, 'heavySwing')], events: [{ at: REAP.at, fn: () => {
-    const d = fwd(f.yaw), len = Math.max(1, reapRoom(f, d)); G.fx.reap(f, d, len); let n = 0;
+  const stC = typeof SkillTune !== 'undefined' ? SkillTune.rawCfg('gaxe:Reaping Hook') : null, R_ = stC ? { far: reapFar(f), wide: SkillTune.has(stC, 'halfW') ? SkillTune.m(stC, 'gaxe:Reaping Hook', 'halfW') : REAP.wide, high: SkillTune.has(stC, 'high') ? SkillTune.m(stC, 'gaxe:Reaping Hook', 'high') : REAP.high, back: SkillTune.has(stC, 'back') ? SkillTune.m(stC, 'gaxe:Reaping Hook', 'back') : REAP.back, near: SkillTune.has(stC, 'near') ? SkillTune.m(stC, 'gaxe:Reaping Hook', 'near') : REAP.near, at: stC.hitAt ?? REAP.at, dmg: stC.dmg ?? pc('gaxe', 90) } : Object.assign({ dmg: pc('gaxe', 90) }, REAP);
+  f.startAct({ kind: 'ability', grit: true, dur: stC && stC.dur || 0.86, anim: 'reapone', moveMul: 0.2, lockFace: true, range: R_.far, guide: { to: R_.at }, snds: [swingSnd(R_.at, 'heavySwing')], events: [{ at: R_.at, fn: () => {
+    const d = fwd(f.yaw), o = stC ? SkillTune.shiftLocal(f.pos.clone(), f, stC, 'gaxe:Reaping Hook') : f.pos, len = Math.max(1, reapRoom(f, d)); G.fx.reap(f, d, len); let n = 0;
     for (const e of G.targets(f)) {
-      const x = e.pos.x - f.pos.x, z = e.pos.z - f.pos.z, along = x * d.x + z * d.z, side = Math.abs(x * d.z - z * d.x); if (along < -0.2 || along > reapFar(f) + e.radius || side > REAP.wide + e.radius) continue;
-      if (!e.pylon && e.pos.y - groundH(e.pos.x, e.pos.z) > REAP.high) continue; if (Math.abs(e.pos.y - f.pos.y) > 2.5 || !Phys.los(f.pos, e.pos) || G.shielded(f, e)) continue;
-      const near = Math.hypot(x, z); if (G.damage(f, e, pc('gaxe', 90), { kind: 'melee', stagger: true })) { n++; if (e.alive && !e.pylon && !e.blocking) dragTo(f.pos, e, up(f, 'ax_barb') ? REAP.near : Math.max(REAP.near, near - REAP.back)); }
+      const x = e.pos.x - o.x, z = e.pos.z - o.z, along = x * d.x + z * d.z, side = Math.abs(x * d.z - z * d.x); if (along < -0.2 || along > R_.far + e.radius || side > R_.wide + e.radius) continue;
+      if (!e.pylon && e.pos.y - groundH(e.pos.x, e.pos.z) > R_.high) continue; if (Math.abs(e.pos.y - o.y) > 2.5 || !Phys.los(f.pos, e.pos) || G.shielded(f, e)) continue;
+      const near = Math.hypot(x, z); if (G.damage(f, e, R_.dmg, { kind: 'melee', stagger: true })) { n++; if (e.alive && !e.pylon && !e.blocking) dragTo(f.pos, e, up(f, 'ax_barb') ? R_.near : Math.max(R_.near, near - R_.back)); }
     }
     if (n) G.shakeAt(f, 0.2);
   } }] });
@@ -161,10 +187,10 @@ WEAPONS.gaxe = {
     q: { name: 'Lunging Cleave', cd: 13, icon: '➤', desc: 'Run up to 8 m with the axe trailing behind you, then chop down diagonally through everyone in front, slowing them by 40%.', ai: { min: 3, max: 9 },
       use(f) {
         let t0 = false; const p0 = f.pos.clone(), go = () => { if (t0 || !f.act) return; t0 = true; f._ran = d2(p0, f.pos); if (f.act.dash) f.act.dash.stopped = true; f.act.then = { at: 0, fn: () => cleave(f) }; };
-        f.startAct({ kind: 'ability', grit: true, dur: 0.6, anim: 'dash', moveMul: 0, lockFace: true, range: 9, dash: { dist: 8, from: 0, to: 0.46 }, update() { if (f.act.t > 0.03 && G.firstEnemyNear(f, 1.9, 130)) go(); }, events: [{ at: 0.47, fn: go }] });
+        f.startAct({ kind: 'ability', grit: true, dur: 0.6, anim: 'axdrag', moveMul: 0, lockFace: true, range: 9, dash: { dist: 8, from: 0, to: 0.46 }, update() { if (f.act.t > 0.03 && G.firstEnemyNear(f, 1.9, 130)) go(); }, events: [{ at: 0.47, fn: go }] });
         Sfx3(f, 'charge'); return true;
       } },
-    r: { name: 'Vortex', cd: 18, icon: '🌀', desc: 'A black hole forms at your feet and you slap it off the ground with the axe to where you aim, up to 16 m away. It stays in the air where you threw it, never lower than chest height. It slows whoever is inside (3.5 m) by 45%; once somebody has been in it for 3.6 s it bursts and pulls everyone inside together. Without anybody in it, it bursts after 7 s. Its hum climbs and gets louder just before.', ai: { min: 3, max: 14 },
+    r: { name: 'Vortex', cd: 18, icon: '🌀', desc: 'A black hole forms at your feet and you slap it off the ground with the axe to where you aim, up to 16 m away. It stays in the air where you threw it, never lower than chest height. It slows whoever is inside by 45%. Three seconds after it has opened it blows up. Its hum climbs and gets louder just before.', ai: { min: 3, max: 14 },
       use(f) {
         f.startAct({ kind: 'ability', dur: 0.78, anim: 'puck', moveMul: 0.3, lockFace: true, range: 16, guide: { to: 0.34 }, snds: [swingSnd(0.34, 'heavySwing')], events: [{ at: 0.34, fn: () => gravityBall(f) }] });
         G.fx.gravPuck(f, 0.34 / slowOf(f.wid, 'ability'));
