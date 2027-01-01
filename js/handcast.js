@@ -4,9 +4,10 @@
 // peek round a corner little by little: what the hand clears, the shot clears. (The musket has its own numbers: gunRay in musket.js.)
 // weapon: [to the right, up, forward along the aim], in metres from the feet
 const HAND_AT = { ice: [0.17, 1.3, 0.57], void: [0.17, 1.3, 0.57], fire: [0.16, 1.16, 0.75], life: [0.16, 1.16, 0.75], bow: [0.08, 1.33, 0.55], blunder: [0.11, 1.4, 0.6], hatchet: [0.24, 1.5, 0.45], daggers: [0.2, 1.3, 0.5], spear: [0.22, 1.5, 0.55] };
+const HAND_H = { ice: [1, 0.82, 0.32], void: [1, 0.82, 0.32], fire: [1, 0.68, 0.26], life: [1, 0.68, 0.26] }, HAND_L = [1, 0.75, 0.32]; // (of that height, crouched and lying)
 const aimYawOf = (f) => (f.aimYaw != null && f.isPlayer ? f.aimYaw : f.faceYaw ?? f.yaw);
 function handRay(f) {
-  const h = HAND_AT[f.wid]; if (!h) return null; const y = aimYawOf(f), c = f.chest(), s = new V3(f.pos.x - Math.cos(y) * h[0], f.pos.y + h[1], f.pos.z + Math.sin(y) * h[0]);
+  const h = HAND_AT[f.wid]; if (!h) return null; const y = aimYawOf(f), c = f.chest(), s = new V3(f.pos.x - Math.cos(y) * h[0], f.pos.y + h[1] * lowAt(f, HAND_H[f.wid] || HAND_L), f.pos.z + Math.sin(y) * h[0]);
   if (!Phys.clear(c, s)) s.copy(c); const far = Math.max(2, f.aimPoint && (f.isPlayer || f.human) ? f.aimPoint.distanceTo(c) : f.ctrl && f.ctrl.target ? d2(f.pos, f.ctrl.target.pos) : 20), to = c.clone().addScaledVector(f.aimDir, far);
   const d = to.clone().sub(s).normalize(), o = s.clone().addScaledVector(d, h[2]); if (!Phys.clear(s, o)) o.copy(s); // (the hand is never on the other side of a wall)
   const dir = to.sub(o); return { o, far: dir.length(), dir: dir.normalize() };
@@ -32,7 +33,7 @@ function palmPose(f, dt, P) { // P: the pose of this frame {U, H, aL, eL, head};
   // (as mages in action games do it, studied 2026-12-24: the body coils and sinks, everything goes into the shot in a tenth of a second, and it stays there for a moment)
   if (a && own && f._pullN !== a.n) { f._pullN = a.n; f._pull0 = f._load; } // (a charged one is wound up already: it only goes forward from there)
   const u = own && k < 0 ? clamp(a.t / Math.max(at, 0.05), 0, 1) : 0, wound = own && a.kind === 'heavy' && f._pull0 > 0.35, pull = wound ? (k < 0 ? lerp(f._pull0 * 0.9, 1, palmSm(u, 0, 0.3)) * (1 - Math.pow(palmSm(u, 0.25, 1), 1.3)) : 0) : Math.max(own && k < 0 ? (u < 0.5 ? palmSm(u, 0, 0.5) : 1 - Math.pow((u - 0.5) / 0.5, 2)) : 0, f._load * (own ? (k < 0 ? 0.95 * (1 - Math.max(0, u - 0.5) * 2) : 0) : 0.9)), into = own && k >= 0 ? 1 - palmSm(k, 0.16, Math.max(0.3, a.dur - at)) : 0, kick = k >= 0 && k < 0.7 ? Math.min(1, k / 0.03) * Math.exp(-k * 8.5) * Math.cos(k * 8) * big : 0; f._kick = kick;
-  const charge = f.charging ? 0.012 * Math.sin(G.time * 47) : jet ? 0.014 * Math.sin(G.time * 61) + 0.008 * Math.sin(G.time * 37) : 0; // (a jet pushes back: the staff trembles in the hands)
+  const charge = jet ? 0.014 * Math.sin(G.time * 61) + 0.008 * Math.sin(G.time * 37) : 0; // (a jet pushes back: the staff trembles in the hands)
   if (g) { // (the hips and the weight: from both sides in turns)
     if (a && own && f._swN !== a.n) { f._swN = a.n; f._swS = -(f._swS || 1); } f._staffDp = a ? own ? BodySwing.staff(f, a, at, f._swS || 1, 0) : 0 : f._load > 0.02 ? BodySwing.staff(f, null, 0, 1, f._load) : 0;
     f._palmAt = [0, 0.2 * Math.max(0, kick - 0.35) + charge, 0.6 - 0.27 * pull - 0.12 * Math.max(0, kick)];
@@ -41,7 +42,7 @@ function palmPose(f, dt, P) { // P: the pose of this frame {U, H, aL, eL, head};
   } else {
     const H = P.H, l = (o, key, v) => { o[key] = lerp(o[key], v, w); }; // the staff comes down level, along the aim
     l(H.position, 'x', -0.25); if (a && own && f._swN !== a.n) { f._swN = a.n; f._swS = -(f._swS || 1); } const side = a && a.kind === 'light' ? f._swS || 1 : 1; f._staffSw = pull; f._staffSd = side; f._staffLow = low; if (f.wid === 'fire' && !jet) { const d = a ? own ? BodySwing.staff(f, a, at, side, 0) : 0 : f._load > 0.02 ? BodySwing.staff(f, null, 0, 1, f._load) : 0; f._staffDp = d; } else f._staffDp = 0; // (whipped over the shoulder, then from the side, in turns)
-    l(H.position, 'y', (jet ? 1.24 : 1.4) + Math.sin(pitch) * 0.12 + (low ? -0.36 * pull : 0.12 * pull * side)); l(H.position, 'z', 0.29 - (low ? 0.4 : 0.3) * pull + 0.1 * into - 0.13 * kick); // (the jet comes from the hip, both hands behind it)
+    l(H.position, 'y', (jet ? 1.22 : 1.25) + Math.sin(pitch) * 0.12 + (low ? -0.24 * pull : 0.12 * pull * side)); l(H.position, 'z', 0.47 - (low ? 0.36 : 0.26) * pull + 0.1 * into - 0.13 * kick); /* (before the belly and an arm's length out: at the shoulder the back arm had to fold up beside the head. user, 2026-12-31: joints) */ // (the jet comes from the hip, both hands behind it)
     l(H.rotation, 'x', -pitch - 0.16 * kick - charge); l(H.rotation, 'y', clamp(dy, -1.2, 1.2)); P.U.y += (0.25 - 0.8 * pull + 0.2 * into * big) * w; P.U.x += (0.05 - 0.12 * pull + 0.2 * into * big - 0.07 * kick) * w;
   }
   f._palmDeep = Math.max((0.6 * pull + (jet ? 1.05 : 0.55) * into) * Math.min(1.3, big), f._staffDp || 0) * w; return Math.max(0.55, pull, into) * w;
@@ -61,20 +62,21 @@ function aimFrom(f, x, y, z, out) {
 }
 // the same, but it glides: the point under the crosshair jumps when it slides off somebody onto the wall behind, the arm does not
 function aimSoft(f, x, y, z, fresh) {
-  const o = f._soft || (f._soft = { v: [0, 0], n: [0, 0], at: -1 }); aimFrom(f, x, y, z, o.n); const k = fresh || G.time - o.at > 0.2 || G.time < o.at ? 1 : 1 - Math.exp(-(G.time - o.at) * 26); o.at = G.time;
+  const o = f._soft || (f._soft = { v: [0, 0], n: [0, 0], at: -1 }); aimFrom(f, x, y, z, o.n); const k = fresh || G.time - o.at > 0.2 || G.time < o.at ? 1 : 1 - Math.exp(-(G.time - o.at) * lerp(6, 26, clamp((G.time - (o.slow ?? -9)) / 0.35, 0, 1))); o.at = G.time; /* (slow: right after loading it swings back to the line in peace) */
   o.v[0] = lerp(o.v[0], o.n[0], k); o.v[1] = lerp(o.v[1], o.n[1], k); return o.v;
 }
 const turnTo = (o, key, v, w) => { o[key] += wrapAngle(v - o[key]) * w; };
 function pointGun(f, dt) {
   const H = f.hold, g = f._gunUp; f._gunUp = null; const off = !f.alive || f._roll || f.has('down') || (f.act && f.act.kind === 'climb');
+  if (f.wid === 'musket' && f.skel) { carryGun(f, dt, g, off); breechStep(f); if (g && g.load != null && !(f._prone > 0.05)) f.free.R = breechHand(f, loadClock(f)); return; } // (musket.js)
   if (f.gun) { // the musket at the shoulder: it turns about its butt
-    const was = f._lineW || 0; f._lineW = off ? 0 : Math.max(g ? g.now : 0, lerp(f._lineW || 0, g ? 1 : 0, 1 - Math.exp(-dt * (g ? 16 : 13)))); if (f._lineW < 0.004) { f._lineW = 0; f._lineK = 0; return; }
+    const BUTT = buttAt(f), was = f._lineW || 0; f._lineW = off ? 0 : Math.max(g ? g.now : 0, lerp(f._lineW || 0, g ? 1 : 0, 1 - Math.exp(-dt * (g ? 16 : 13)))); if (f._lineW < 0.004) { f._lineW = 0; f._lineK = 0; return; }
     const k = f._lineK = lerp(f._lineK || 0, g ? g.kick : 0, 1 - Math.exp(-dt * 40)), big = g && g.big, wd = g ? g.wind : 0, w = f._lineW, l = STOCK - k * (big ? 0.26 : 0.15) - 0.05 * wd, by = BUTT[1] + k * 0.03 - 0.03 * wd;
     if (g || !f._lineG) f._lineG = aimSoft(f, BUTT[0], by, BUTT[2], !was); const [y, p] = f._lineG, c = Math.cos(p) * l; if (!g) return pointBack(f, H, w);
     H.position.x = lerp(H.position.x, BUTT[0] + Math.sin(y) * c, w); H.position.y = lerp(H.position.y, by + Math.sin(p) * l, w); H.position.z = lerp(H.position.z, BUTT[2] + Math.cos(y) * c, w);
     turnTo(H.rotation, 'x', -p - k * (big ? 0.6 : 0.3), w); turnTo(H.rotation, 'y', y, w); turnTo(H.rotation, 'z', 0, w); f._lineH = [H.position.x, H.position.y, H.position.z, H.rotation.x, H.rotation.y]; return;
   }
-  f._lineW = 0; if (off) return;
+  f._lineW = 0; if (off) return; if (f._prone > 0.05) { f._pointW = f._point = 0; return; } // (lying down: low.js)
   if (f._palm > 0 && isStaff(f)) { const [y, p] = aimSoft(f, H.position.x, H.position.y, H.position.z), k = f._kick || 0; const q = f._staffSw || 0, up = f._staffSd > 0; const lo = f._staffLow; turnTo(H.rotation, 'x', -p - 0.16 * k + (lo ? q * 0.5 : -q * (up ? 2.0 : 0.25)), f._palm); turnTo(H.rotation, 'y', y - q * (lo ? 2.15 : up ? 0.35 : 1.7), f._palm); } // (lo: the charged one, its head low behind you)
   // throwing: the free hand points at the target until the weapon leaves, and the throwing arm swings along that line
   const a = f.act, th = a && isThrow(a.anim) && a.events.length, at = th ? a.events[0].at : 0, tw = th ? clamp(a.t / 0.08, 0, 1) * (1 - clamp((a.t - at - 0.04) / 0.2, 0, 1)) : 0, want = f._point || (th && a.t < at) ? 1 : 0; f._point = 0;
@@ -90,9 +92,9 @@ function pointGun(f, dt) {
 function pointBack(f, H, w) { const q = f._lineH; if (!q) return; H.position.x = lerp(H.position.x, q[0], w); H.position.y = lerp(H.position.y, q[1], w); H.position.z = lerp(H.position.z, q[2], w); turnTo(H.rotation, 'x', q[3], w); turnTo(H.rotation, 'y', q[4], w); }
 // Blood for mana: the gauntlet is held out beside you, its claw turned back at you, and drinks the life out of your own body; the other hand is pressed on the heart, the body gives way
 function bleedPose(f, dt, P) {
-  const w = f._bleed; if (!w) return 0; const t = G.time, beat = Math.pow(0.5 + 0.5 * Math.sin(t * 9), 2), shake = Math.sin(t * 53) * 0.012 + Math.sin(t * 37) * 0.01; f._beat = beat;
-  P.U.x += (0.2 + 0.08 * beat + shake) * w; P.U.y += (-0.22 + shake * 2) * w; P.U.z += -0.07 * w; P.head.rotation.x = lerp(P.head.rotation.x, 0.3 - 0.16 * beat, w); P.head.rotation.z += 0.09 * w;
-  f._bleedAt = [[-0.5 + shake, 1.55 + 0.03 * beat, 0.27], [0.0 + shake, 1.26, 0.2 + 0.02 * beat]];
+  const w = f._bleed; if (!w) return 0; const t = G.time, beat = Math.pow(0.5 + 0.5 * Math.sin(t * 9), 2), sway = Math.sin(t * 1.9) * 0.008; f._beat = beat; // (no trembling: a held hand is steady, only the heart is felt a little. user, 2026-12-31)
+  P.U.x += (0.24 + 0.018 * beat) * w; P.U.y += (-0.22 + sway) * w; P.U.z += -0.07 * w; P.head.rotation.x = lerp(P.head.rotation.x, 0.22 - 0.03 * beat, w); P.head.rotation.z += 0.09 * w;
+  f._bleedAt = [[-0.5, 1.56 + 0.006 * beat + sway, 0.27], [0, 1.26, 0.205 + 0.005 * beat]];
   if (!f._life && w > 0.05 && f.alive && !f.has('vanish')) lifeStream(f);
   if (f.has('vanish')) return 0.7 * w; f._bleedT = (f._bleedT || 0) - dt; if (f._bleedT > 0 || w < 0.5) return 0.7 * w; f._bleedT = 0.016;
   Net.mute++; const h = f.armR.userData.anchor.getWorldPosition(new V3()), c = f.chest(), d = fwd(f.yaw), from = c.addScaledVector(d, 0.16).add(new V3(rand(-0.13, 0.13), rand(-0.3, 0.12), rand(-0.13, 0.13))), life = rand(0.2, 0.32);
@@ -136,7 +138,7 @@ function armOut(f, arm, x, y, z, w) {
   const old = Fighter.prototype.reachGrips;
   Fighter.prototype.reachGrips = function () {
     old.call(this); if (!this.alive || (this.act && this.act.kind === 'climb')) return;
-    if (this._palm > 0 && isPalm(this)) { const L = this._palmAt[2], s = LV.b.copy(this.armR.position); s.y -= WAIST; s.applyQuaternion(this.upper.quaternion); s.y += WAIST; const [y, p0] = aimSoft(this, s.x, s.y, s.z), p = p0 + this._palmAt[1], c = Math.cos(p) * L; armOut(this, this.armR, s.x + Math.sin(y) * c, s.y + Math.sin(p) * L, s.z + Math.cos(y) * c, this._palm); }
+    if (this._palm > 0 && isPalm(this)) { const L = this._palmAt[2], s = LV.b.copy(this.armR.position); s.y -= WAIST; s.applyQuaternion(this.upper.quaternion); s.y += WAIST; if (this._prone > 0.05) { const d = lowDir(this, [s.x, s.y, s.z], PQ.d || (PQ.d = new THREE.Vector3())); armOut(this, this.armR, s.x + d.x * L, s.y + d.y * L, s.z + d.z * L, this._palm); return; } const [y, p0] = aimSoft(this, s.x, s.y, s.z), p = p0 + this._palmAt[1], c = Math.cos(p) * L; armOut(this, this.armR, s.x + Math.sin(y) * c, s.y + Math.sin(p) * L, s.z + Math.cos(y) * c, this._palm); }
     if (this._bleed > 0) { const [r, l] = this._bleedAt; armOut(this, this.armR, ...r, this._bleed); if (!this.handPot.visible) armOut(this, this.armL, ...l, this._bleed); }
     if (this.gemGlow && isPalm(this)) this.gemGlow.scale.setScalar(1 + Math.sin(G.time * 8) * 0.15 + 2.2 * Math.max(0, this._kick || 0) * this._palm + (this.charging ? 0.7 : 0) + this._bleed * (0.8 + 1.4 * (this._beat || 0)));
   };

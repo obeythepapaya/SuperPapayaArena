@@ -18,7 +18,7 @@
   Fighter.prototype.flowBody = function (dt) {
     const F = this._flw || (this._flw = { key: '', on: false, t: -9, L: node(), R: node(), B: node(), at: 0, k: [0, 1, 2, 3].map(() => ({ last: 0, w: 0, x: 0, v: 0 })) });
     const a = this.act, b = this.body, key = (a ? a.n : 0) + (this.blocking ? 'b' : '') + (this._reel ? 'r' : '') + this.wid, off = !this.alive || !this.skel || this._prone > 0 || this.has('down') || (a && a.anim === 'climb') || dt <= 0;
-    const fresh = G.time - F.t > 0.1, began = key !== F.key && !fresh && !off; F.key = key; F.t = G.time; if (began) { F.on = true; F.at = 0; } else F.at += dt; if (off || fresh) F.on = false;
+    const fresh = G.time - F.t > 0.1, began = key !== F.key && !fresh && !off; F.key = key; F.t = G.time; if (began) { F.on = true; F.at = 0; } else F.at += dt; if (off || fresh || (this._mld && !window.NOMELD)) F.on = false; // (meld.js does this now, for every joint; this only keeps count for the roll. It could take the long way round: a whole somersault after a leap)
     const TAKE = a && a.kind === 'dodge' ? 0.11 : 0.14; if (F.at >= TAKE) F.on = false; const lows = [this.legL.userData.low.rotation, this.legR.userData.low.rotation], inv = 1 / Math.max(dt, 0.004), k = fade((F.at + dt) / TAKE), run = (1 - Math.exp(-DIE * (F.at + dt))) / DIE;
     const turn = (o, n, use) => {
       if (began) { n.x.copy(n.q); n.v.copy(n.w).clampLength(0, 15); }
@@ -47,7 +47,7 @@
   // Into a roll: hips and back come from where they were, with the speed they had, and go over into the somersault (turned about the feet they stood on, not about the belly)
   Fighter.prototype.flowRoll = function (a, dt) {
     const w = this._rw || (this._rw = { n: 0, t: 0, g: null, q: new THREE.Quaternion(), w: new THREE.Vector3(), p: new THREE.Vector3(), v: new THREE.Vector3(), now: new THREE.Quaternion(), at: new THREE.Vector3() }), F = this._flw;
-    if (w.n !== a.n) { w.n = a.n; w.t = 0; if (F && G.time - F.t < 0.1) { w.q.copy(F.B.q); w.w.copy(F.B.w).clampLength(0, 15); w.p.set(0, F.k[2].last, F.k[3].last); w.v.set(0, clamp(F.k[2].w, -3, 3), clamp(F.k[3].w, -3, 3)); } else { w.q.identity(); w.w.set(0, 0, 0); w.p.set(0, 0, 0); w.v.set(0, 0, 0); } }
+    if (w.n !== a.n) { w.n = a.n; w.t = 0; const m = !window.NOMELD && this._mld; if (m && G.time - m.b.at < 0.1) { w.q.copy(m.b.s); w.w.copy(m.b.sv).clampLength(0, 15); w.p.set(0, m.bp.s.y, m.bp.s.z); w.v.set(0, clamp(m.bp.sv.y, -3, 3), clamp(m.bp.sv.z, -3, 3)); m.b.on = m.bp.on = false; } else if (F && G.time - F.t < 0.1) { w.q.copy(F.B.q); w.w.copy(F.B.w).clampLength(0, 15); w.p.set(0, F.k[2].last, F.k[3].last); w.v.set(0, clamp(F.k[2].w, -3, 3), clamp(F.k[3].w, -3, 3)); } else { w.q.identity(); w.w.set(0, 0, 0); w.p.set(0, 0, 0); w.v.set(0, 0, 0); } }
     w.t += dt; const k = fade(w.t / 0.12), run = (1 - Math.exp(-DIE * w.t)) / DIE; glide(w, exp(w.at.copy(w.w).multiplyScalar(run), w.now).multiply(w.q), QA.identity(), k, w.t <= dt); w.at.copy(w.v).multiplyScalar(run).add(w.p).multiplyScalar(1 - k); return w;
   };
   // A weapon change: the new weapon comes into view in the hand that is already there, and goes to its place from it

@@ -35,13 +35,13 @@ const Sfx = {
   // the way from the sounds to the speakers (made again when the speaker setting changes)
   build() {
     const c = this.ctx, max = c.destination.maxChannelCount || 2, want = this.spk === '71' ? 8 : this.spk === '51' ? 6 : this.spk === 'auto' ? (max >= 8 ? 8 : max >= 6 ? 6 : 2) : 2;
-    const n = this.chans = max >= want ? want : 2; if (this.end) this.end.disconnect(); this.live = [];
+    const n = this.chans = max >= want ? want : 2; if (this.end) this.end.disconnect(); this.live = []; this.lows = [];
     try { c.destination.channelCount = Math.max(2, n); c.destination.channelInterpretation = n > 2 ? 'discrete' : 'speakers'; } catch (e) { }
     const G = (v) => { const g = c.createGain(); g.gain.value = v; return g; };
-    const strong = () => { const k = c.createDynamicsCompressor(); k.threshold.value = -9; k.knee.value = 6; k.ratio.value = 5; k.attack.value = 0.006; k.release.value = 0.16; k.channelCount = 2; k.channelCountMode = 'explicit'; const w = c.createWaveShaper(); w.curve = CLIP; const pre = G(0.5); k.connect(pre); pre.connect(w); const eq = (type, f, gain, q) => { const b = c.createBiquadFilter(); b.type = type; b.frequency.value = f; b.gain.value = gain; if (q) b.Q.value = q; return b; }, lo = eq('lowshelf', 120, -5), mud = eq('peaking', 210, -2.5, 0.8), bite = eq('peaking', 3300, -2, 0.8), air = eq('highshelf', 4500, -4.5); lo.connect(mud); mud.connect(bite); bite.connect(air); air.connect(k); /* (the tone of the whole game: light clean bass, clear middle, a top that falls away smoothly) */ return [lo, w]; }; // (lets the first crack through, then holds it)
+    const strong = () => { const k = c.createDynamicsCompressor(); k.threshold.value = -9; k.knee.value = 6; k.ratio.value = 5; k.attack.value = 0.006; k.release.value = 0.16; k.channelCount = 2; k.channelCountMode = 'explicit'; const w = c.createWaveShaper(); w.curve = CLIP; const pre = G(0.5); k.connect(pre); pre.connect(w); const eq = (type, f, gain, q) => { const b = c.createBiquadFilter(); b.type = type; b.frequency.value = f; b.gain.value = gain; if (q) b.Q.value = q; return b; }, lo = eq('lowshelf', 120, -5 + this.bass), mud = eq('peaking', 210, -2.5, 0.8), bite = eq('peaking', 3300, -2, 0.8), air = eq('highshelf', 4500, -4.5); this.lows.push([lo, -5]); lo.connect(mud); mud.connect(bite); bite.connect(air); air.connect(k); /* (the tone of the whole game: light clean bass, clear middle, a top that falls away smoothly) */ return [lo, w]; }; // (lets the first crack through, then holds it)
     this.master = G(this.volume); this.wet = G(0.16); this.hall = G(0.2); const echo = G(1);
     [this.wet, this.hall].forEach((w, i) => { const v = c.createConvolver(); v.buffer = this.rooms[i]; w.connect(v); v.connect(echo); });
-    if (n === 2) { const [k, w] = strong(); this.master.connect(k); echo.connect(this.master); w.connect(c.destination); this.end = w; this.bus = null; this.lfe = null; this.music = G(1); this.music.connect(c.destination); return; }
+    if (n === 2) { const [k, w] = strong(); this.master.connect(k); echo.connect(this.master); w.connect(c.destination); this.end = w; this.bus = null; this.lfe = null; this.music = G(1); this.musicLow().connect(c.destination); return; }
     // surround: one input for each speaker, held in pairs, then all into one cable
     const out = this.end = c.createChannelMerger(n); out.connect(c.destination); this.bus = [];
     for (let p = 0; p < n; p += 2) { const m = c.createChannelMerger(2), [k, w] = strong(), sp = c.createChannelSplitter(2); m.connect(k); w.connect(sp); for (const q of [0, 1]) { const g = this.bus[p + q] = G(this.volume); g.connect(m, 0, q); sp.connect(out, q, p + q); } }
@@ -49,7 +49,7 @@ const Sfx = {
     pair(this.master, 0, 1, 1); this.master.gain.value = 1; // (interface sounds: the front pair; the volume sits in the speaker inputs)
     pair(echo, 0, 1, 0.8); pair(echo, 4, 5, 0.75, 0.017); if (n === 8) pair(echo, 6, 7, 0.7, 0.029); // the room answers from all round
     this.lfe = c.createBiquadFilter(); this.lfe.type = 'lowpass'; this.lfe.frequency.value = 95; this.lfe.connect(this.bus[3]);
-    this.music = G(1); { const s = c.createChannelSplitter(2); this.music.channelCount = 2; this.music.channelCountMode = 'explicit'; this.music.connect(s); s.connect(out, 0, 0); s.connect(out, 1, 1); for (const [a, b] of n === 8 ? [[4, 5], [6, 7]] : [[4, 5]]) { const l = G(0.3), r = G(0.3); s.connect(l, 0); s.connect(r, 1); l.connect(out, 0, a); r.connect(out, 0, b); } }
+    this.music = G(1); { const s = c.createChannelSplitter(2); this.music.channelCount = 2; this.music.channelCountMode = 'explicit'; this.musicLow().connect(s); s.connect(out, 0, 0); s.connect(out, 1, 1); for (const [a, b] of n === 8 ? [[4, 5], [6, 7]] : [[4, 5]]) { const l = G(0.3), r = G(0.3); s.connect(l, 0); s.connect(r, 1); l.connect(out, 0, a); r.connect(out, 0, b); } }
     this.setVolume(this.volume);
   },
   setSpeakers(m) { this.spk = m; if (this.ctx) { this.build(); if (typeof Music !== 'undefined' && Music.rewire) Music.rewire(); } },
@@ -59,6 +59,10 @@ const Sfx = {
     const upd = () => { if (!this.ctx) return; if (document.hidden || !document.hasFocus()) this.ctx.suspend().catch(() => {}); else this.ctx.resume().catch(() => {}); };
     document.addEventListener('visibilitychange', upd); window.addEventListener('blur', upd); window.addEventListener('focus', upd);
   },
+  // the bass slider (user, 2026-12-30: "add a bass slider ... that way u can adjust it for late night"): dB more or less below about 120 Hz, for everything: effects, crowd, music, the bass speaker
+  bass: 0,
+  musicLow() { const f = this.ctx.createBiquadFilter(); f.type = 'lowshelf'; f.frequency.value = 120; f.gain.value = this.bass; this.lows.push([f, 0]); this.music.connect(f); return f; },
+  setBass(v) { this.bass = v; if (this.ctx && this.lows) for (const [f, d] of this.lows) f.gain.setTargetAtTime(d + v, this.ctx.currentTime, 0.03); },
   setVolume(v) { this.volume = v; if (this.bus) for (const g of this.bus) g.gain.value = v; else if (this.master) this.master.gain.value = v; },
   // The ears: at `at` (your fighter's head; the camera if there is nobody), facing where the camera faces
   listen(cam, at) {

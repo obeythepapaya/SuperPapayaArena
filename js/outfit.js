@@ -302,17 +302,18 @@ Fighter.prototype.moveSkirt = function (dt, speed) {
     const part = (names, p) => Paint.part(this, names, Paint.of(this), p);
     switch (w) {
       // the shapes themselves are made in Blender (js/paintdata.js), in one painted material per fighter
-      case 'gsword': set.twohand = true; part('gsword', hold); set.grips = [0.15, -0.09]; set.holdTilt = -0.8; mark(hold, 1.9, 0.4); return true;
+      case 'gsword': set.twohand = true; set.edge = new THREE.Group(); hold.add(set.edge); part('gsword', set.edge); set.grips = [0.15, -0.09]; set.holdTilt = -0.8; mark(hold, 1.9, 0.4); return true;
       case 'gaxe': case 'hammer': // a long haft; the head of the axe turns with the swing
         set.twohand = true; part(w, hold); if (w === 'gaxe') { set.edge = new THREE.Group(); hold.add(set.edge); part('gaxeH', set.edge); } set.grips = [0.26, -0.24]; set.holdTilt = -0.95; mark(hold, 1.6, 0.9); return true;
       case 'sns': {
-        const s = oneHand(); part('sns', s); mark(s, 1.05, 0.25); const sh = new THREE.Group(); L.add(sh); sh.position.set(0.06, 0.1, 0.05); set.shield = sh; part('shield', sh); return true;
+        const s = oneHand(); part('sns', s); mark(s, 1.05, 0.25); const sh = new THREE.Group(); L.add(sh); set.shield = sh; for (const q of part('shield', sh)) q.position.set(0.04, 0, 0.085); /* (in front of the fist) */
+        if (this.skel) { sh.userData.bar = new THREE.Vector3(0, 1, 0); const bar = (r, l, x, y, z, rx, mt) => { put(new THREE.CylinderGeometry(r, r, l, 14), mt, sh, x, y, z, { r: [rx, 0, 0] }).userData.bar = true; }; const hide = mat(0x4a3322, { roughness: 0.85, metalness: 0 }), iron = mat(0x34363b, { roughness: 0.5, metalness: 0.75 }); hide.map = Tex.leather(); bar(0.0192, 0.15, 0, 0, 0, 0, hide); for (const y of [-0.078, 0.078]) { bar(0.0215, 0.012, 0, y, 0, 0, iron); bar(0.009, 0.085, 0, y, 0.042, Math.PI / 2, iron); } } /* (what the left fist holds: a wrapped bar on two irons behind the boards. The fist had held nothing) */ return true;
       }
       case 'hatchet': { const s = oneHand(); part('hatchet', s); const hd = set.edge = new THREE.Group(); s.add(hd); part('hatchetH', hd); mark(s, 0.62, 0.15); return true; }
       case 'spear': set.twohand = true; part('spear', hold); set.grips = [-0.1, 0.3]; mark(hold, 2.0, 1.35); return true;
-      case 'musket': set.twohand = true; part('musket', hold); set.grips = [-0.05, 0.45]; muzzle(hold, 0, 0, 1.25); return true;
+      case 'musket': set.twohand = true; part('musket', hold); set.roots[set.roots.length - 1].scale.setScalar(GUN_SIZE); set.grips = [0.012, 0.37]; muzzle(hold, 0, 0, 1.25); return true;
       case 'life': {
-        set.twohand = true; part('life', hold); const gl = LifeFX.gem(glowOf(this, 0x46e0a8)); gl.position.z = 1.165; hold.add(gl, LifeFX.crystal(glowOf(this, 0x46e0a8))); set.gemGlow = gl; muzzle(hold, 0, 0, 1.28); set.grips = [-0.1, 0.3]; set.holdTilt = -1.15; return true; // (js/lifedata.js, lifefx.js)
+        set.twohand = true; for (const q of part('life', hold)) if (q.geometry.attributes.position) Real.handle(q.geometry, 'life'); const gl = LifeFX.gem(glowOf(this, 0x46e0a8)); gl.position.z = 1.165; hold.add(gl, LifeFX.crystal(glowOf(this, 0x46e0a8))); set.gemGlow = gl; muzzle(hold, 0, 0, 1.28); set.grips = [-0.1, 0.3]; set.holdTilt = -1.15; return true; // (js/lifedata.js, lifefx.js)
       }
       case 'fire': {
         set.twohand = true; part('fire', hold);

@@ -90,7 +90,7 @@ WEAPONS.spear = {
   rmbText: 'Block',
   light(f) { lightAct(f); },
   heavy(f, c) {
-    f.startAct(meleeAct(f, { kind: 'heavy', dmg: 156 + 42 * c, wind: 0.28, dur: 0.8, anim: 'stabH', range: 3.9, arc: 42, lunge: 1.1, opts: { knock: 3, slow: { mul: 0.6, t: 2 } } })); // (user, 2026-12-29: "Spear heavy is a stab." It was a wide sweep)
+    f.startAct(meleeAct(f, { kind: 'heavy', dmg: 156 + 42 * c, wind: 0.28, dur: 0.8, anim: 'stabH', range: 4.5, arc: 34, lunge: 1.5, opts: { knock: 3, slow: { mul: 0.6, t: 2 } } })); // (user, 2026-12-29: "Spear heavy is a stab." It was a wide sweep)
   },
   abilities: {
     q: { name: 'Hurl Spear', cd: 15, icon: '➶', desc: 'Throw a spear. The first enemy hit is knocked down (stunned 1.2 s).', ai: { min: 4, max: 22 },
@@ -124,16 +124,16 @@ WEAPONS.spear = {
 WEAPONS.musket = {
   id: 'musket', name: 'Musket', role: 'Marksman', pref: 17, atk: 45, rmb: 'aim', autoFire: true, reloadTime: RELOAD, hpMul: 0.85, speed: 0.97, icon: '🎯', color: '#c9a77a', projSpeed: 0,
   desc: 'Long-range sharpshooter. Hold right mouse to aim for heavy hits. Snare traps and a point-blank blast keep divers off you.',
-  rmbText: 'Aim down sights (+50% damage)',
+  rmbText: 'Aim down sights (+50% damage, exact; from the hip the ball strays)',
   light(f) {
     if (f.reload > 0) return;
     const stance = f.has('stance'), ads = f.aiming;
     const aimed = ads && f.aimHeld > 0.45; // an aimed shot needs a moment of steady aim
     const dmg = stance ? 96 : aimed ? 138 : 88;
-    f.startAct({ kind: 'light', dur: stance ? 0.3 : 0.3, anim: 'shoot', moveMul: 1, lockFace: true, range: 45, events: [{ at: 0.02, fn: () => {
+    f.startAct({ kind: 'light', dur: stance ? 0.3 : 0.3, anim: 'shoot', moveMul: 1, lockFace: true, range: 45, events: [{ at: ads || stance || f._shoulder > 0.05 ? 0.02 : 0.075, fn: () => { /* (from the hip the barrel swings up first) */
       const over = f.has('overload'), ember = f.has('emberload'); delete f.st.overload; delete f.st.emberload; // a round loaded by a skill
       if (over || ember) for (const k of ['q', 'r', 'f']) { const ab = f.kit.musket[k]; if (ab.loads === (over ? 'overload' : 'emberload')) f.cdsBy.musket[k] = ab.cd; } // (its cooldown starts now)
-      G.hitscan(f, dmg * 0.75 * (over ? 1.5 : 1), 60, Object.assign({ kind: 'ranged', shot: true, over, spread: (aimed || stance) ? 0.002 : 0.014, falloff: true }, ember ? { burn: { dps: 20, t: 9 } } : {}));
+      G.hitscan(f, dmg * 0.75 * (over ? 1.5 : 1), 60, Object.assign({ kind: 'ranged', shot: true, over, spread: gunSpread(f), falloff: true }, ember ? { burn: { dps: 20, t: 9 } } : {}));
       if (over || ember) { G.fx.burst(f.tipPos(), over ? ROUND.overload : ROUND.emberload, 18, 5); if (over) G.shakeAt(f, 0.2); }
       f.reload = stance ? 0.36 : RELOAD;
       if (stance && f.has('stance') && --f.st.stance.n <= 0) { delete f.st.stance; f.reload = RELOAD; } // (the last round: up again, and load)

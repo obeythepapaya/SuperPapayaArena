@@ -35,6 +35,7 @@ const Catches = {
     for (const k in this.WORD) { const on = f.alive && f.has(k), s = S[k] || (S[k] = { on: false, t: -9 }); if (on && !s.on && tell && G.time - s.t > this.GAP) { s.t = G.time; this.say(f, k); } s.on = on; }
   },
   say(f, k) {
+    if (Opt.v.words !== 'on') return; // (user, 2026-12-31: only damage and its kind pop up; what you suffer from stands in the row of signs below)
     if (f !== G.player) return Nums.add(f, this.WORD[k][0], 'catch ' + k); // (on the one you hit it stands among your numbers)
     if (!this.box) { this.box = document.createElement('div'); this.box.className = 'catches'; $('floats').appendChild(this.box); }
     const el = document.createElement('div'); el.className = 'catchW'; el.style.color = this.WORD[k][1]; el.innerHTML = `<i>${FX[k].icon}</i>${this.WORD[k][0]}`; this.box.appendChild(el); this.list.push({ el, t: 0 }); while (this.list.length > 4) this.list.shift().el.remove();
@@ -49,18 +50,19 @@ const Catches = {
 const Recap = {
   KEEP: 15, SHOW: 7, list: [], t: 0, up: true,
   // what: 'light', 'heavy', 'burn', 'bleed', 'poison' or the id of a skill
-  add(src, dmg, what) { const n = G.time; this.list.push({ src, dmg, what: what || '', wid: src ? src.wid : '', t: n }); while (this.list.length && (n - this.list[0].t > this.KEEP || this.list.length > 120)) this.list.shift(); },
+  add(src, dmg, what) { const n = G.time; this.list.push({ src, dmg, what: what || '', wid: src ? src.wid : '', t: n, held: !!(G.player && (G.player.has('stun') || G.player.reeling())) }); while (this.list.length && (n - this.list[0].t > this.KEEP || this.list.length > 120)) this.list.shift(); },
   byId: null, skill(id) { if (!this.byId) { this.byId = new Map(); for (const w in WEAPONS) for (const a of WEAPONS[w].pool || []) this.byId.set(a.id, a); } return this.byId.get(id); },
-  name(what) { const a = this.skill(what); return a ? a.name : { light: 'Light attack', heavy: 'Heavy attack', burn: 'Burning', bleed: 'Bleeding', poison: 'Poison' }[what] || 'Hit'; },
-  icon(x) { const a = this.skill(x.what); if (a) return a.icon; if (FX[x.what]) return FX[x.what].icon; return x.src && !x.src.beast ? wIc(x.wid) : '💥'; },
+  name(what) { const a = this.skill(what); return a ? a.name : { light: 'Light attack', heavy: 'Heavy attack', burn: 'Burning', bleed: 'Bleeding', poison: 'Poison', ballista: 'Ballista bolt' }[what] || 'Hit'; },
+  icon(x) { const a = this.skill(x.what); if (a) return a.icon; if (FX[x.what]) return FX[x.what].icon; if (x.what === 'ballista') return '🏹'; return x.src && !x.src.beast ? wIc(x.wid) : '💥'; },
   show(src) {
     const now = G.time, sum = new Map(); let all = 0;
     for (const h of this.list) { if (now - h.t > this.KEEP) continue; const key = (h.src ? h.src.id : '') + '|' + h.what + (h.what === 'light' || h.what === 'heavy' ? h.wid : ''), x = sum.get(key) || { src: h.src, what: h.what, wid: h.wid || (h.src && h.src.wid), n: 0, d: 0 }; x.n++; x.d += h.dmg; sum.set(key, x); all += h.dmg; }
-    const last = this.list[this.list.length - 1]; this.list = []; if (!all) return; const top = [...sum.values()].sort((a, b) => b.d - a.d).slice(0, 5), many = new Set([...sum.values()].map(x => x.src)).size > 1, el = $('recap');
+    const last = this.list[this.list.length - 1], L = this.list.filter(h => now - h.t <= this.KEEP), me = this.me || {}, part = (fn) => L.reduce((s, h) => s + (fn(h) ? h.dmg : 0), 0); this.list = []; if (!all) return; const top = [...sum.values()].sort((a, b) => b.d - a.d).slice(0, 5), who = new Set([...sum.values()].map(x => x.src).filter(Boolean)).size, many = who > 1, el = $('recap');
+    const r = { by: src ? src.name : '', wid: src && !src.beast ? src.wid : '', last: last ? this.name(last.what) : '', all, who, secs: L.length ? now - L[0].t : 0, held: part(h => h.held), heavy: part(h => h.what === 'heavy'), dot: part(h => ['burn', 'bleed', 'poison'].includes(h.what)), tired: !!me.tired, pots: me.pots | 0, left: src && src.alive && !src.beast ? Math.ceil(src.hp) : 0, me: G.player.wids.map(w => WEAPONS[w].name.toLowerCase()).join(' and '), mode: G.war ? 'Team war' : G.warm ? 'Warm-up' : G.ffa ? 'Free for all' : G.teamSize === 1 || G.soloMatch === 1 || (Net.q && Net.q.mode === 1) ? 'Duel' : 'Arena', rows: top.map(x => ({ what: x.what, wid: x.wid, name: this.name(x.what), n: x.n, d: x.d, src: x.src ? x.src.name : '' })) }; r.tip = Deaths.tip(r); Deaths.add(r);
     el.innerHTML = `<div class="rcH">${src ? `<b style="color:${cssOf(src)}">${src.name}</b> took you down${last ? ` with <u>${this.name(last.what)}</u>` : ''}` : 'What took you down'}</div>` + top.map(x => `<div class="rcR"><span class="rcI">${this.icon(x)}</span><span class="rcN">${this.name(x.what)}${x.n > 1 ? ` <s>× ${x.n}</s>` : ''}${many && x.src ? ` <em style="color:${cssOf(x.src)}">${x.src.name}</em>` : ''}</span><i><q style="width:${Math.round(x.d / top[0].d * 100)}%"></q></i><b>${x.d}</b></div>`).join('') +
-      `<div class="rcF">${all} damage in ${this.KEEP} s${src && src.alive && !src.beast ? ` · ${src.name} had ${Math.ceil(src.hp)} health left` : ''}</div>`;
-    el.classList.toggle('side', !!(G.war || G.ffa || G.teamSize > 1)); el.classList.add('on'); this.t = this.SHOW; // (in team fights at the left edge: you watch your team go on)
+      `<div class="rcF">${all} damage in ${this.KEEP} s${src && src.alive && !src.beast ? ` · ${src.name} had ${Math.ceil(src.hp)} health left` : ''}</div>${r.tip ? `<div class="rcT">${r.tip}</div>` : ''}`;
+    el.classList.add('side', 'on'); this.t = this.SHOW; // (always at the left edge: in the middle the scoreboard of a lost round lay on top of it. It stays in Your deaths: mastery.js)
   },
   clear() { this.list = []; this.t = 0; $('recap').classList.remove('on'); },
-  update(dt) { const up = !!(G.player && G.player.alive); if (up && !this.up) this.clear(); this.up = up; if (this.t > 0 && (this.t -= dt) <= 0) $('recap').classList.remove('on'); }
+  update(dt) { const up = !!(G.player && G.player.alive); if (up) { const p = G.player, m = this.me || (this.me = {}); m.tired = p.has('exhaust') || p.stamina < 12; m.pots = p.potions; } if (up && !this.up) this.clear(); this.up = up; if (this.t > 0 && (this.t -= dt) <= 0) $('recap').classList.remove('on'); }
 };

@@ -38,9 +38,9 @@ const Firs = (() => {
   function depth() { const d = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: map(), alphaTest: 0.35, side: THREE.DoubleSide }); d.onBeforeCompile = (s) => { s.uniforms.uFt = U.uFt; s.vertexShader = s.vertexShader.replace('void main() {', 'attribute vec2 fk; uniform float uFt;\nvoid main() {').replace('#include <begin_vertex>', '#include <begin_vertex>' + SWAY); }; return d; }
   // list: [x, y (ground), z, turn, height in m, width factor]; far = the light ones that nobody comes near
   function plant(root, list, bark, far, snow) {
-    const kinds = far ? [1, 2] : [1, 2, 3], out = []; kinds.forEach((s, i) => { const l = list.filter((_, k) => k % kinds.length === i); if (!l.length) return;
-      const q = many(root, geo(s, far), mat(snow || 0, far ? 0.5 : 0.85), l.map(([x, y, z, a, h, w]) => [x, y, z, a, h * (w || 1), h, h * (w || 1)]), !far); q.userData.air = true; if (!far) { q.customDepthMaterial = depth(); q.receiveShadow = true; } else q.receiveShadow = false; out.push(q); });
-    const tr = new THREE.CylinderGeometry(0.004, 0.03, 0.98, far ? 4 : 8, 1, true); tr.translate(0, 0.47, 0); many(root, tr, bark, list.map(([x, y, z, a, h]) => [x, y, z, a, h, h, h]), !far); return out;
+    const kinds = far ? [1, 2] : [1, 2, 3], out = [], by = []; kinds.forEach((s, i) => { const l = list.filter((_, k) => k % kinds.length === i); if (!l.length) return;
+      const q = many(root, geo(s, far), mat(snow || 0, far ? 0.5 : 0.85), l.map(([x, y, z, a, h, w]) => [x, y, z, a, h * (w || 1), h, h * (w || 1)]), !far); q.userData.air = true; if (!far) { q.customDepthMaterial = depth(); q.receiveShadow = true; } else q.receiveShadow = false; out.push(q); by[i] = q; });
+    const tr = new THREE.CylinderGeometry(0.004, 0.03, 0.98, far ? 4 : 8, 1, true); tr.translate(0, 0.47, 0); const tm = many(root, tr, bark, list.map(([x, y, z, a, h]) => [x, y, z, a, h, h, h]), !far); out.parts = (k) => [[by[k % kinds.length], Math.floor(k / kinds.length)], [tm, k]]; return out; // (parts: which copies tree number k is made of: siege.js cuts them down)
   }
   return { on, plant, tick: (t) => { U.uFt.value = t % 3600; } };
 })();

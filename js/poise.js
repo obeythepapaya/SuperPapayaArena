@@ -2,10 +2,10 @@
 // Who can be knocked out of what they are doing: staggers, grit and blocking.
 //   (a light attack: damage only, it stops nothing, unless a buff makes it stagger: user, 2026-12-25)
 //   flinch   a skill that does not stagger or a charged spell: 0.22 s, stops attacks without grit, casts and drinking; you can still roll out of it
-//   stagger  a heavy attack or a skill that says so: 0.75 s, stops everything, no roll until it is over (when two opponents do it by turns: 0.45 s the second time, then only flinches for 5 s)
+//   stagger  a heavy attack or a skill that says so: 1 s, stops everything, no roll until it is over (when two opponents do it by turns: 0.6 s the second time, then only flinches for 5 s)
 //   grit     no flinch and no stagger while it lasts. Only HARD CC cancels what you are doing: a stun, a knockdown, a launch (roots hold your feet, damage still counts), and pushes and pulls do not move you: many skills until their last blow has landed, heavy attacks only with the bonus for it (grit.js),
 //            or while a skill or bonus gives it
-const STAGGER = { flinch: 0.22, full: 0.75, again: 0.45, memory: 5 }; // (0.5 and 0.3 until 2026-12-27; user: "stagger needs to last longer". On the user's clips somebody hit reels for 0.6 to 0.65 s; ours adds the moment it takes to step in with the slower light attacks)
+const STAGGER = { flinch: 0.22, full: 1, again: 0.6, memory: 5 }; // (0.75 and 0.45 until 2026-12-30: whoever struck needs that long to recover from a heavy attack, so both were free at the same moment and it felt like nothing. Now the one who struck is about a quarter of a second ahead. Still shorter than a real stun. 0.5 and 0.3 until 2026-12-27; user: "stagger needs to last longer". On the user's clips somebody hit reels for 0.6 to 0.65 s; ours adds the moment it takes to step in with the slower light attacks)
 // Blocking (right mouse), only from the front (user, 2026-12-23): a block takes no damage at all, it costs stamina: [stamina lost per point of damage].
 // Every blow, shot and shockwave that comes at you is stopped, skills too, with everything it would have done to you. What goes off on the spot you stand on is not
 // (marked `unblockable`): burning ground, pillars, storms, falling ice, the black hole, a bomb stuck to you, a trap; and the orb, the tether and the rupturing bolt.
@@ -52,7 +52,8 @@ Fighter.prototype.takeStagger = function (big, fixed, src, up) { // fixed = alwa
   const a = tgt.act; let lost = tgt.charging || !!tgt.prep;
   if (a && ['light', 'heavy', 'ability', 'drink', 'swap'].includes(a.kind) && (big || a.kind === 'light' || a.kind === 'heavy' || !(a.dash && a.t < a.dash.to))) { lost = lost || !a.events || !a.events.length || !a.events.every(e => e.done); tgt.act = null; tgt.buffer = null; } // (lost: it had not done its work yet)
   tgt.charging = false;
-  const s = tgt.st.stagger; if (big || !(s && s.t > dur)) tgt.addStatus('stagger', dur, { n: big ? 2 : 1 });
+  // nothing cuts a stagger short: a shorter one on top leaves the time that was left, and a flinch never turns it into something you can roll out of
+  const s = tgt.st.stagger, left = s && s.t > 0 ? s.t : 0; if (big) tgt.addStatus('stagger', Math.max(dur, s && s.n === 2 ? left : 0), { n: 2 }); else if (!(left > dur || (left && s.n === 2))) tgt.addStatus('stagger', dur, { n: 1 });
   if (up) { G.float(tgt, 'LAUNCHED', 'air'); tgt.cry('Air'); }
   else if (big && !tgt.has('stun') && !tgt._stunNow) { G.float(tgt, 'STAGGERED', 'stag'); Sfx3(tgt, 'stagger', 0.8); tgt.cry('Stag'); } // (ccfeel.js; a blow that stuns says only that)
   else if (lost && !tgt._stunNow) Cry.cut(tgt);

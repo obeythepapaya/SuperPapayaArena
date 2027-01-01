@@ -16,7 +16,7 @@ Phys.shape = function (o) {
     M.root.traverse(q => {
       if (!q.isMesh || q.userData.air) return; const m = Array.isArray(q.material) ? q.material[0] : q.material, g = q.geometry.userData.hit || q.geometry; // (a fluted column counts as a plain round one)
       if (!m || (m.transparent && m.opacity < 0.9) || m.isShaderMaterial || m.alphaTest > 0 || m.blending === THREE.AdditiveBlending || (m.side === THREE.DoubleSide && /Plane|Shape/.test(g.type))) return; // (cloth, leaves and fire let a shot through)
-      if (!g.boundingSphere) g.computeBoundingSphere(); const add = (w) => { const b = g.boundingSphere.clone().applyMatrix4(w); if (q.castShadow || b.radius > 0.4) M.solid.push({ g, m: w, c: b.center, r: b.radius }); };
+      if (!g.boundingSphere) g.computeBoundingSphere(); const add = (w) => { const b = g.boundingSphere.clone().applyMatrix4(w); if (q.castShadow || q.userData.solid || b.radius > 0.4) M.solid.push({ g, m: w, c: b.center, r: b.radius }); };
       if (q.isInstancedMesh) for (let k = 0; k < q.count; k++) { q.getMatrixAt(k, m4); add(new THREE.Matrix4().multiplyMatrices(q.matrixWorld, m4)); } else add(q.matrixWorld.clone());
     });
   }

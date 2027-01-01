@@ -423,6 +423,7 @@ class Effects {
     } else if (BOLTS[o.model]) { g.add(this.fastBolt(o.model));
     } else if (o.model === 'orb' || o.model === 'orbHeal') { g.add(this.voidOrb(o.model === 'orbHeal'));
     } else if (THROWN[o.model]) { g.add(this.thrownAxe(o.model));
+    } else if (o.model === 'bolt') { g.add(Siege.bolt()); // (out of a ballista: siege.js)
     } else if (o.model === 'javelin') {
       const m = Paint.thrown('spear'); m.position.z = -0.95; g.add(m);
     } else if (o.model === 'axe') { // end over end

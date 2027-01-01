@@ -239,7 +239,7 @@ WEAPONS.hatchet = {
       } },
     r: { name: 'Savage Leap', cd: 13, icon: '🐺', desc: 'Swing the axe round like a windmill, twice, pushing forward each time (5 m in all). Both hits stagger, the second also slows. You are a little slower while the axe comes to rest.', ai: { min: 0.5, max: 5.5 },
       use(f) {
-        abSwing(f, { anim: 'mill', hits: [0.3, 0.72], dur: 1.12, range: 2.8, arc: 80, dmg: [100, 120], grit: true, follow: {}, wide: [0.12, 0.2], sound: 'heavySwing', opts: (i) => ({ stagger: true, sure: i ? 0.7 : 0.75, ...(i ? { slow: { mul: 0.6, t: 2 } } : {}) }) });
+        abSwing(f, { anim: 'mill', hits: [0.3, 0.72], dur: 1.12, range: 2.8, arc: 80, dmg: [100, 120], grit: true, follow: {}, wide: [0.12, 0.2], sound: 'heavySwing', opts: (i) => ({ stagger: true, sure: STAGGER.full, ...(i ? { slow: { mul: 0.6, t: 2 } } : {}) }) });
         const a = f.act, step = (dist, from, to) => ({ dist, from, to, dir: fwd(f.yaw), speed: dist / (to - from) }); a.moveMul = 0; a.range = 5.5;
         a.dash = step(3, 0.04, 0.3); a.then = { at: 0.42, fn: () => { if (f.act === a) a.dash = step(2, 0.42, 0.7); } }; a.tail = { from: 0.84, mul: 0.6 };
         G.later(0.77 * PACE.ability / slowOf(f.wid, 'ability'), () => { if (f.act !== a || !f.alive) return; const p = ahead(f, 1.25); G.fx.crack(p, 1.25, 0xff9a50, 2.4, 0.7); G.fx.dust(p); G.shakeAt(f, 0.16); }); // (the second one ends in the floor)

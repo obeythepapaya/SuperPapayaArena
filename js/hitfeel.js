@@ -45,17 +45,31 @@ G.hitmarker = (n = 0, tgt) => {
   if (!(n & HIT.SHIELD)) Confirm.hit(n); const el = tgt && !(n & HIT.QUIET) && $('pl_' + tgt.id); if (el) Again.go(el, 'struck', 0.25);
   Again.go($('cross'), 'hit', 0.2); Again.go($('hitmark'), 'on' + (n & HIT.FAR ? ' far' : '') + (n & HIT.BIG ? ' big' : '') + (n & HIT.SHIELD ? ' shield' : '') + (n & HIT.KILL ? ' kill' : n & HIT.CRIT ? ' crit' : ''), 0.4, true); };
 
-// ---- damage numbers: only yours (what you deal, and what happens to you), in a stack to the right of the enemy's health bar; the newest is beside the bar and pushes the older ones up.
+// ---- the kind of damage as a small sign beside the number (user, 2026-12-31: "needs to turn into a icon"); our own drawings
+const DSIGN = {
+  slash: ['#efe6d2', '<path d="M1.500 19.500C12 26 27 14 20.500 .8 20 10 12.500 17 1.500 19.500Z"/>'],
+  crush: ['#ffa04d', '<path d="M4.8 17.2L-2.4 12.5L6.2 13.0L3.7 5.7L9.8 10.4L12.0 0.7L14.2 10.4L20.3 5.7L17.8 13.0L26.4 12.5L19.2 17.2Z"/><path d="M8.2 17.2L4.8 14.9L8.9 15.0L7.9 11.5L10.8 13.6L12.0 9.0L13.2 13.6L16.1 11.5L15.1 15.0L19.2 14.9L15.8 17.2Z" fill="#fff0c0"/><path d="M-.5 18.800h9l1.800 2.200 2.200-2.200h12v2.600H14l-3.300 3-3-3H-.5z" fill="#ffd9a8"/>'],  // (a blast where something hits the ground)
+  thrust: ['#cfe0ff', '<g transform="rotate(45 12 12)"><path d="M12-1 17 8.500 13.700 12h-3.400L7 8.500Z"/><path d="M10.700 13h2.600v12h-2.600z"/><path d="M8 13.200h8v2H8z"/></g>'],
+  void: ['#c894ff', '<path d="M12 1.500A10.500 10.500 0 1 1 1.500 12h3.800A6.700 6.700 0 1 0 12 5.300Z"/><circle cx="12" cy="12" r="3.600"/>'],
+  ice: ['#8fe3ff', '<g fill="none" stroke="#8fe3ff" stroke-width="2.400" stroke-linecap="round"><path d="M12 1.500v21M2.900 6.750l18.200 10.500M21.100 6.750 2.900 17.250"/><path d="M9 3.800l3 2.800 3-2.800M9 20.200l3-2.800 3 2.800M2.800 10.600l4-1.200-.9-4M21.200 13.400l-4 1.200.9 4M21.200 10.600l-4-1.200.9-4M2.800 13.400l4 1.200-.9 4"/></g>'],
+  fire: ['#ff9445', '<path d="M12.500 1C13.500 6 19.500 8.500 19.500 15A7.500 7.500 0 0 1 4.500 15C4.500 11.500 6.500 9.500 7.500 7.500 8.300 9.500 9.200 10.200 10 10.500 9.500 7 10.500 3.500 12.500 1Z"/><path d="M12.200 12.500c.6 2 2.800 2.800 2.800 5a3 3 0 0 1-6 0c0-2 2-3 3.200-5Z" fill="#ffe08a"/>'],
+  life: ['#93ff9f', '<path d="M9.500 2.500h5v7h7v5h-7v7h-5v-7h-7v-5h7Z"/>'],
+  bleed: ['#ff6a60', '<path d="M12 1.500C16.500 8 19 11 19 15A7 7 0 0 1 5 15C5 11 7.500 8 12 1.500Z"/>'],
+  poison: ['#bfe356', '<circle cx="9" cy="15" r="7"/><circle cx="18" cy="8.500" r="4"/><circle cx="10.500" cy="4" r="2.500"/>']
+};
+{ const st = document.createElement('style'); st.textContent = Object.entries(DSIGN).map(([k, [c, p]]) => `.dt.${k}{background-image:url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="-1 -1 26 26" fill="${c}">${p}</svg>`)}")}`).join(''); document.head.appendChild(st); }
+
+// ---- damage numbers: only yours (what you deal, and what happens to you), to the right of the enemy's health bar above the head (user, 2026-12-31); the newest stands beside the bar and pushes the older ones up.
 // Your own (damage taken, your dodges and blocks) stand to the left of you.
 const Nums = {
-  LIFE: 1.5, FADE: 0.35, MOST: 6, stacks: new Map(),
+  LIFE: 1.5, FADE: 0.35, MOST: 4, stacks: new Map(),
   mine(f, src) { const p = G.player; return !!p && (f === p || src === p); },
-  add(f, text, cls) {
+  add(f, text, cls, type = '') {
     let s = this.stacks.get(f); if (!s) { const el = document.createElement('div'); el.className = 'nums' + (f === G.player ? ' me' : ''); $('floats').appendChild(el); this.stacks.set(f, s = { el, list: [] }); }
     // burning, bleeding and healing come in many small bites: they add up in one line
-    const last = s.list[s.list.length - 1], n = parseInt(text, 10); if (last && last.cls === cls && (cls === 'burn' || cls === 'bleed' || cls === 'heal') && last.t < 0.9 && Number.isFinite(n)) { last.n += n; last.t = 0; last.el.textContent = (cls === 'heal' ? '+' : '') + last.n; return; }
+    const last = s.list[s.list.length - 1], n = parseInt(text, 10); if (last && last.cls === cls && last.type === type && (cls === 'burn' || cls === 'bleed' || cls === 'heal') && last.t < 0.9 && Number.isFinite(n)) { last.n += n; last.t = 0; last.el.firstChild.textContent = (cls === 'heal' ? '+' : '') + last.n; return; }
     if (last && last.text === text && !/\d/.test(text) && last.t < 0.5) { last.t = 0; return; } // (the same word twice at once: one line)
-    const el = document.createElement('div'); el.className = 'float ' + cls; el.textContent = text; s.el.appendChild(el); s.list.push({ el, t: 0, cls, text, n });
+    const el = document.createElement('div'); el.className = 'float ' + cls; el.appendChild(document.createTextNode(text)); if (type) { const k = document.createElement('i'); k.className = 'dt ' + type.toLowerCase(); k.title = type; el.appendChild(k); } s.el.appendChild(el); s.list.push({ el, t: 0, cls, text, n, type });
     while (s.list.length > this.MOST) s.list.shift().el.remove();
   },
   clear() { for (const s of this.stacks.values()) s.el.remove(); this.stacks.clear(); },
@@ -63,16 +77,16 @@ const Nums = {
     for (const [f, s] of this.stacks) {
       for (let i = s.list.length - 1; i >= 0; i--) { const x = s.list[i]; x.t += dt; if (x.t > this.LIFE) { x.el.remove(); s.list.splice(i, 1); } else if (x.t > this.LIFE - this.FADE || x.o) x.el.style.opacity = x.o = Math.min(1, (this.LIFE - x.t) / this.FADE); }
       if (!s.list.length || f.dropped) { s.el.remove(); this.stacks.delete(f); continue; }
-      const u = Math.max(1, HudEdit.unit() * 0.8), own = f === G.player, p = own ? screenOf(new V3(f.pos.x, f.pos.y + 1.45 * MODEL_S, f.pos.z)) : screenOf(new V3(f.pos.x, f.pos.y + (f.plateY || (2.35 - DUCK.cam[f.low] * 1.3) * MODEL_S), f.pos.z)); if (!p) { s.el.style.display = 'none'; continue; }
+      const u = Math.max(1, HudEdit.unit() * 0.8), own = f === G.player, p = own ? screenOf(new V3(f.pos.x, f.pos.y + 1.45 * MODEL_S, f.pos.z)) : screenOf(new V3(f.pos.x, f.pos.y + (f.plateY || (2.35 - DUCK.cam[lowLook(f)] * 1.3) * MODEL_S), f.pos.z)); if (!p) { s.el.style.display = 'none'; continue; }
       let x = p.x - 70 * u, y = p.y;
-      if (!own) { const k = plateScale(f), b = this.bar(f); x = p.x + b.w / 2 * k + 7 * u; y = p.y - b.h / 2 + (b.y - b.h / 2) * k; }
+      if (!own) { const k = plateScale(f), b = this.bar(f); x = p.x + (b.x - b.w / 2) * k + 6 * u; y = p.y - b.h / 2 + (b.y - b.h / 2) * k; }
       s.el.style.display = ''; s.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) scale(${(own ? u : u * clamp(plateScale(f) / u, 0.85, 1.1)).toFixed(3)})`;
     }
   },
-  // where the bar sits inside the plate (its own size, before it is scaled)
+  // where the bar ends inside the plate (its own size, before it is scaled)
   // (measured only when something in the plate can have changed its size: asking every picture made the browser lay out the page every picture)
-  bar(f) { const el = $('pl_' + f.id); if (!el || el.style.display === 'none') return f._bar || { w: 129, h: 66, y: 22 }; const st = el._st || (el._st = el.querySelector('.plSt')), key = (st ? st.childElementCount : 0) + '|' + innerWidth + '|' + innerHeight, B = el._bars || (el._bars = {}); if (B[key]) return f._bar = B[key];
-    const c = el.offsetHeight ? el.querySelector('.plBar') : null; if (c) f._bar = B[key] = { w: el.offsetWidth, h: el.offsetHeight, y: el.querySelector('.plCol').offsetTop + c.offsetTop + c.offsetHeight / 2 }; return f._bar || { w: 129, h: 66, y: 22 }; }
+  bar(f) { const el = $('pl_' + f.id); if (!el || el.style.display === 'none') return f._bar || { w: 129, h: 66, y: 22, x: 127 }; const st = el._st || (el._st = el.querySelector('.plSt')), key = (st ? st.childElementCount : 0) + '|' + innerWidth + '|' + innerHeight, B = el._bars || (el._bars = {}); if (B[key]) return f._bar = B[key];
+    const c = el.offsetHeight ? el.querySelector('.plBar') : null; if (c) { const q = el.querySelector('.plCol'); f._bar = B[key] = { w: el.offsetWidth, h: el.offsetHeight, y: q.offsetTop + c.offsetTop + c.offsetHeight / 2, x: c.offsetLeft + c.offsetWidth }; } return f._bar || { w: 129, h: 66, y: 22, x: 127 }; }
 };
 
 // ---- the ice block of the ice gauntlet shows how much it still holds, to the one inside and to everybody else
@@ -94,7 +108,7 @@ const IceBars = {
 // ---- (duels and small teams only: in the big wars nobody needs the lists, user 2026-12-24) everybody in one row beside the score: a round badge with the weapon in hand, its rim is the health left. Whoever falls is crossed off; when it is one of your team you are told
 const Faces = {
   build() {
-    const row = (team) => G.war ? [] : G.fighters.filter(x => !x.gone && !x.boss && (G.ffa ? (team === 0 ? x === G.player : x !== G.player) : x.team === team)), L = [row(0), row(1)], most = Math.max(L[0].length, L[1].length), many = most > 5;
+    const row = (team) => G.war || G.jeddy ? [] : G.fighters.filter(x => !x.gone && !x.boss && (G.ffa ? (team === 0 ? x === G.player : x !== G.player) : x.team === team)), L = [row(0), row(1)], most = Math.max(L[0].length, L[1].length), many = most > 5;
     this.list = []; L.forEach((l, i) => { const el = $(i ? 'faceR' : 'faceL'); el.className = 'faces' + (many ? ' many' : ''); el.style.setProperty('--n', Math.min(5, most)); el.replaceChildren(...l.map(f => { const d = document.createElement('div'); d.className = 'fc' + (f === G.player ? ' me' : ''); d.title = f.name; d.style.setProperty('--t', TEAM_CSS[f.team]); d.innerHTML = '<span></span>'; this.list.push({ f, d, up: f.alive, hp: -1, w: '' }); return d; })); });
     $('mateMsg').className = '';
   },

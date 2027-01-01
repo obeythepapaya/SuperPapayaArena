@@ -6,11 +6,11 @@ const Stow = (() => {
   // where = the middle of the piece on the body, tip = which way its point or head looks, out = which way its flat side looks, gap = air to the body; hip = moves with the hips
   const B = (at, tip, gap) => [{ at, tip, out: [0, 0, -1], gap: gap || 0 }];
   const PLACE = {
-    /* (all of it comes up over the LEFT shoulder: the camera looks past the right one, and whatever stands up there is in the way of your aim. user, 2026-12-26) */ gsword: B([-0.02, 1.3, -0.165], [-0.68, -0.73, 0.1], 0.03) /* (room for the crossguard) */, gaxe: B([-0.02, 1.0, -0.165], [-0.4, -0.91, -0.06], 0.01), hammer: B([-0.02, 1.0, -0.165], [-0.4, -0.91, -0.06]) /* the heavy head hangs low behind the legs, the handle comes up over the shoulder where the hand can take it, and nothing is in the way of your view (user, 2026-12-26) */, spear: B([0.0, 1.24, -0.165], [0.55, 0.83, 0.1]), fire: B([0.0, 1.18, -0.165], [0.55, 0.83, 0.1]), life: B([0.0, 1.18, -0.165], [0.55, 0.83, 0.1]), musket: B([0.02, 1.27, -0.165], [0.6, 0.8, 0.06]),
+    /* (all of it comes up over the LEFT shoulder: the camera looks past the right one, and whatever stands up there is in the way of your aim. user, 2026-12-26) */ gsword: B([0.0, 1.20, -0.165], [-0.62, -0.78, 0.04], 0.014) /* (room for the crossguard) */, gaxe: B([-0.03, 1.21, -0.165], [-0.62, -0.78, 0.0], 0.004), hammer: B([-0.03, 1.20, -0.165], [-0.62, -0.78, 0.0], 0.004) /* (user, 2026-12-31: nothing "way too far out": higher and more across the back, the head behind the hip instead of at the heels) */ /* the heavy head hangs low behind the legs, the handle comes up over the shoulder where the hand can take it, and nothing is in the way of your view (user, 2026-12-26) */, spear: B([0.0, 1.16, -0.165], [0.55, 0.83, 0.1]), fire: B([0.02, 1.08, -0.165], [0.55, 0.83, 0.1]), life: B([0.02, 1.08, -0.165], [0.55, 0.83, 0.1]), musket: B([0.02, 1.27, -0.165], [0.6, 0.8, 0.06]),
     sns: [{ at: [0.235, 0.88, -0.17], tip: [0.12, -0.62, -0.78], out: [1, 0, 0.1], hip: true, sheath: true }, { at: [0, 1.32, -0.175], tip: [0, 1, 0.05], out: [0, 0, -1], shield: true }],
     hatchet: [{ at: [0.225, 0.86, -0.1], tip: [0.06, 0.93, 0.34], out: [1, 0, 0], hip: true }]
   };
-  const SMALL = { sns: 1, gsword: 1, gaxe: 0.98, hammer: 0.98, spear: 0.96, fire: 0.88 , life: 0.88 }; // a touch smaller than in the hand, so that they clear the heels and the ground
+  const SMALL = { sns: 1, gsword: 0.94, gaxe: 0.88, hammer: 0.88, spear: 0.86, fire: 0.84, life: 0.84 }; // a touch smaller than in the hand, so that they clear the heels and the ground
   const M = new THREE.Matrix4(), S = new THREE.Matrix4(), v = new V3(), basis = (a, t) => { const m = new THREE.Matrix4(); return m.makeBasis(a, t, new V3().crossVectors(a, t)); };
   function shapeOf(root) { // the outline of a piece in its own space
     const P = []; root.updateMatrixWorld(true); root.traverse(o => { if (!o.isMesh) return; const p = o.geometry.attributes.position, k = Math.max(1, Math.floor(p.count / 700)); for (let i = 0; i < p.count; i += k) P.push(new V3().fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld)); }); return P;
@@ -41,9 +41,10 @@ const Stow = (() => {
       M.copy(basis(D, N)).multiply(S.copy(basis(a, t)).transpose()); g.quaternion.setFromRotationMatrix(M); const L2 = ea[1] - ea[0], mA = (ea[0] + ea[1]) / 2, em = s.hip || s.shield ? et : ext(P.filter(p => Math.abs(p.dot(a) - mA) < L2 * 0.2), t), side = N.dot(v.copy(t).applyQuaternion(g.quaternion)) > 0 ? 1 : -1, inner = side > 0 ? em[0] : em[1], c0 = (et[0] + et[1]) / 2, half = Math.abs(c0 - inner), at = new V3(s.at[0], s.at[1], s.hip ? s.at[2] : lies ? lies[0] - CLOTH : back).addScaledVector(N, half + (s.gap || 0)); // (what lies on the back is the shaft, not the head)
       if (s.sheath) sheath(f, ws, src, P, g, a, t, o2);
       g.position.copy(at).sub(v.copy(mid).applyQuaternion(g.quaternion)); c.add(g); if (!s.hip) c.position.y = -WAIST; (s.hip ? f.body : f.upper).add(c); out.parts.push(c); if (s.sheath) { c.userData.turn = [0.8, 1.04, 0.02]; out.lie = c; }
+      if (s.hip) { const q = (ea[1] - ea[0]) / 2; out.hip = { a: at.clone().addScaledVector(D, -q), b: at.clone().addScaledVector(D, q), r: Math.min(0.075, Math.max(eo[1] - eo[0], et[1] - et[0]) / 2) + 0.022 }; } // (the cape goes over it, capeflow.js)
       if (!s.hip) out.press = { x: at.x, y: at.y, dx: D.x / Math.hypot(D.x, D.y), dy: D.y / Math.hypot(D.x, D.y), half: (ea[1] - ea[0]) / 2, w: s.shield ? (eo[1] - eo[0]) / 2 : 0.05, z: lies ? lies[0] - CLOTH : back, k: lies ? lies[1] : 0 };
       out.len = ea[1] - ea[0]; out.thick = half * 2;
-      if (!s.hip && !s.shield && f.skel && f.buildHuman) strap(f, D, at, out);
+      if (!s.hip && !s.shield && f.skel && f.buildHuman && !((Real.set && Real.set(f)) || (typeof Pieces !== 'undefined' && Pieces.now && Pieces.now(f)) || kindOf(f) === 'knight' || kindOf(f) === 'raider')) strap(f, D, at, out); // (across a breastplate the belt cut in and came out in patches: plate carries the weapon on a hook behind, only cloth and light leather wear the belt. user, 2026-12-31: check all clipping)
     });
     for (const [o, q] of held) o.quaternion.copy(q); if (wasNear === false) Human.near(f, false); return out;
   }
@@ -54,7 +55,7 @@ const Stow = (() => {
   function strap(f, D, at, out) {
     const FE = f.look && f.look.body === 1, l = Math.hypot(D.x, D.y), nx = (s0 => s0)(D.y / l), ny = -D.x / l, k = nx * at.x + ny * at.y, kind = kindOf(f), o = OFF[kind] || 0.034, wd = 0.021, part = (v, n) => v.part[n] || 0;
     const q = (v) => nx * v.r[0] + ny * v.r[1] - k, free = (v) => 0.55 - part(v, 'uarm') - part(v, 'farm') - part(v, 'hand'), head = (v) => 0.4 - part(v, 'head'), hips = (v) => v.r[1] - 1.0, key = `stow${Math.round(nx * 100)}_${Math.round(ny * 100)}_${Math.round(k * 100)}${kind}${FE ? 'F' : ''}`;
-    const m = stdMat(0x35231a, { roughness: 0.7 }); m.color.convertSRGBToLinear(); f.mats.push(m); const n = f.skins ? f.skins[0].length : 0, geos = Human.piece(key, [[(v) => [wd - q(v), wd + q(v), free(v), head(v), hips(v)], () => o, Human.flat(2), true]], FE); Human.wear(f, geos, m);
+    const m = stdMat((f.look && Pieces.color(f.look, 'leather')) ?? 0x35231a, { roughness: 0.7 }); m.color.convertSRGBToLinear(); f.mats.push(m); const n = f.skins ? f.skins[0].length : 0, geos = Human.piece(key, [[(v) => [wd - q(v), wd + q(v), free(v), head(v), hips(v)], () => o, Human.flat(2), true]], FE); Human.wear(f, geos, m);
     f.skins.forEach((L, i) => { for (const x of L.slice(n)) { if (f._near === false) x.layers.mask = i ? 1 : 0; x.castShadow = false; out.parts.push(x); } });
   }
   const kindOf = (f) => { for (const k of ['knight', 'raider', 'ranger', 'mage', 'rogue']) if (f.kind === k || f.outfit === k) return k; return f._okind || 'ranger'; };
@@ -71,7 +72,7 @@ const Stow = (() => {
   function tick(f) {
     const w = f.wids && f.wids.length > 1 ? f.wids[1 - f.wi] : null, all = f._stow || (f._stow = {}); let on = null;
     if (w && f.wsets && f.wsets[w]) { on = all[w]; if (!on || on.ws !== f.wsets[w] || (on.parts.length && (on.n = (on.n || 0) + 1) % 45 === 0 && on.sig !== sigOf(on.ws, f))) { if (on) drop(f, on); on = all[w] = build(f, w); } }
-    const show = f._near !== false || f.isPlayer; for (const k in all) for (const p of all[k].parts) p.visible = all[k] === on && show; f._press = on && show ? on.press : null;
+    const show = f._near !== false || f.isPlayer; for (const k in all) for (const p of all[k].parts) p.visible = all[k] === on && show; f._press = on && show ? on.press : null; f._hipBar = on && show ? on.hip : null;
     const hip = !!(on && PLACE[w] && PLACE[w].some(s => s.hip)); if (f.hung && f._hipW !== hip) { f._hipW = hip; f.beltPots.forEach((o, i) => { const h = f.hung.find(x => x.o === o); if (h) { const t = (hip ? [0.46, 0.8, -1.83] : [1.13, 1.7, -1.83])[i]; h.sx = Math.sin(t); h.cz = Math.cos(t); } }); } // (the bottles make room)
   }
   // lying down the scabbard turns down along the leg instead of standing up in the air

@@ -7,7 +7,7 @@ const GEAR = { knight: 'plate', raider: 'leather', ranger: 'leather', rogue: 'le
 const gearOf = (f) => GEAR[f.outfit] || 'plate';
 // what is under your feet
 const groundOf = (f) => {
-  const id = G.map && G.map.id; if (id === 'temple' || f.onWall) return 'stone'; if (id !== 'crags' && id !== 'war') return 'grass';
+  const id = G.map && G.map.id; if (id === 'temple' || f.onWall) return 'stone'; if (id === 'shrine') return (Math.abs(f.pos.x) < 3 && Math.abs(f.pos.z) > 8.6) || Math.abs(Math.hypot(f.pos.x, f.pos.z) - 9.85) < 1.3 ? 'stone' : 'grass'; if (id !== 'crags' && id !== 'war') return 'grass';
   const { x, z } = f.pos, h = groundH(x, z); if (Math.abs(z - G.map.stream(x)) < 0.95 && f.yOff < 0.1) return 'water'; if (h > 4.4) return 'snow';
   return Math.hypot(groundH(x + 0.5, z) - groundH(x - 0.5, z), groundH(x, z + 0.5) - groundH(x, z - 0.5)) > 0.62 ? 'stone' : 'grass';
 };
@@ -84,8 +84,8 @@ const groundOf = (f) => {
     const g = gearOf(this), near = d2(this.pos, camera.position) < 26, on = near && this.alive && !this.has('vanish') && G.state !== 'menu', say = (n, v) => { if (on) Sfx3(this, n, v); }, low = this.yOff <= 0.02, own = me ? 0.8 : 1;
     const dash = a && (a.dash || a.path || a.kind === 'climb'), hard = () => ['stone'].includes(groundOf(this)) ? 'stone' : 'earth';
     if (foot && low && !dash) {
-      if (this.low === 2) { if (this._crawl > 0.3) say('shift_' + g, own * DUCK.loud[2]); } // (cloth and leather over the ground)
-      else if (speed > 0.8) say(`st_${on ? groundOf(this) : 'stone'}_${g}`, (this.low ? DUCK.loud[1] / 0.68 : 1) * own * (0.4 + 0.6 * Math.min(1, speed / 5.6)) * (this.blocking || this.aiming ? 0.8 : 1));
+      if (this.low === 2) { if (this._crawl > 0.3) say((SOUNDS['crawl_' + g] ? 'crawl_' : 'shift_') + g, own * DUCK.loud[2]); } // (cloth and leather over the ground)
+      else if (speed > 0.8) say(this.low === 1 && SOUNDS['sneak_' + g] && (!on || groundOf(this) === 'stone') ? 'sneak_' + g : `st_${on ? groundOf(this) : 'stone'}_${g}`, (this.low ? DUCK.loud[1] / 0.68 : 1) * own * (0.4 + 0.6 * Math.min(1, speed / 5.6)) * (this.blocking || this.aiming ? 0.8 : 1));
       else if (shuffle > 0.3 && now - q.shift > 0.24) { q.shift = now; say('shift_' + g, own * (0.5 + 0.5 * shuffle)); }
     }
     // pulled up short, or turned right round

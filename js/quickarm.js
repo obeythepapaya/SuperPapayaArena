@@ -7,7 +7,7 @@ const QuickArm = {
   flip() { this.free = !this.free; try { localStorage.setItem('test.noCds', this.free ? '1' : ''); } catch (e) { } if (G.practice) { const d = G.fighters.find(x => x.coolDummy); if (d && G.noCds !== this.free) { d.coolT = null; G.coolHit(d); } } Sfx.init(); Sfx.play('tick', 0.5); this.mark(); if (this.can()) this.draw(); },
   mark() { const b = $('tsCd'); if (b) { b.classList.toggle('on', !this.free); b.innerHTML = `Cooldowns: <b>${this.free ? 'OFF' : 'ON'}</b>`; } },
   tick(dt) { if (!this.free || G.practice || Net.isClient || !G.player || !G.player.alive || G.state !== 'fight') return; if ((this.chk -= dt) <= 0) { this.chk = 1; this.alone = !Net.isHost || !Net.debug().friends; } if (this.alone) G.noCooldowns(G.player); },
-  can() { return this.on && !Net.isClient && !!G.player && G.fighters.includes(G.player) && (G.state === 'paused' || G.netPaused); },
+  can() { return this.on && !Net.isClient && !(G.warm && Net.queued) && (!Net.debug().friends || !!G.world) && !!G.player && G.fighters.includes(G.player) && (G.state === 'paused' || G.netPaused); },
   now() { return JSON.stringify([G.playerWeapons, G.playerWeapons.map(w => (G.loadout || {})[w])]); },
   // a new fighter with these weapons takes your place, where you stand, fresh: full health, nothing on cooldown
   arm() {
@@ -17,7 +17,7 @@ const QuickArm = {
   },
   pick(slot, w) { const P = G.playerWeapons, at = P.indexOf(w); if (at === slot) return; if (at >= 0) P[at] = P[slot]; P[slot] = w; saveSettings(); refreshCards(); Sfx.init(); Sfx.play('take_' + w, 0.8); this.arm(); this.draw(); },
   draw() {
-    const box = $('qArm'), ok = this.can(); box.style.display = ok ? '' : 'none'; if (!ok) return; $('warGear').style.display = 'none'; const all = classWids();
+    const box = $('qArm'), ok = this.can(); box.style.display = ok ? '' : 'none'; Masteries.btn(); if (!ok) return; $('warGear').style.display = 'none'; const all = classWids();
     box.innerHTML = [0, 1].map(s => `<div class="qaR"><b>Weapon ${s + 1}</b><div class="qaL">${all.map(w => `<button type="button" class="qaW${G.playerWeapons[s] === w ? ' on' : ''}" data-s="${s}" data-w="${w}" title="${WEAPONS[w].name}">${wPic(w)}<span>${WEAPONS[w].name}</span></button>`).join('')}</div></div>`).join('') + '<button type="button" class="btn" id="qaSk">Change skills</button> <button type="button" class="btn" id="qaCd">Cooldowns: ' + (this.free ? 'OFF' : 'ON') + '</button><small>Test server only: you get them at once, right where you stand.</small>';
     box.querySelectorAll('.qaW').forEach(b => { b.onclick = () => this.pick(+b.dataset.s, b.dataset.w); }); $('qaSk').onclick = () => this.skills(); $('qaCd').onclick = () => this.flip();
   },

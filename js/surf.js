@@ -4,7 +4,7 @@
 // pictures on the graphics card: A = color, B = which way it leans and how high it is. A material says which layer it wants (Paint: o.tex); until the
 // pictures have arrived every layer is one even color, so a place can always be built at once.
 const Surf = (() => {
-  const L = { floor: [0xb8a998, 2.4], wall: [0xb3a38e, 2.6], stone: [0xcbc6be, 2.2], marble: [0xb8b0a4, 3.2], rock: [0x5b5852, 5], grass: [0x55602e, 2.6], dirt: [0x6a5440, 2.4], gravel: [0x646361, 2.0], snow: [0xc1c5ce, 4], moss: [0x4a5a28, 2.2], wood: [0x48433f, 2.0], bark: [0x645548, 1.4], roof: [0x6f6c66, 2.4] }, N = Object.keys(L), S = 1024; // (color until it is here, how many metres one picture covers)
+  const L = { floor: [0xb6ad9c, 2.2], wall: [0xb3a38e, 2.6], stone: [0xbcb1a0, 1.7], marble: [0x646464, 1.6], rock: [0x5b5852, 5], grass: [0x55602e, 2.6], dirt: [0x6a5440, 2.4], gravel: [0x646361, 2.0], snow: [0xc1c5ce, 4], moss: [0x4a5a28, 2.2], wood: [0x625647, 1.5], bark: [0x645548, 1.4], roof: [0x6f6c66, 2.4] }, N = Object.keys(L), S = 1024; // (color until it is here, how many metres one picture covers)
   const on = typeof Gfx !== 'undefined' && Gfx.real; let A = null, B = null, asked = {}, left = 0; const wait = [];
   const layer = (k) => N.indexOf(k), size = (k) => L[k][1];
   function make() {
@@ -16,14 +16,14 @@ const Surf = (() => {
   // the pictures a place needs, each asked for once
   function need(...names) {
     if (!on || !make()) return; const gl = renderer.getContext();
-    for (const k of names) { if (asked[k]) continue; asked[k] = 1; for (const [t, s] of [[A, 'c'], [B, 'd']]) { left++; fetch(`tex/${k}_${s}.webp?v=4`).then(r => (r.ok ? r.blob() : Promise.reject(r.status))).then(b => createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })).then(im => {
+    for (const k of names) { if (asked[k]) continue; asked[k] = 1; for (const [t, s] of [[A, 'c'], [B, 'd']]) { left++; fetch(`tex/${k}_${s}.webp?v=6`).then(r => (r.ok ? r.blob() : Promise.reject(r.status))).then(b => createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })).then(im => {
       const w = renderer.properties.get(t).__webglTexture; renderer.state.activeTexture(gl.TEXTURE0); renderer.state.bindTexture(gl.TEXTURE_2D_ARRAY, w); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
       gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, layer(k), S, S, 1, gl.RGBA, gl.UNSIGNED_BYTE, im); t.userData = t.userData || {}; clearTimeout(t._mip); t._mip = setTimeout(() => { renderer.state.activeTexture(gl.TEXTURE0); renderer.state.bindTexture(gl.TEXTURE_2D_ARRAY, w); gl.generateMipmap(gl.TEXTURE_2D_ARRAY); }, 30); im.close();
     }).catch(() => { }).finally(() => { if (!--left) setTimeout(() => wait.splice(0).forEach(f => f()), 60); }); } }
   }
   // two pictures that hold measures, not colors to look at (the floor of the temple): taken as they are
   const plans = {}; function plan(name) { if (plans[name]) return plans[name]; const c = document.createElement('canvas'); c.width = c.height = 4; const t = new THREE.Texture(c); t.flipY = false; t.anisotropy = 8; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.needsUpdate = true; left++;
-    fetch(`tex/${name}.webp?v=2`).then(r => (r.ok ? r.blob() : Promise.reject(r.status))).then(b => createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })).then(im => { t.dispose(); t.image = im; t.needsUpdate = true; renderer.initTexture(t); }).catch(() => { }).finally(() => { if (!--left) setTimeout(() => wait.splice(0).forEach(f => f()), 60); }); return (plans[name] = t); }
+    fetch(`tex/${name}.webp?v=4`).then(r => (r.ok ? r.blob() : Promise.reject(r.status))).then(b => createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })).then(im => { t.dispose(); t.image = im; t.needsUpdate = true; renderer.initTexture(t); }).catch(() => { }).finally(() => { if (!--left) setTimeout(() => wait.splice(0).forEach(f => f()), 60); }); return (plans[name] = t); }
   const mean = (k) => new THREE.Color(L[k][0]).convertSRGBToLinear();
   const ready = () => new Promise(r => (left ? wait.push(r) : r()));
   // the part of the shader all of them share. sp: from the two sides a surface looks at most (or from its own uv)

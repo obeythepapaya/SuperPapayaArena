@@ -4,6 +4,7 @@
 // an "ooh" for a heavy blow, a roar and applause for the end of a round, stamping when nothing happens for a while.
 // It only looks at the fight (health, who is alive, the state of the round), so every screen has its own crowd and nothing is sent. Only in the arena, never in the mountains.
 const Crowd = {
+  empty: !/[?&]crowd\b/.test(location.search), // (user, 2026-12-31, on the abandoned hall: "you don't have to do a crowd for this")
   volume: 1, on: true, heat: 0, state: 'idle', seen: new Map(), bufs: {}, live: [], last: {}, quiet: 0,
   FILES: { calm: 1, hot: 1, cheer: 4, roar: 2, ooh: 3, clap: 1, stomp: 2 }, PRE: 0.25, LEN: { calm: 27, hot: 22 },
   LV: { calm: 0.095, hot: 0.155, cheer: 0.22, roar: 0.33, ooh: 0.17, clap: 0.2, stomp: 0.1 }, // (loudness of each; the files are all equally loud. Measured with dev/crowdlevel.code: the murmur stays below an enemy's footstep 6 m away, a cheer below any blow)
@@ -36,10 +37,10 @@ const Crowd = {
   },
   // every picture. Nothing here may touch the fight itself
   update(dt) {
-    const S = Sfx, st = G.state, here = this.on && this.volume > 0 && G.map && G.map.id === 'temple' && st !== 'menu' && G.fighters.length > 1;
+    const S = Sfx, st = G.state, here = this.on && this.volume > 0 && G.map && G.map.id === 'temple' && !this.empty && st !== 'menu' && G.fighters.length > 1;
     if (!S.ctx) return; if (!here) { if (this.out && this.k > 0) { this.k = Math.max(0, this.k - dt / 0.8); this.out.gain.value = this.k * this.k * this.volume; if (!this.k) this.hush(); } this.was = st; this.seen.clear(); this.heat = 0; return; }
     this.load(); if (!this.wire()) return; if (S.ctx.state !== 'running') return;
-    const over = st === 'matchEnd'; this.overT = over ? (this.overT || 0) + dt : 0; this.k = clamp((this.k || 0) + (this.overT > 4 ? -dt / 3 : dt / 1.6), 0, 1); this.out.gain.value = this.k * this.k * this.volume; // (once the numbers are up and the music starts, the stands empty)
+    const over = st === 'matchEnd'; this.overT = over ? (this.overT || 0) + dt : 0; this.k = clamp((this.k || 0) + (this.overT > 4 ? -dt / 3 : dt / 1.6), 0, 1); this.out.gain.value = this.k * this.k * this.volume * (1 - 0.8 * (typeof Movie === 'undefined' ? 0 : Movie.dipK)); // (once the numbers are up and the music starts, the stands empty)
     const calm = this.loop('calm'), hot = this.loop('hot'), fight = st === 'fight' && !G.practice; let low = 0, hit = 0, fell = null;
     if (fight) for (const f of G.fighters) {
       if (f.gone || f.isDummy) continue; let q = this.seen.get(f.id); if (!q || q.r !== G.round) { q = { hp: f.hp, a: f.alive, r: G.round, sum: 0 }; this.seen.set(f.id, q); }

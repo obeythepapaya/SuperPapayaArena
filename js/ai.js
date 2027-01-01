@@ -160,7 +160,7 @@ class Bot {
     if (W.id === 'void' && this.chanT <= 0 && !blade && f.mana < 25 && f.hp > f.maxHp * 0.55 && d > 7 && !f.act && Math.random() < dt * 2) this.chanT = rand(0.8, 1.8);
     if (rmbMode(f) === 'channel' && this.chanT > 0) { this.chanT -= dt; f.rmb = true; }
     if (W.id === 'life' && this.chanT <= 0 && f.mana > 30 && !f.act && G.alliesOf(f, 14).some(a => a.hp < a.maxHp * 0.7) && Math.random() < dt * 2) this.chanT = rand(1, 2);
-    if (W.id === 'musket' && d > 10 && los && !hurt) f.rmb = true;
+    if (W.id === 'musket' && d > 6 && los && !hurt) f.rmb = true; // (from the hip the ball strays)
     if (axes) f.rmb = true;
     // press a skill again when its second part would reach
     for (const k of ['q', 'r', 'f']) if (f.has('fu_' + k) && (!f.kit[f.wid][k].follow.hold || f.kit[f.wid][k].follow.hold(f)) && (d < f.kit[f.wid][k].follow.max || Math.random() < dt * 0.5) && Math.random() < dt * 9) { if (f.kit[f.wid][k].follow.click) f.clickFollow(); else f.tryAbility(k); }
@@ -172,7 +172,7 @@ class Bot {
       if (!ranged && d < atkR + t.radius) {
         if (Math.random() < 0.16 && !f.act) { f.tryHeavy(Math.min(1, rand(0.2, f.heavyGrit() === 'full' ? 1.8 : 1.2))); this.atkCd = 0.6; if (f.act && Math.random() < 0.18 * this.d.chain && f.canFeint()) this.fakeT = rand(0.08, 0.2); } // (now and then only to make you roll)
         else { f.tryLight(); this.atkCd = rand(0.05, 0.3) / this.d.atkRate; }
-      } else if (W.id === 'musket' && d < 45 && f.reload <= 0) {
+      } else if (W.id === 'musket' && d < 45 && f.reload <= 0 && (!f.rmb || f.has('stance') || f.aimHeld > STEADY)) {
         // a hitscan shot can't be dodged once fired, so bots take a moment to line it up and miss a bit more
         f.aimDir.applyAxisAngle(UP, rand(-1, 1) * this.d.aimErr * 0.8);
         f.tryLight(); this.atkCd = rand(0.4, 1.1) / this.d.atkRate;

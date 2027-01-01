@@ -22,7 +22,7 @@ const Cloth = (() => {
 
   // ---------- the limbs as round bars, thicker at the top ----------
   const bar = () => ({ a: V(), d: V(), L: 1, r0: 0, r1: 0 });
-  const LR3 = [0.125, 0.092, 0.075]; // (hip, knee, ankle)
+  const LR3 = [0.14, 0.108, 0.092]; // (hip, knee, ankle)
   const LEGS = [bar(), bar(), bar(), bar(), bar(), bar()], ARMS = [bar(), bar(), bar(), bar()];
   function limb(top, low, l0, l1, b0, b1, r, start) { // both parts of an arm or a leg, seen from what it hangs on
     b0.a.set(0, -start, 0).applyQuaternion(top.quaternion).add(top.position); A.set(0, -l0, 0).applyQuaternion(top.quaternion).add(top.position); b0.d.copy(A).sub(b0.a); b0.L = b0.d.lengthSq(); b0.r0 = r[0]; b0.r1 = r[1];
@@ -89,7 +89,7 @@ const Cloth = (() => {
   const N1 = 12, ZZ = new Float32Array(N1 + 2), YY = new Float32Array(N1 + 2), XX = new Float32Array(N1 + 2), bend = (u, a, b, c, d) => (u < 0.33 ? lerp(a, b, u / 0.33) : u < 0.66 ? lerp(b, c, (u - 0.33) / 0.33) : lerp(c, d, (u - 0.66) / 0.34)), IB = new THREE.Quaternion();
   function cape(f, speed) {
     if (!f.cape) return; f._tw = f.upper.rotation.y + (f._roll ? 0 : f.body.rotation.y); const c = f._cape, K = f.capeC, p = f.cape.geometry.attributes.position; if (!c || !K) return;
-    for (const [a, i] of [[f.armL, 0], [f.armR, 2]]) limb(a, a.userData.low, f.armLen[0], f.armLen[1], ARMS[i], ARMS[i + 1], [0.075, 0.06, 0.05], 0.05);
+    for (const [a, i] of [[f.armL, 0], [f.armR, 2]]) limb(a, a.userData.low, f.armLen[0], f.armLen[1], ARMS[i], ARMS[i + 1], [0.10, 0.076, 0.062], 0.05);
     const ph = G.time * (3 + speed * 1.1) + f.id * 2, am = 0.012 + speed * 0.006, U = f.upper.quaternion, up = f.upper.position; Q.copy(U).invert(); const qi = cape.q || (cape.q = new THREE.Quaternion()); qi.copy(Q);
     // the line it hangs in, from the shoulders down
     const len = K.len || (K.len = -Math.min(...f.capeY)), ds = len / N1, bq = f.body.quaternion, bp = f.body.position, low = !!f._roll || !!f._fall || f._flat > 0; if (low) IB.copy(bq).invert();
@@ -98,12 +98,12 @@ const Cloth = (() => {
       const u = f.capeX[i] / K.w * 2, d = Math.max(0, -f.capeY[i]), jf = Math.min(N1, d / ds), j0 = Math.floor(jf), jt = jf - j0, Zd = ZZ[j0] + (ZZ[j0 + 1] - ZZ[j0]) * jt, Yd = YY[j0] + (YY[j0 + 1] - YY[j0]) * jt, Xd = XX[j0] + (XX[j0 + 1] - XX[j0]) * jt, g = Math.min(1, d / 0.22), s = g * g * (3 - 2 * g), t = u * K.wrap;
       const x0 = K.x * Math.sin(t) / Math.sin(K.wrap), y0 = K.y - K.drop * u * u, z0 = lerp(-K.z, -K.side, Math.pow(Math.abs(u), 1.6)); // the fastened edge
       const x = lerp(x0, f.capeX[i] * (1 + d * 0.35), s) + Xd, y = y0 - Yd + (1 - s) * d * 0.06;
-      P.set(x, y, lerp(z0, -K.z - 0.02 + f.capeX[i] * f.capeX[i] * 0.5, s) - Zd - Math.sin(ph - d * 5 + x * 4) * am * d * 2);
+      P.set(x, y, lerp(z0, -K.z - 0.02 + f.capeX[i] * f.capeX[i] * 0.5, s) - Zd - Math.sin(ph - d * 5 + x * 4) * am * d * 2 + (Math.cos(u * 9.4 + f.id) + 0.45 * Math.cos(u * 17.3 + d * 1.5 + f.id * 2)) * 0.017 * Math.min(1, d * 1.5) * (0.7 + 0.5 * d)); // (deep folds from the shoulders down: heavy wool, no sheet of card)
       if (d > 0.02) {
         const W = f._press; if (W) { const ex = P.x - W.x, ey = P.y - W.y, al = Math.abs(ex * W.dx + ey * W.dy), ac = Math.abs(ex * W.dy - ey * W.dx), lim = W.z + (W.k || 0) * clamp(ex * W.dx + ey * W.dy, -W.half, W.half) - Math.max(0, ac - W.w) * 1.1 - Math.max(0, al - W.half) * 1.6; if (P.z < lim) P.z = lim; } // (the weapon on the back holds the cloth down; stow.js)
         if (y > 0.9) P.z = Math.min(P.z, backAt(x, y) - K.off); out(P, Z1, ARMS, 0.012, 0.14);
         if (y < 1.16) { // over the skirt and the legs: those live below the turned upper body
-          P.y -= WAIST; P.applyQuaternion(U).add(up); const R = reach(f, P.x, P.y, P.z); if (R && P.z < 0) { const need = Math.sqrt(Math.max(0, (R + 0.022) * (R + 0.022) - P.x * P.x)); if (-P.z < need) P.z = -need; } out(P, Z1, LEGS, 0.03, 0.3); P.sub(up).applyQuaternion(qi); P.y += WAIST;
+          P.y -= WAIST; P.applyQuaternion(U).add(up); const R = reach(f, P.x, P.y, P.z) || (f._capeW && P.y < 1.10 ? lerp(0.150, Math.max(f._capeW, f._coat ? Math.min(0.42, (f._tailBack || 0) + 0.035) : 0), Math.min(1, (1.10 - P.y) / 0.24)) : 0); /* (_capeW: how far the plates of a skirt stand out behind, regalia.js) */ if (R && P.z < 0) { const need = Math.sqrt(Math.max(0, (R + 0.022) * (R + 0.022) - P.x * P.x)); if (-P.z < need) P.z = -need; } out(P, Z1, LEGS, 0.03, 0.3); P.sub(up).applyQuaternion(qi); P.y += WAIST;
         }
         if (low) { P.y -= WAIST; P.applyQuaternion(U).add(up).applyQuaternion(bq).add(bp); if (P.y < 0.03) P.y = 0.03; P.sub(bp).applyQuaternion(IB).sub(up).applyQuaternion(qi); P.y += WAIST; } // (rolling over it: it lies on the ground, not in it)
       }
@@ -111,6 +111,14 @@ const Cloth = (() => {
     }
     p.needsUpdate = true; if (f.id % 2 === Math.floor(G.time * 60) % 2) f.cape.geometry.computeVertexNormals();
   }
-  return { Y0, span, ring, add, skirts, cape, sway, reach };
+  // The same measures for the flowing cape (capeflow.js): p, seen from the upper body, out of everything it must not go through. fine = the seen cloth itself (only the last bit)
+  const KQ = new THREE.Quaternion(), HB = [bar()]; function keep(f, p, u, d, fine) {
+    const K = f.capeC, x = p.x, y = p.y; if (y > 0.9 && Math.abs(x) < 0.30) { const b = backAt(x, y) - K.off; if (p.z > b) p.z = b; } const W = f._press; if (W) { const ex = p.x - W.x, ey = p.y - W.y, al = Math.abs(ex * W.dx + ey * W.dy), ac = Math.abs(ex * W.dy - ey * W.dx), lim = W.z + (W.k || 0) * clamp(ex * W.dx + ey * W.dy, -W.half, W.half) - Math.max(0, ac - W.w) * 3.4 - Math.max(0, al - W.half) * 5; if (p.z < lim) p.z = lim; }
+    if (y > 0.75) out(p, Z1, ARMS, fine ? 0.010 : 0.016, 0.16);
+    if (y < 1.20) { const U = f.upper.quaternion, up = f.upper.position; p.y -= WAIST; p.applyQuaternion(U).add(up); const lo = p.y < 1.16, R = reach(f, p.x, p.y, p.z) || (f._capeW && lo ? lerp(0.172, Math.max(f._capeW + 0.05, f._coat ? Math.min(0.42, (f._tailBack || 0) + 0.035) : 0), clamp((1.13 - p.y) / 0.20, 0, 1)) : 0); if (R && Math.abs(p.x) < R + 0.02) { const need = Math.sqrt(Math.max(0, (R + 0.022) * (R + 0.022) - p.x * p.x)); if (-p.z < need && p.z < 0.12) p.z = -need; } const h = f._hipBar; if (h) { const b = HB[0]; b.a.copy(h.a); b.d.copy(h.b).sub(h.a); b.L = b.d.lengthSq(); b.r0 = b.r1 = h.r; out(p, Z1, HB, 0.008, 0.34); } out(p, Z1, LEGS, fine ? 0.026 : 0.034, 0.3); p.sub(up).applyQuaternion(KQ); p.y += WAIST; }
+    return p;
+  }
+  keep.ready = (f) => { KQ.copy(f.upper.quaternion).invert(); for (const [a, i] of [[f.armL, 0], [f.armR, 2]]) limb(a, a.userData.low, f.armLen[0], f.armLen[1], ARMS[i], ARMS[i + 1], [0.10, 0.076, 0.062], 0.05); };
+  return { Y0, span, ring, add, skirts, cape, sway, reach, keep };
 })();
 { const old = Fighter.prototype.moveSkirt; Fighter.prototype.moveSkirt = function (dt, speed) { if (!this.capeC) return old.call(this, dt, speed); if (this._near === false && (this._ct = (this._ct || 0) + dt, (this._cn = (this._cn || this.id) + 1) % 3)) return; if (this._near === false) { dt = this._ct; this._ct = 0; } /* (far away: every third picture) */ Cloth.skirts(this, dt, speed); Cloth.cape(this, speed); }; }

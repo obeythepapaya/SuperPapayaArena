@@ -23,13 +23,13 @@ const SWINGS = {
   gsB: { w: [0.3, 1.06, 0.16, 2.1, -0.12, 0, 1.15, 0.22], s: [[0.14, 1.1, 0.4, 1.05, -0.08, 0, 0.55, 0.2], [-0.08, 1.24, 0.48, 0, 0.02, 0, -0.1, 0.13], [-0.28, 1.38, 0.34, -1.1, 0.18, 0, -0.75, 0.05], [-0.36, 1.48, 0.06, -1.95, 0.4, 0, -1.15, -0.03]] },
   gsC: { w: [-0.12, 1.84, -0.08, -0.14, 2.4, 0, -0.55, -0.26], s: [[-0.11, 1.88, 0.24, -0.1, 1.45, 0, -0.25, -0.04], [-0.07, 1.48, 0.5, 0, 0.36, 0, 0.08, 0.28], [-0.03, 1.12, 0.5, 0.05, -0.42, 0, 0.3, 0.46], [-0.01, 1.0, 0.42, 0.08, -0.6, 0, 0.36, 0.52]] },
   // the spear's three thrusts, with the whole body (user, 2026-12-27; bodyswing.js): from the back hip; from the shoulder, a little downward; and a deep lunge with everything behind it
-  stabH: { w: [-0.34, 1.12, -0.52, 0.08, 0.05, 0, -1.28, -0.06], s: [[-0.27, 1.17, -0.02, 0.04, 0.03, 0, -0.55, 0.12], [-0.16, 1.24, 0.56, 0, 0.01, 0, 0.55, 0.32], [-0.10, 1.25, 0.84, 0, 0, 0, 1.02, 0.46], [-0.11, 1.24, 0.79, 0, 0, 0, 0.97, 0.45]] }, // (the charged stab: drawn right back beside the hip, then everything behind the point)
-  spA: { w: [-0.28, 1.14, -0.32, 0.05, 0.03, 0, -0.95, -0.02], s: [[-0.24, 1.19, 0.05, 0.03, 0.02, 0, -0.35, 0.1], [-0.16, 1.24, 0.5, 0, 0.01, 0, 0.42, 0.24], [-0.12, 1.25, 0.72, 0, 0, 0, 0.8, 0.32], [-0.13, 1.25, 0.66, 0, 0, 0, 0.74, 0.3]] },
-  spB: { w: [-0.3, 1.42, -0.24, 0.1, -0.08, 0, -0.9, -0.08], s: [[-0.26, 1.41, 0.05, 0.05, -0.05, 0, -0.35, 0.06], [-0.18, 1.35, 0.5, 0, -0.03, 0, 0.4, 0.22], [-0.13, 1.29, 0.72, 0, -0.04, 0, 0.78, 0.36], [-0.14, 1.27, 0.66, 0, -0.05, 0, 0.72, 0.34]] },
-  spC: { w: [-0.3, 1.04, -0.38, 0.05, 0.05, 0, -1.1, 0.04], s: [[-0.24, 1.1, 0.04, 0.03, 0.04, 0, -0.4, 0.16], [-0.16, 1.18, 0.52, 0, 0.03, 0, 0.5, 0.32], [-0.11, 1.21, 0.75, 0, 0.02, 0, 0.92, 0.44], [-0.12, 1.21, 0.69, 0, 0.02, 0, 0.86, 0.42]] },
+  stabH: { w: [-0.30, 1.10, -0.24, 0.14, -0.06, 0, -0.95, 0.0], s: [[-0.27, 1.13, 0.16, 0.10, -0.05, 0, -0.5, 0.07], [-0.18, 1.25, 0.92, 0.03, -0.01, 0, 0.26, 0.15], [-0.13, 1.31, 1.18, 0, 0.02, 0, 0.55, 0.20], [-0.14, 1.30, 1.14, 0, 0.01, 0, 0.52, 0.19]] }, // (the charged stab: drawn back beside the hip, then a long deep lunge with both hands behind the point)
+  spA: { w: [-0.26, 1.08, -0.02, 0.22, -0.10, 0, -0.66, 0.02], s: [[-0.24, 1.12, 0.32, 0.15, -0.07, 0, -0.34, 0.06], [-0.17, 1.25, 0.90, 0.03, 0.0, 0, 0.22, 0.10], [-0.14, 1.29, 1.06, 0, 0.02, 0, 0.40, 0.12], [-0.15, 1.28, 1.02, 0.01, 0.01, 0, 0.38, 0.11]] }, // (a real thrust: from the hip up to the chest, the force from the back leg through the hips and the right shoulder into the hand; the shaft slides through the left hand, `slide` in fighter.js; the trunk stays upright, the back elbow out to the side)
+  spB: { w: [-0.27, 1.16, -0.03, 0.22, -0.04, 0, -0.70, 0.02], s: [[-0.25, 1.20, 0.31, 0.15, -0.03, 0, -0.36, 0.05], [-0.17, 1.34, 0.91, 0.03, 0.03, 0, 0.24, 0.08], [-0.14, 1.39, 1.07, 0, 0.04, 0, 0.44, 0.10], [-0.15, 1.38, 1.03, 0.01, 0.03, 0, 0.42, 0.09]] },
+  spC: { w: [-0.29, 1.06, -0.12, 0.22, -0.08, 0, -0.86, 0.0], s: [[-0.26, 1.10, 0.26, 0.15, -0.06, 0, -0.44, 0.08], [-0.17, 1.24, 0.96, 0.03, -0.01, 0, 0.28, 0.16], [-0.13, 1.29, 1.16, 0, 0.02, 0, 0.52, 0.20], [-0.14, 1.28, 1.12, 0, 0.01, 0, 0.49, 0.19]] }, // (the third: the same, with a long step and the shoulder behind it)
   // the great axe's first two, with the whole body (user, 2026-12-27; bodyswing.js): the head is heavy, so it is hauled round from far behind one hip to far behind the other
-  axA: { w: [-0.38, 1.46, -0.08, -2.3, 0.55, 0, -1.35, 0], s: [[-0.3, 1.32, 0.34, -1.12, 0.16, 0, -0.65, 0.12], [-0.04, 1.18, 0.46, 0, -0.07, 0, 0.15, 0.22], [0.22, 1.18, 0.43, 1.12, -0.08, 0, 0.78, 0.26], [0.37, 1.26, 0.26, 2.0, 0.05, 0, 1.12, 0.22]] },
-  axB: { w: [0.3, 1.2, 0.12, 2.2, 0.08, 0, 1.18, 0.2], s: [[0.13, 1.18, 0.4, 1.08, 0, 0, 0.55, 0.2], [-0.08, 1.21, 0.46, 0, -0.03, 0, -0.1, 0.16], [-0.28, 1.28, 0.34, -1.12, 0.06, 0, -0.78, 0.08], [-0.38, 1.36, 0.07, -2.0, 0.26, 0, -1.15, 0]] },
+  axA: { w: [-0.36, 1.44, -0.02, -2.25, 0.5, 0, -1.2, 0.02], s: [[-0.3, 1.32, 0.36, -1.12, 0.14, 0, -0.6, 0.1], [-0.06, 1.2, 0.5, 0, -0.04, 0, 0.12, 0.17], [0.16, 1.19, 0.47, 1.0, -0.04, 0, 0.62, 0.2], [0.28, 1.26, 0.34, 1.72, 0.08, 0, 0.92, 0.16]] },
+  axB: { w: [0.26, 1.24, 0.24, 1.95, 0.12, 0, 0.98, 0.14], s: [[0.13, 1.18, 0.4, 1.08, 0, 0, 0.55, 0.2], [-0.08, 1.21, 0.46, 0, -0.03, 0, -0.1, 0.16], [-0.28, 1.28, 0.34, -1.12, 0.06, 0, -0.78, 0.08], [-0.38, 1.36, 0.07, -2.0, 0.26, 0, -1.15, 0]] },
   // reaching out with the axe at full arm's length, then raking it back past the hip
   reap: { w: [-0.3, 1.12, -0.16, 0.16, 0.2, 0, -0.5, 0.1], s: [[-0.22, 0.98, 0.34, 0.08, -0.22, 0, -0.1, 0.34], [-0.1, 0.8, 0.74, 0, -0.27, 0, 0.42, 0.5], [-0.18, 0.84, 0.4, -0.04, -0.36, 0, 0.05, 0.3], [-0.3, 0.96, -0.02, -0.1, -0.36, 0, -0.42, 0.06]] },
   // a slap shot: drawn back behind the shoulder, the head skims the ground in front of the feet and flies up on the other side
@@ -50,7 +50,7 @@ const SWINGS = {
   thrust: { w: [-0.42, 1.24, -0.16, 0.12, 0.02, 0, -0.65, -0.04], s: [[-0.34, 1.3, 0.16, 0.06, 0.02, 0, -0.2, 0.06], [-0.2, 1.36, 0.5, 0, 0, 0, 0.35, 0.18], [-0.14, 1.36, 0.6, 0, 0, 0, 0.55, 0.24], [-0.15, 1.36, 0.58, 0, 0, 0, 0.5, 0.22]] }
 };
 // sword and shield: the hatchet's first two cuts and its overhead one, under a body of their own (the shield stays in front; bodyswing.js)
-{ const up = (n, a, b) => { const K = SWINGS[n], s = K.s.map(q => q.slice()); s[2][4] = a; s[3][4] = b; s[2][1] += 0.05; s[3][1] += 0.08; return { w: K.w, s }; }; SWINGS.snA = up('haA', -0.24, -0.2); SWINGS.snB = SWINGS.haB; SWINGS.axC = SWINGS.gsC; SWINGS.hmA = SWINGS.axA; SWINGS.hmB = SWINGS.gsC; SWINGS.snC = up('haD', -0.36, -0.5); } // (a sword is longer: it ends higher, or its point drags through the floor)
+{ const up = (n, a, b) => { const K = SWINGS[n], s = K.s.map(q => q.slice()); s[2][4] = a; s[3][4] = b; s[2][1] += 0.05; s[3][1] += 0.08; return { w: K.w, s }; }; SWINGS.snA = up('haA', -0.24, -0.2); SWINGS.snB = SWINGS.haB; SWINGS.axC = { w: [-0.12, 1.82, -0.04, -0.14, 2.3, 0, -0.5, -0.2], s: [[-0.11, 1.86, 0.26, -0.1, 1.42, 0, -0.22, -0.02], [-0.07, 1.5, 0.52, 0, 0.36, 0, 0.08, 0.22], [-0.04, 1.2, 0.52, 0.04, -0.3, 0, 0.24, 0.34], [-0.02, 1.12, 0.46, 0.06, -0.44, 0, 0.28, 0.37]] }; SWINGS.hmA = SWINGS.axA; SWINGS.hmB = SWINGS.gsC; SWINGS.snC = up('haD', -0.36, -0.5); } // (a sword is longer: it ends higher, or its point drags through the floor)
 const SWING_ALT = { sweep: 'sweep2', sweep2: 'sweep', slash: 'slash2', slash2: 'slash', stabR: 'stabL', stabL: 'stabR' };
 const SWING_MULTI_SKIP = ['spin', 'shoot', 'cast', 'throw', 'dash', 'roll', 'wheel', 'lowspin', 'axSpin', 'dashspin', 'plant'];
 // How far from the middle of the body the end of the swing reaches (m): 10 to 20 cm past the metal as it is drawn (measured, dev/reach.js; user, 2026-12-25: hits have to fit the size of the weapon), and the trail is drawn to it.
@@ -59,11 +59,11 @@ const SWING_MULTI_SKIP = ['spin', 'shoot', 'cast', 'throw', 'dash', 'roll', 'whe
 const MELEE = {
   // guard = how it blocks. grip = where the hands are along it [right, left]: at rest, blocking, swinging. As people really hold them (user, 2026-12-23): the right
   // hand up by the cross guard or toward the head, the left one down at the pommel or the butt; wide apart to block, closer together to swing. On a spear the left leads.
-  gsword: { reach: 2.22, two: true, rest: [-0.26, 1.17, 0.28, 0.06, 1.36, 0, -0.1, 0.04], guard: [0.02, 1.24, 0.43, -0.95, 0.72, 0, 0.06, 0.05], grip: [[0.15, -0.09], [0.15, -0.09], [0.15, -0.09]], charge: 'chop', top: 0.34 },
-  gaxe: { reach: 2.18, two: true, rest: [0.02, 1.2, 0.32, -0.6, 0.72, 0, -0.06, 0.04], guard: [0.02, 1.3, 0.45, -1.25, 0.32, 0, 0.04, 0.05], grip: [[0.24, -0.22], [0.33, -0.28], [0.12, -0.18]], charge: 'sweep', top: 0.29 },
-  hammer: { reach: 2.05, two: true, rest: [0.02, 1.2, 0.32, -0.45, 0.82, 0, -0.06, 0.03], guard: [0.02, 1.32, 0.45, -1.2, 0.42, 0, 0.04, 0.05], grip: [[0.22, -0.2], [0.33, -0.28], [0.12, -0.18]], charge: 'chop', top: 0.38 },
-  spear: { reach: 2.52, two: true, rest: [-0.25, 1.1, 0.12, 0.28, 0.2, 0, -0.28, 0.05], guard: [-0.2, 1.14, 0.34, 0.95, 0.5, 0, -0.12, 0.05], grip: [[-0.1, 0.34], [-0.1, 0.4], [-0.1, 0.3], [-0.08, 0.14]], charge: 'stabH', top: 0.3 },
-  sns: { reach: 1.75, rest: [-0.4, 1.12, 0.26, 0.2, 0.62, 0, -0.18, 0.03], charge: 'thrust', top: 0.17 },
+  gsword: { reach: 2.22, two: true, rest: [-0.08, 1.046, 0.318, 0.411, -0.073, 0, -0.88, 0.12], guard: [0.02, 1.24, 0.43, -0.95, 0.72, 0, 0.06, 0.05], grip: [[-0.1, 0.16], [-0.10, 0.11], [0.15, -0.09]] /* (at rest and in the block the left hand is in front; for a blow the right one goes up to the crossguard) */, charge: 'chop', top: 0.34 },
+  gaxe: { reach: 2.18, two: true, rest: [-0.02, 1.36, 0.265, -2.64, 0.64, 0, -0.10, 0.05], guard: [0.02, 1.3, 0.45, -1.25, 0.32, 0, 0.04, 0.05], grip: [[0.08, -0.21], [0.27, -0.28], [0.05, -0.24]], charge: 'sweep', top: 0.29 }, // (the right hand lower on the shaft: up at the shoulder it folded the arm. user, 2026-12-30: "GA has some weird joint interactions")
+  hammer: { reach: 2.05, two: true, rest: [-0.04, 1.36, 0.275, -2.66, 0.68, 0, -0.10, 0.05], guard: [0.02, 1.32, 0.45, -1.2, 0.42, 0, 0.04, 0.05], grip: [[0.14, -0.22], [0.33, -0.28], [0.12, -0.18]], charge: 'chop', top: 0.38 },
+  spear: { reach: 2.52, two: true, both: 1, rest: [-0.204, 1.039, 0.222, 0.518, 0.417, 0, -0.82, 0.05], /* (user, 2026-12-30, after trying it in one hand at the side: "lets just go back to normal spear held in both hands") */ guard: [-0.2, 1.14, 0.34, 0.95, 0.5, 0, -0.12, 0.05], grip: [[-0.18, 0.27], [-0.1, 0.4], [-0.21, 0.35], [-0.08, 0.14]], charge: 'stabH', top: 0.3 },
+  sns: { reach: 1.75, rest: [-0.50, 1.00, 0.08, -0.5, -0.55, 0, -0.14, 0.04], charge: 'thrust', top: 0.17 },
   rapier: { reach: 2, rest: [-0.38, 1.18, 0.32, 0.12, 0.2, 0, -0.35, 0.02], charge: 'thrust' },
   hatchet: { reach: 1.32, rest: [-0.48, 1.07, 0.26, 0.12, 1.18, 0, 0, 0.09], charge: 'slash', top: 0.14 },
   flail: { reach: 1.75, rest: [-0.4, 1.1, 0.26, 0.15, 0.8, 0, -0.12, 0.03], charge: 'slash' }
@@ -117,7 +117,7 @@ function swingPose(name, t, at, dur, from, rest, out, hard, cut) {
     if (t < s0) { const u = clamp(t / Math.max(0.01, s0), 0, 1), k = u * u * (3 - 2 * u), p = w[4] + (((from[4] - w[4]) % TAU) + TAU) % TAU, b = Math.sin(Math.PI * u); poseMix(from, w, k, out); out[4] = p + (w[4] - p) * k; out[1] -= b * 0.42; out[2] -= b * 0.2; return out; }
     if (t > s1) { let k = clamp((t - s1) / Math.max(0.05, dur - s1), 0, 1); k = clamp((k - 0.25) / 0.75, 0, 1); const e = SWINGS.mill.s[3].slice(); e[4] += TAU; return poseMix(e, rest, k * k * (3 - 2 * k), out); }
   }
-  if (t < s0) { const k = clamp(t / Math.max(0.01, s0), 0, 1); poseMix(from, SWINGS[name].w, hard === 2 ? 1 - Math.pow(1 - k, 1.35) : hard && s0 > 0.12 ? (k < 0.86 ? 0.94 * windUp(k / 0.86) : 0.94 + 0.06 * (k - 0.86) / 0.14) : windUp(k), out); // (it gathers speed first: a heavy thing does not start at once)
+  if (t < s0) { const k = clamp(t / Math.max(0.01, s0), 0, 1); const W = SWINGS[name].w, far = clamp((Math.abs(W[3] - from[3]) + 0.6 * Math.abs(W[4] - from[4]) - 1.0) / 1.2, 0, 1); /* (a long way to go: the blade uses all of the time there is and does not whip back) */ poseMix(from, W, hard === 2 ? 1 - Math.pow(1 - k, 1.35) : hard && s0 > 0.12 ? lerp(k < 0.86 ? 0.94 * windUp(k / 0.86) : 0.94 + 0.06 * (k - 0.86) / 0.14, 0.55 * k * k * (3 - 2 * k) + 0.45 * k, far) : windUp(k), out); // (it gathers speed first: a heavy thing does not start at once)
     if (Math.abs(SWINGS[name].w[3] - from[3]) > 1.2) out[4] += Math.sin(Math.PI * Math.min(1, k * 1.4)) * 0.6; // a big turn goes up over the shoulder, not across the front
     return out; }
   if (t <= s1) return strikePose(name, (t - s0) / (s1 - s0), out);
@@ -238,6 +238,145 @@ function edgeOf(name) {
   return (EDGE[name] = Math.atan2(-v.x, v.y));
 }
 function turnEdge(f, dt) {
+  if (f.wid === 'gsword') { const k = f.act && f.act.kind !== 'swap' && f.act.kind !== 'drink', e = f.edge.rotation, to = k || f.blocking ? 0 : Math.PI / 2; e.z += (to - e.z) * (1 - Math.exp(-dt * (k ? 40 : 14))); return; } // (carried, the greatsword is turned a quarter round its own length, hands and pose stay: user, 2026-12-31, "need to be twisted like 90 degrees. i think i forgot that in my set up". For blows and blocks it lies as it always did)
   const a = f.act, spin = a && ['spin', 'dashspin', 'axSpin', 'gspin'].includes(a.anim), n = !a || !f.edge ? null : spin ? 'sweep' : swingName(widM(f), swingSeg(a, a.t).anim);
   const to = n && a.kind !== 'swap' ? edgeOf(n) : Math.PI, e = f.edge.rotation; e.z = wrapAngle(e.z + wrapAngle(to - e.z) * (1 - Math.exp(-dt * (n ? 40 : 14)))); // (at rest the edge looks forward)
 }
+
+// Separate saved poses written by dev/tuner.html (woman/man x stand/walk/run/block).
+/* === SAVED_POSES_START === */
+const SAVED_POSES = {
+  "gsword": {
+    "woman": {
+      "stand": {
+        "hold": [
+          -0.191,
+          1.353,
+          0.419,
+          -0.209,
+          1.301,
+          -1.253
+        ],
+        "grips": [
+          0.156,
+          -0.027
+        ],
+        "elbows": [
+          0,
+          0.206
+        ]
+      },
+      "walk": {
+        "hold": [
+          -0.191,
+          1.353,
+          0.419,
+          -0.209,
+          1.301,
+          -1.253
+        ],
+        "grips": [
+          0.156,
+          -0.027
+        ]
+      }
+    }
+  },
+  "gaxe": {
+    "woman": {
+      "stand": {
+        "hold": [
+          0.191,
+          1.041,
+          0.419,
+          -2.112,
+          -1.1,
+          2.531
+        ],
+        "grips": [
+          0.486,
+          -0.237
+        ]
+      },
+      "walk": {
+        "hold": [
+          0.191,
+          1.041,
+          0.559,
+          -2.112,
+          -1.1,
+          2.531
+        ],
+        "grips": [
+          0.486,
+          -0.237
+        ]
+      }
+    }
+  },
+  "fire": {
+    "woman": {
+      "stand": {
+        "hold": [
+          0.108,
+          0.953,
+          0.711,
+          -0.82,
+          1.553,
+          0.384
+        ],
+        "grips": [
+          0.342,
+          -0.062
+        ]
+      },
+      "walk": {
+        "hold": [
+          -0.375,
+          0.953,
+          0.381,
+          -0.035,
+          1.553,
+          0.384
+        ],
+        "grips": [
+          0.342,
+          -0.062
+        ]
+      }
+    }
+  },
+  "life": {
+    "woman": {
+      "stand": {
+        "hold": [
+          0.108,
+          0.953,
+          0.711,
+          -0.82,
+          1.553,
+          0.384
+        ],
+        "grips": [
+          0.342,
+          -0.062
+        ]
+      },
+      "walk": {
+        "hold": [
+          -0.375,
+          0.953,
+          0.381,
+          -0.035,
+          1.553,
+          0.384
+        ],
+        "grips": [
+          0.342,
+          -0.062
+        ]
+      }
+    }
+  }
+};
+/* === SAVED_POSES_END === */

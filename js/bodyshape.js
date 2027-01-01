@@ -12,7 +12,7 @@ const HITBOX = { r: 0.36, head: 0.15, lean: 0.45, lie: 0.29 }; // m: half the tr
     e.head.updateWorldMatrix(true, false); h.set(0, 0.05, 0.03).applyMatrix4(e.head.matrixWorld).sub(g); if (!(h.lengthSq() < 9)) h.set(0, 1.55, 0); return h;
   };
   // (turning round at a run the figure is drawn up to a foot behind its place for a moment, so it has weight: what can be hit goes with what you see)
-  const D = new V3(), drawnAt = (e) => { D.copy(e.pos); const g = e.group && e.group.position; if (g && e._mv) { const x = g.x - e.pos.x, z = g.z - e.pos.z; if (x * x + z * z < 0.25) { D.x = g.x; D.z = g.z; } } return D; };
+  const D = new V3(), drawnAt = (e) => { D.copy(e.pos); const g = e.group && e.group.position; if (g && e._mv) { const w = e._own, x = g.x - e.pos.x - (w ? w.x : 0), z = g.z - e.pos.z - (w ? w.z : 0); if (x * x + z * z < 0.25) { D.x = e.pos.x + x; D.z = e.pos.z + z; } } return D; };
   G.capsule = (e) => {
     if (e.cap) return e.cap; const p = drawnAt(e), h = headOf(e), flat = Math.hypot(h.x, h.z), H = { x: p.x + h.x, y: p.y + h.y, z: p.z + h.z, r: HITBOX.head };
     if (e.has('down') && h.y < 0.9 || e.low === 2 || h.y < 0.62) { // on the ground (or head first in a roll): the pills lie along the body

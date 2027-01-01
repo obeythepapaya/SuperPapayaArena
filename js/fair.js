@@ -67,7 +67,7 @@ const Fair = {
   mayRoll(f) {
     if (!f.alive || G.state !== 'fight' || f.low === 2 || f.has('stun') || f.reeling() || f.has('root') || f.has('exhaust') || f.has('tomb')) return false;
     const a = f.act; if (!a) return true; const p = Object.create(f); p.act = Object.assign({}, a, { events: (a.events || []).map(e => ({ at: e.at, done: e.at <= a.t })) }); const P = Fighter.prototype;
-    if (a.kind === 'dodge') return !flatRoll(a) && a.t >= (a.anim === 'dive' ? DIVE.free : ROLL.to); if (a.kind === 'light' || a.kind === 'heavy') return !P.swinging.call(p); return ['stance', 'swap', 'drink'].includes(a.kind);
+    if (a.kind === 'dodge') return a.t >= (a.anim === 'dive' ? DIVE.free : ROLL.to); if (a.kind === 'light' || a.kind === 'heavy') return !P.swinging.call(p); return ['stance', 'swap', 'drink'].includes(a.kind);
   },
   start(f, dir) {
     if (!this.mayRoll(f)) return; const d = new V3(dir.x, 0, dir.z); if (d.lengthSq() < 0.01) d.copy(fwd(f.yaw)).negate(); d.normalize();
@@ -80,6 +80,13 @@ const Fair = {
     if (a && a[2] === 'dodge' && (r.host === a[0] || (r.host == null && a[0] !== r.old))) { r.host = a[0]; r.hostT = a[3]; }
     else if (r.host != null || age > 0.4 || age < 0) { f._ownRoll = null; return false; } // (over, or the host said no)
     if (r.act.t >= r.act.dur) { f.act = null; return true; } f.act = r.act; return true;
+  },
+  // how far my own roll is ahead of the host's, on its curved way (fighter.js: rollBend; the host bends it by the same keys a moment later)
+  ahead(f, dt) {
+    const r = f._ownRoll, t = r.act.t, L = r.way || (r.way = [[0, 0, 0]]), b = L[L.length - 1];
+    if (t > b[0]) { rollBend(r.dir, f.moveDir, t, dt); const s = this.far(t) - this.far(b[0]); L.push([t, b[1] + r.dir.x * s, b[2] + r.dir.z * s]); }
+    const e = L[L.length - 1]; if (r.host == null) return [e[1], e[2]]; let i = 1; while (i < L.length - 1 && L[i][0] < r.hostT) i++; if (L.length < 2) return [0, 0];
+    const p = L[i - 1], q = L[i], k = clamp((r.hostT - p[0]) / Math.max(1e-4, q[0] - p[0]), 0, 1); return [e[1] - lerp(p[1], q[1], k), e[2] - lerp(p[2], q[2], k)];
   },
   unheard(f) { return !!(f._ownRoll && f._ownRoll.host == null); } // (the host has not answered yet: a blow that comes in now may still be taken back)
 };

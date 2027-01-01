@@ -48,9 +48,12 @@
       const [z0, z1, g0, g1, gw] = spanOf(this); if (z1 > z0) {
         const H = this.hold.position, Q = this.hold.quaternion, u = T.u.set(0, 0, 1).applyQuaternion(this.hold.quaternion), U = this.upper, at = (o, y, z) => o.set(0, y - WAIST, z || 0).applyQuaternion(U.quaternion).add(U.position), f = T.f.set(0, 0, 1).applyQuaternion(U.quaternion);
         HP.copy(H); QP.copy(Q); if (!(this._prone > 0.02)) skirtOff(this, H, Q, u, z0, z1); // (lying down it is on the back: what kept it off the body fades out)
-        for (let i = 0; i < (this._prone > 0.02 || (this.free && this.free.R) ? 0 : 2); i++) { // (not while the gun hangs in the left hand)
+        const set = !a && !this.blocking && !this.charging && !!(Gait.READY[this.wid] || {}).firm; // (a hold taken from the map of the body itself is already clear of it: these thick bars turned the spear 30 degrees away from a hip it did not touch, and the front arm through the belly. user, 2026-12-31)
+        for (let i = 0; i < (set || this._prone > 0.02 || (this.free && this.free.R) || (this.wid === 'musket' && this._mgun && this._mgun.c > 0.3) ? 0 : 2); i++) { // (the stock of an aimed gun belongs against the shoulder and the cheek) // (not while the gun hangs in the left hand)
           push(H, u, z0, z1, at(T.a, 1.02), at(T.b, 1.5), 0.185, f, 0, Q);
           push(H, u, z0, z1, at(T.a, 1.76, 0.01), at(T.b, 1.93, 0.01), 0.15, T.q.set(-0.8, 0.5, 0.35).applyQuaternion(U.quaternion).normalize(), 0, Q);
+          // the fists themselves stay in front of the chest, the throat and the face, not only the shaft between them (user, 2026-12-30: "need to prevent arm clipping chest")
+          if (this.twohand && this.grips && !this.gun && !(this.free && this.free.L)) for (const g of this._one > 0.4 ? [this.gripAt ?? this.grips[0]] : [this.gripAt ?? this.grips[0], this.gripL ?? this.grips[1]]) { push(H, u, g, g, at(T.a, 1.02), at(T.b, 1.5), 0.235, f, 0, Q); push(H, u, g, g, at(T.a, 1.5), at(T.b, 1.9, 0.02), 0.19, f, 0, Q); }
           if (gw && g1 > g0) push(H, u, g0, g1, at(T.a, 1.76, 0.01), at(T.b, 1.93, 0.01), 0.15 + gw, T.q.set(-0.8, 0.5, 0.35).applyQuaternion(U.quaternion).normalize(), 0, Q);
           if (this.twohand && Math.abs(u.y) > 0.6 && H.z > 0.1) for (const l of [this.legL, this.legR]) { // a staff held upright in front of the body: its foot stays in front of a knee that swings forward
             T.b.set(0, -0.42, 0).applyQuaternion(l.quaternion).add(l.position); const t = (T.b.y - H.y) / u.y; if (t < z0 || t > z1) continue; const dx = H.x + u.x * t - T.b.x, need = T.b.z + Math.sqrt(Math.max(0, 0.0121 - dx * dx)) * 1.15 - (H.z + u.z * t), soft = clamp((0.15 - Math.abs(dx)) / 0.06, 0, 1);
@@ -58,7 +61,7 @@
           }
           for (const l of [this.legL, this.legR]) { T.a.set(0, -0.06, 0).applyQuaternion(l.quaternion).add(l.position); T.b.set(0, -0.46, 0).applyQuaternion(l.quaternion).add(l.position); push(H, u, z0, z1, T.a, T.b, 0.105, T.q.set(l === this.legL ? 0.5 : -0.5, 0, 0.8).normalize(), 0.9, Q); }
         }
-        glide(this, H, Q);
+        if (!(this.wid === 'musket' && (this._prone > 0.02 || this._mgun && this._mgun.c > 0.5))) { glide(this, H, Q); if (this.meldN) this.meldN(); } // (carried and aimed, the musket has its own soft way about the shoulder)
       }
     }
     old.call(this);

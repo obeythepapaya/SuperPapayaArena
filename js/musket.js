@@ -2,14 +2,17 @@
 // ================= the musket's own things: loading it, the steel trap and the sticky bomb =================
 // The whole reload hangs on ONE clock: seconds since the shot (RELOAD - f.reload). The hands, the gun and the sounds all read
 // it, and it ends with the click in the moment the gun can fire again.
-const LOAD = { down: 0.22, pouch: 0.34, pour: 0.5, rod: 0.62, ram: [0.8, 1.0], up: 1.08, cock: 1.24, ready: RELOAD - 0.03 };
+// It is loaded from above, right before the face (user, 2026-12-31: "reload it on top, pretty close to where your head is ... instead of putting a stick down the musket"): the gun stays at the shoulder, the right hand throws the steel block on top open, the spent
+// case and smoke come out, a new round from the pouch goes in under the thumb, the block snaps shut, and the hand is back at the grip. And while you load you are a little slower on your feet ("slight movement speed penalty")
+const LOAD = { down: 0.16, reach: 0.30, open: 0.40, pouch: 0.62, over: 0.84, push: 0.95, shut: 1.08, up: 1.22, cock: 1.24, ready: RELOAD - 0.03, slow: 0.85 };
 const loadClock = (f) => (f.wid === 'musket' && f.reload > 0 && (!f.has('stance') || f.st.stance.n >= FOCUS_SHOTS) ? RELOAD - f.reload : -1);
 // from when to when the gun is down to be loaded (a skill shot, or the round being fired, keeps it at the shoulder)
-const loading = (f) => { const t = loadClock(f), a = f.act; return t >= LOAD.down && t < LOAD.up + 0.08 && !(a && ['ability', 'dodge', 'drink'].includes(a.kind)); };
-const LOAD_CUES = [[LOAD.down, 'rl_open', 0.8], [LOAD.pouch + 0.02, 'rl_paper', 0.6], [LOAD.pour - 0.02, 'rl_pour', 0.7], [LOAD.rod + 0.04, 'rl_rod', 0.6], [LOAD.ram[0], 'rl_ram', 0.8], [LOAD.ram[1], 'rl_ram', 0.95], [LOAD.cock, 'rl_cock', 0.7], [LOAD.ready, 'rl_ready', 0.9]];
+const loading = (f) => { const t = loadClock(f), a = f.act; return t >= LOAD.down && t < LOAD.up + 0.07 && !(a && ['ability', 'dodge', 'drink'].includes(a.kind)); };
+const LOAD_CUES = [[LOAD.open - 0.07, 'rl_open', 1.0], [LOAD.pouch - 0.02, 'rl_paper', 0.6], [LOAD.push - 0.02, 'rl_ram', 0.55], [LOAD.shut - 0.02, 'rl_cock', 1.0], [LOAD.shut, 'rl_open', 0.55], [LOAD.ready, 'rl_ready', 0.9]];
 function loadSounds(f, was) { // `was` = the clock a frame ago
   const t = loadClock(f), t1 = t < 0 ? (f.reload <= 0 && was > LOAD.cock ? RELOAD : -1) : t; if (t1 < 0 || was < 0 || t1 < was || !f.alive) return;
   for (const [at, name, vol] of LOAD_CUES) if (was < at && t1 >= at) Sfx3(f, name, vol);
+  if (was < LOAD.open && t1 >= LOAD.open && f.breech && f.breech.visible) { const p = f.breech.localToWorld(new V3(0, 0.03, -0.05)), r = new V3(-Math.cos(f.yaw), 0, Math.sin(f.yaw)), v = f.velEst || r; Net.mute++; G.fx.particle(p, new V3(r.x * 1.1 + v.x, 1.7, r.z * 1.1 + v.z), 0xb98a42, 0.02, 0.5, 9, false); for (let i = 0; i < 3; i++) G.fx.particle(p, new V3(rand(-0.2, 0.2) + v.x * 0.5, rand(0.35, 0.7), rand(-0.2, 0.2) + v.z * 0.5), 0xb8b2a8, 0.05, 0.45, -0.4, false); Net.mute--; } // (the spent case and a breath of smoke)
 }
 Object.assign(SOUNDS, {
   rl_open: (S, d, t) => { S.nz(d, t, 0.03, { f0: 3200, q: 3, vol: 0.35, attack: 0.001 }); S.osc(d, t, 0.03, { f0: 900, f1: 600, vol: 0.14, type: 'square', lp: 3000, attack: 0.001 }); S.osc(d, t + 0.05, 0.06, { f0: 190, f1: 110, vol: 0.2, attack: 0.002 }); },
@@ -28,25 +31,39 @@ const mixAt = (keys, t) => { // keys: [time, x, y, z ...] with a soft step betwe
   return keys[keys.length - 1].slice(1);
 };
 // the gun: x, y, z, pitch, yaw. Butt low, barrel upright in front of you
-const GUN_LOAD = [0.06, 0.64, 0.42, -1.45, 0.12], GUN_CARRY = [-0.2, 1.16, 0.22, -0.26, 0.62];
+const GUN_SIZE = 0.72; // (the model is longer than its own muzzle point: over seven feet of gun, and no arm got past the trigger guard. Now it is as long as a musket is)
+const GUN_CARRY = [-0.02, 1.33, 0.22, 0.84, 1.02]; // (at the shoulder, the barrel down to the left: carryGun below)
 function loadPose(f, U) {
-  const t = loadClock(f), H = f.hold, r = LOAD.ram, end = LOAD.up + 0.08;
-  const g = mixAt([[LOAD.down, -0.14, 1.6, 0.34, -0.2, 0.08], [LOAD.pouch, ...GUN_LOAD], [LOAD.up - 0.06, ...GUN_LOAD], [LOAD.up, -0.1, 1.0, 0.44, -0.95, 0.35], [end, ...GUN_CARRY]], t); // (up and forward first, so that the butt comes round the coat and not through it)
-  const jolt = Math.max(0, 1 - Math.abs(t - r[0]) / 0.05) + Math.max(0, 1 - Math.abs(t - r[1]) / 0.05);
-  H.position.set(g[0], g[1] - 0.03 * jolt, g[2]); H.rotation.set(g[3], g[4], 0);
-  const top = (z) => { const v = new V3(0, 0, z).applyQuaternion(new THREE.Quaternion().setFromEuler(H.rotation)).add(H.position); return [v.x, v.y, v.z]; };
-  const hi = 1.36, lo = 1.05; // the rod hand, along the barrel
-  const along = t < LOAD.rod ? 1.24 : mixAt([[LOAD.rod, 1.2], [r[0] - 0.09, hi], [r[0], lo], [r[1] - 0.09, hi], [r[1], lo], [LOAD.up, 1.2]], t)[0];
-  const m = top(along), pouch = [0.27, 0.98, 0.14], k = t < LOAD.pouch ? 0 : clamp((t - LOAD.pouch) / (LOAD.pour - LOAD.pouch), 0, 1), s = k * k * (3 - 2 * k);
-  f.free.L = t > LOAD.up ? null : pouch.map((v, i) => lerp(v, m[i], s)); f.gripAt = 0.36;
-  U.x = 0.1 + 0.05 * jolt; U.y = 0.1; f.head.rotation.x = 0.3;
-  const rod = rodOf(f); rod.visible = t > LOAD.rod - 0.04 && t < LOAD.up; rod.position.z = along - 0.02;
+  const t = loadClock(f), k = lowEase(t, LOAD.down, LOAD.reach) * (1 - lowEase(t, LOAD.shut + 0.04, LOAD.up + 0.07)), jolt = Math.max(0, 1 - Math.abs(t - LOAD.open) / 0.06) + 1.3 * Math.max(0, 1 - Math.abs(t - LOAD.shut) / 0.05);
+  f._gunUp = { kick: recoil(t, f.kick) * (1 - k), big: false, wind: 0, now: 0, load: k, jolt }; f.gripL = GUN_GRIP[1] + 0.03; f.gripAt = GUN_GRIP[0]; const po = lowEase(t, LOAD.open, LOAD.pouch - 0.02) * (1 - lowEase(t, LOAD.pouch + 0.05, LOAD.over)), re = lowEase(t, LOAD.reach - 0.12, LOAD.open) * (1 - lowEase(t, LOAD.open, LOAD.pouch)), pr = lowEase(t, LOAD.over - 0.05, LOAD.push) * (1 - lowEase(t, LOAD.shut - 0.05, LOAD.up)); // (the shoulder goes along: forward to throw the block open, back and down to the pouch, over the gun to press the round in, a jolt as it shuts)
+  U.y = -0.34 + 0.12 * re - 0.20 * po + 0.10 * pr; U.z = 0.075 * po - 0.03 * pr; U.x = 0.13 + 0.05 * po + 0.05 * pr + 0.045 * jolt; f.head.rotation.x = 0.3 * k; f._cheek = 0.12;
 }
-function rodOf(f) {
-  if (f.rod) return f.rod;
-  const m = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.62, 6), new THREE.MeshStandardMaterial({ color: 0xb98a52, roughness: 0.6 })), tip = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.05, 8), new THREE.MeshStandardMaterial({ color: 0xd8b25a, roughness: 0.3, metalness: 0.8 }));
-  tip.position.y = 0.31; m.add(tip); m.rotation.x = Math.PI / 2; f.rod = new THREE.Group(); f.rod.add(m); m.position.z = -0.1; f.hold.add(f.rod); f.rod.visible = false; return f.rod;
+// the blow of the shot: hard back within two hundredths of a second, then the shoulder pushes the gun forward again, a hair too far, and it comes to rest (about 0.45 s; it was over in a tenth, as if the gun weighed nothing)
+const recoil = (t, k) => (t > 0 && t < 0.7 ? Math.min(1, t / 0.022) * Math.exp(-t * 6.2) * Math.cos(t * 5.2) * (k || 1) : 0);
+const lowEase = (x, a, b) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
+// The hinged block on top of the gun, the open chamber under it and the round (our own; places seen along the gun: x left, y up, z to the muzzle)
+const BREECH = { z: 0.285, y: 0.032, len: 0.115, tilt: 0.055 };
+function breechOf(f) {
+  if (f.breech) return f.breech; const steel = new THREE.MeshStandardMaterial({ color: 0x1f1f21, roughness: 0.62, metalness: 0.45, envMapIntensity: 0.22 }), dark = new THREE.MeshStandardMaterial({ color: 0x0b0a0a, roughness: 0.9 }), brass = new THREE.MeshStandardMaterial({ color: 0x5f4315, roughness: 0.5, metalness: 0.55, envMapIntensity: 0.3 }), lead = new THREE.MeshStandardMaterial({ color: 0x2e2c2b, roughness: 0.7, metalness: 0.3, envMapIntensity: 0.2 }), g = f.breech = new THREE.Group(), L = BREECH.len, M = (geo, m, x, y, z, p) => { const q = new THREE.Mesh(geo, m); q.position.set(x, y, z); q.castShadow = false; (p || g).add(q); return q; };
+  g.position.set(0, BREECH.y, BREECH.z); g.rotation.x = BREECH.tilt; const h = g.userData.lid = new THREE.Group(); g.add(h); const body = new THREE.CylinderGeometry(0.0155, 0.0155, L, 14, 1, false, -Math.PI / 2, Math.PI); body.rotateX(Math.PI / 2); body.rotateZ(0);
+  M(new THREE.BoxGeometry(0.027, 0.012, L), steel, 0, 0.002, -L / 2, h); const top = M(new THREE.CylinderGeometry(0.0135, 0.0135, L, 12), steel, 0, 0.007, -L / 2, h); top.rotation.x = Math.PI / 2; const kn = M(new THREE.CylinderGeometry(0.0045, 0.006, 0.022, 8), steel, -0.021, 0.006, -L + 0.016, h); kn.rotation.z = Math.PI / 2;
+  const pin = M(new THREE.CylinderGeometry(0.006, 0.006, 0.040, 8), steel, 0, 0.004, 0.002); pin.rotation.z = Math.PI / 2; g.userData.slot = M(new THREE.BoxGeometry(0.021, 0.004, L - 0.012), dark, 0, 0.0065, -L / 2);
+  const r = g.userData.round = new THREE.Group(); f.hold.add(r); const c = M(new THREE.CylinderGeometry(0.0075, 0.0078, 0.046, 10), brass, 0, 0, 0, r); c.rotation.x = Math.PI / 2; const b = M(new THREE.ConeGeometry(0.0070, 0.022, 10), lead, 0, 0, 0.034, r); b.rotation.x = Math.PI / 2; for (const m of [steel, dark, brass, lead]) if (f.fxMats) f.fxMats.push(m); f.hold.add(g); return g;
 }
+// once a picture: the block, and the round as the hand brings it
+function breechStep(f) {
+  const g = breechOf(f), on = f.wid === 'musket' && !f.has('vanish'), t = on && loading(f) ? loadClock(f) : -1; g.visible = on; const open = t < 0 ? 0 : lowEase(t, LOAD.open - 0.09, LOAD.open) * (1 - lowEase(t, LOAD.shut - 0.09, LOAD.shut)); g.userData.lid.rotation.x = 2.05 * open; g.userData.slot.visible = open > 0.02;
+  const r = g.userData.round; r.visible = t > LOAD.pouch - 0.03 && t < LOAD.shut - 0.02; if (r.visible) { const p = handOnBreech(f, t, true); r.position.set(p[0], p[1], p[2]); r.rotation.set(p[3], 0, 0); }
+}
+// Where the right hand is while loading, seen along the gun; pouch = the belt, in the same view. inner: the round in its fingers instead of the hand itself
+const HK = { grip: [-0.012, -0.03, 0.035], knob: [-0.030, 0.052, 0.185], flip: [-0.030, 0.105, 0.300], over: [-0.022, 0.085, 0.215], press: [-0.018, 0.052, 0.228], lid: [-0.018, 0.125, 0.330], down: [-0.020, 0.058, 0.215] };
+const handOnBreech = (() => { const v = new THREE.Vector3(), q = new THREE.Quaternion(); return (f, t, inner) => {
+  const P = f._prone > 0.05 && f._pouch || [-0.235, 0.98, 0.10]; v.set(P[0], P[1], P[2]).sub(f.hold.position).applyQuaternion(q.copy(f.hold.quaternion).invert()); const po = [v.x, v.y, v.z];
+  const flat = f._prone > 0.3, side = [-0.115, 0.03, 0.17]; // (lying, the hand comes back from the side, low, not over the head)
+  const h = mixAt([[LOAD.down, ...HK.grip], [LOAD.reach, ...HK.knob], [LOAD.open, ...HK.flip], ...(flat ? [[LOAD.open + 0.10, ...side]] : []), [LOAD.pouch, ...po], ...(flat ? [[LOAD.over - 0.08, ...side]] : []), [LOAD.over, ...HK.over], [LOAD.push, ...HK.press], [LOAD.shut - 0.08, ...HK.lid], [LOAD.shut, ...HK.down], [LOAD.up, ...HK.grip]], t);
+  if (!inner) return h; const k = lowEase(t, LOAD.over - 0.06, LOAD.push); return [lerp(h[0] + 0.012, 0, k), lerp(h[1] - 0.030, 0.040, k), lerp(h[2] + 0.012, 0.226, k), lerp(0.5, 0, k)]; // (into the chamber)
+}; })();
+const breechHand = (() => { const v = new THREE.Vector3(); return (f, t) => { const h = handOnBreech(f, t), P = f.hold; v.set(h[0], h[1], h[2]).applyQuaternion(P.quaternion).add(P.position); return [v.x, v.y, v.z]; }; })();
 
 // Throwing: the gun goes to the left hand, the right hand throws. The bomb goes overarm, the trap flat from across the body.
 const TOSS = {
@@ -130,12 +147,40 @@ const waitFor = (f, k) => { const ab = f.kit[f.wid][k]; return Math.max(0, f.cds
 
 // ================= the gun at the shoulder =================
 // Butt in the shoulder, cheek on the stock, eyes along the barrel. The gun turns about the butt, so it stays in the shoulder looking up and down.
-const BUTT = [-0.15, 1.655, 0.05], STOCK = 0.47;
+const BUTT = [-0.125, 1.61, -0.005], STOCK = 0.355; // (the pad of the stock in the hollow of the shoulder, not on top of it. user, 2026-12-30: "when aiming, it should be butt of stock just like shooting a gun")
+// where that hollow is right now: it goes with the shoulder, however the chest is turned
+const BUTT_IN = window.GUNB || [0.078, 0.088, 0.080], buttAt = (() => { const v = new THREE.Vector3(), o = [0, 0, 0]; return (f) => { if (!f.skel || f.wid !== 'musket') return BUTT; v.copy(f.armR.userData.rest || f.armR.position); v.y -= WAIST; v.applyQuaternion(f.upper.quaternion); o[0] = v.x + BUTT_IN[0]; o[1] = v.y + WAIST + BUTT_IN[1]; o[2] = v.z + BUTT_IN[2]; return o; }; })();
+// Carried the way the user showed it (clip, 2026-12-30): the butt stays up at the right shoulder, the barrel points down to the left in front of the body, walking too. To shoot it swings up round the shoulder, once, and drops again. So everything between carrying and aiming is one turn about the butt
+const LOWGUN = window.LOWG || { yaw: 0.62, pitch: 0.74, runYaw: 0.80, runPitch: 0.56, at: [-0.05, -0.07, 0.05] }; // (user, 2026-12-30: "hold the musket like a human": the butt before the armpit, the barrel down and a little to the left, the hands before the ribs. It lay right across the chest and the arm was folded round it)
+const carryGun = (() => { const P = new THREE.Vector3(), Q = new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, 'YXZ'); return (f, dt, g, off) => {
+  const H = f.hold, s = f._mgun || (f._mgun = { w: 0, v: 0, c: 0, run: 0, at: -9 }), fresh = G.time - s.at > 0.2; if (dt > 0) s.at = G.time; const ok = !off && !!f._gunOk; if (fresh) { s.c = ok ? 1 : 0; s.w = g ? 1 : 0; s.v = 0; }
+  dt = Math.min(dt, 0.05); { const o = ok ? 17 : 27, to = ok ? 1 : 0, x = s.c - to, r = ((s.cv || 0) + o * x) * dt, e = Math.exp(-o * dt); if (fresh) s.cv = 0; else { s.c = clamp(to + (x + r) * e, 0, 1); s.cv = ((s.cv || 0) - o * r) * e; } if (!ok && s.c < 0.004) s.c = s.cv = 0; } // (it gathers speed and slows down: hands and gun set off at full speed before)
+  { const to = g ? 1 : 0, o = g ? (g.now ? 30 : 20) : 13, n = Math.max(1, Math.ceil(dt * 240)); for (let i = 0; i < n; i++) { s.v += (-2 * 0.80 * o * s.v - o * o * (s.w - to)) * dt / n; s.w += s.v * dt / n; } if (g && g.now > s.w) { s.w = g.now; s.v = Math.max(s.v, 0); } } // (up fast, a hair too far and back; down in peace)
+  const k = f._lineK = lerp(f._lineK || 0, g ? g.kick : 0, 1 - Math.exp(-dt * 40)), big = g && g.big, wd = g ? g.wind : 0, w = clamp(s.w, 0, 1), u = 1 - w, v = f._v3 || 0; f._lineW = w * s.c; if (!s.c) { f._lineK = 0; return; }
+  const sp = f.vel ? Math.hypot(f.vel.x, f.vel.z) : f.mvV ? f.mvV.length() : 0; s.run = lerp(s.run, clamp((sp - 2.6) / 2.6, 0, 1), 1 - Math.exp(-dt * 8)); const B = buttAt(f), step = Math.sin(f.walk || 0), bob = Math.cos((f.walk || 0) * 2), m = clamp(sp / 3, 0, 1) * u, br = Math.sin(G.time * 1.7 + f.id) * 0.012 * u;
+  const bx = B[0] + LOWGUN.at[0] * u, by = B[1] + LOWGUN.at[1] * u + k * 0.03 - 0.03 * wd + bob * 0.008 * m, bz0 = B[2] + LOWGUN.at[2] * u, l = STOCK - k * (big ? 0.26 : 0.15) - 0.05 * wd;
+  if (g && g.load != null) { const L = f._lineG || (f._lineG = [0, 0]), e = 1 - Math.exp(-dt * 14); L[0] += (0.20 - L[0]) * e; L[1] += (0.12 + f.body.rotation.x - L[1]) * e; const o = f._soft || (f._soft = { v: [0, 0], n: [0, 0], at: -1 }); o.v[0] = L[0]; o.v[1] = L[1]; o.at = o.slow = G.time; } else if (g || !f._lineG) f._lineG = aimSoft(f, B[0], B[1], B[2], w < 0.02); const [ay, ap] = f._lineG, over = s.w - w, cy = lerp(LOWGUN.yaw, LOWGUN.runYaw, s.run) + step * 0.05 * m, cp = -lerp(LOWGUN.pitch, LOWGUN.runPitch, s.run) + bob * 0.03 * m + br, y = lerp(cy, ay, w), p = lerp(cp, ap, w) + over * 0.8, dx = Math.sin(y) * Math.cos(p), dy = Math.sin(p), dz = Math.cos(y) * Math.cos(p);
+  let bz = bz0; if (u > 0.02) { Q.copy(f.upper.quaternion).invert(); const fem = f.look && f.look.body === 1; let need = 0; for (const t of [0.12, 0.22, 0.32, 0.42]) { P.set(bx + dx * t, by + dy * t - WAIST, bz + dz * t).applyQuaternion(Q); P.y += WAIST; need = Math.max(need, Human.depth(fem, P.x, P.y, P.z) + 0.062); } s.push = lerp(s.push || 0, clamp(need, 0, 0.16), 1 - Math.exp(-dt * 20)); bz += s.push * u; } // (in front of the chest, not through it)
+  s.ld = lerp(s.ld || 0, g && g.load ? g.load : 0, 1 - Math.exp(-dt * 16)); if (s.ld < 0.004) s.ld = 0; const jl = g && g.jolt ? g.jolt : 0;
+  P.set(bx + dx * l + 0.03 * s.ld, by + dy * l - 0.075 * s.ld - 0.012 * jl, bz + dz * l + 0.02 * s.ld); Q.setFromEuler(E.set(-p - k * (big ? 0.6 : 0.3) + 0.02 * jl, y, -0.42 * s.ld)); /* (loading, the gun leans over to the face, so that you look into it) */ if (s.c > 0.996) { H.position.copy(P); H.quaternion.copy(Q); } else { H.position.lerp(P, s.c); H.quaternion.slerp(Q, s.c); }
+}; })();
+// How the hands lie on the gun: where the palm faces, seen along the barrel (x: + = left, y: up), and how far the fingers turn toward the muzzle. (user, 2026-12-30: "left arm, the hand should be under barrel")
+const GUN_HAND = window.GUNH || { aim: { L: [-0.10, 1, 0.95], R: [1, 0.1, 0.9] }, carry: { L: [-0.85, 0.65, 0.80], R: [1, -0.05, 0.9] } }; // (the right hand comes from behind and below, its fingers forward to the trigger. From above, as it was, the elbow had to stand up beside the shoulder)
+const gunHands = (() => {
+  const S = new THREE.Vector3(0, 0, 1), p = new THREE.Vector3(), F = new THREE.Vector3(), X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), M = new THREE.Matrix4();
+  return (f, on, k) => { if (!on) { f._cradle = null; return; } const C = f._cradle = f._cradleQ || (f._cradleQ = { freeL: 1, free: 3, L: new THREE.Quaternion(), R: new THREE.Quaternion() }); // (freeL: the left hand stays under the barrel, whatever is easier for the wrist)
+    for (const n of ['L', 'R']) { const a = GUN_HAND.carry[n], b = GUN_HAND.aim[n], t = lerp(a[2], b[2], k), sg = n === 'L' ? 1 : -1; p.set(lerp(a[0], b[0], k), lerp(a[1], b[1], k), 0).normalize(); F.crossVectors(S, p).multiplyScalar(sg * Math.cos(t)).addScaledVector(S, Math.sin(t)); X.copy(p).multiplyScalar(-sg); Y.copy(F).negate(); Z.crossVectors(X, Y); C[n].setFromRotationMatrix(M.makeBasis(X, Y, Z)); } };
+})();
+// the left hand on a spear: under the shaft, its palm up, as the user showed it; the right one holds from above
+const spearHands = (f, on) => { if (!on) { f._cradle = null; return; } const C = f._cradleS || (f._cradleS = { L: null, R: null }); if (!C.L) { const S = new THREE.Vector3(0, 0, 1), lie = (sg, px, py, t) => { const p = new THREE.Vector3(px, py, 0).normalize(), F = new THREE.Vector3().crossVectors(S, p).multiplyScalar(sg * Math.cos(t)).addScaledVector(S, Math.sin(t)), X = p.clone().multiplyScalar(-sg), Y = F.negate(); return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Y, new THREE.Vector3().crossVectors(X, Y))); }; C.free = 3; C.L = lie(1, 0.45, 1, 0.35); C.R = lie(-1, 1, -0.5, 0.2); } f._cradle = C; };
+// the cheek comes down to the stock and the eye behind the sights, whichever way the gun points
+const cheekDown = (() => { const d = new THREE.Vector3(), q2 = new THREE.Quaternion(), q = new THREE.Quaternion(), u = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ'); return (f) => { const to = f.wid === 'musket' && f.skel && f._cradle ? (f._gunK || 0) * (loading(f) ? 0.45 : 1) : 0, C = f._chk || (f._chk = { k: to, v: 0, t: G.time }), dt = clamp(G.time - C.t, 0, 0.05); C.t = G.time; { const x = C.k - to, r = (C.v + 26 * x) * dt, e = Math.exp(-26 * dt); C.k = clamp(to + (x + r) * e, 0, 1); C.v = (C.v - 26 * r) * e; } const k = C.k; if (k < 0.01) return; /* (the cheek comes to the stock and leaves it like a head with weight) */ u.copy(f.upper.quaternion); const p = f._mgun && f._lineG ? clamp(f._lineG[1], -0.7, 0.7) : 0; q.setFromEuler(e.set((CHEEK[0] - p * 0.28) * k, 0, CHEEK[1] * k)); { const l = f._mgun ? f._mgun.ld || 0 : 0; if (l) q.multiply(q2.setFromEuler(e.set(0.42 * l, -0.16 * l, 0))); } /* (loading: the eyes go down into the open breech) */ f.head.quaternion.premultiply(u).premultiply(q).premultiply(u.invert()); f.head.position.add(d.set(-0.030, -0.052 + Math.min(0, p) * 0.07, 0.048 - p * 0.05).multiplyScalar(k).applyQuaternion(u)); }; })(), CHEEK = window.CHK || [0.20, 0.30]; // (the head comes forward and down onto the comb: it turns about its own middle, so tilting alone never brought the eye to the sights)
+const GUN_GRIP = window.GUNG || [0.012, 0.37];
 function shoulderPose(f, a, pitch, kick, kt, U) {
   f._gunUp = { kick, big: a && a.anim === 'brace', wind: a && a.anim === 'brace' && kt < 0 ? clamp(a.t / a.events[0].at, 0, 1) : 0, now: a && a.anim === 'shoot' && a.events.length ? clamp((a.t + 1 / 60) / Math.max(a.events[0].at, 1 / 60), 0, 1) : 0 }; // (pointGun in handcast.js lines it up with the crosshair)
   const H = f.hold, big = a && a.anim === 'brace', w = big ? clamp(a.t / a.events[0].at, 0, 1) : 0, c = Math.cos(pitch), s = Math.sin(pitch), back = kick * (big ? 0.26 : 0.15), l = STOCK - back - (big && kt < 0 ? 0.05 * w : 0);
-  H.position.set(BUTT[0], BUTT[1] + s * l + kick * 0.03 - (big && kt < 0 ? 0.03 * w : 0), BUTT[2] + c * l); H.rotation.set(-pitch - kick * (big ? 0.6 : 0.3), 0.015, 0); f.gripL = 0.3; f.gripAt = -0.06;
-  U.y = -0.5 - kick * 0.14; U.x = 0.1 - kick * (big ? 0.42 : 0.2) - pitch * 0.25 + (big && kt < 0 ? 0.12 * w : 0); f.head.rotation.x = 0.2 - pitch * 0.55; f._cheek = 0.34; // (cheek to the stock)
+  H.position.set(BUTT[0], BUTT[1] + s * l + kick * 0.03 - (big && kt < 0 ? 0.03 * w : 0), BUTT[2] + c * l); H.rotation.set(-pitch - kick * (big ? 0.6 : 0.3), 0.015, 0); f.gripL = GUN_GRIP[1]; f.gripAt = GUN_GRIP[0];
+  U.y = -0.5 - kick * 0.14; U.x = 0.15 - kick * (big ? 0.42 : 0.2) - pitch * 0.25 + (big && kt < 0 ? 0.12 * w : 0); f.head.rotation.x = 0.2 - pitch * 0.55; f._cheek = 0.34; // (cheek to the stock)
 }
 // Stopping Shot: feet wide apart, weight low, then the blast shoves the whole body back a step
 const BRACE = { at: 0.25, dur: 0.72 };
@@ -144,9 +189,13 @@ function bracePose(a, b, LL, LR, KL, KR) {
   LL.x = lerp(LL.x, -0.72 + 0.12 * j, k); LR.x = lerp(LR.x, 0.52, k); LL.z = lerp(LL.z, 0.3, k); LR.z = lerp(LR.z, -0.34, k); LL.y = LR.y = 0; KL.x = lerp(KL.x, 0.72, k); KR.x = lerp(KR.x, 0.1 + 0.3 * j, k); b.position.y = lerp(b.position.y, -0.17 - 0.05 * j, k); b.position.z -= 0.13 * j; b.rotation.x -= 0.13 * j;
 }
 // Where a musket ball starts and which way it goes: from the gun at the shoulder to the point under the crosshair. (Not from the chest: what the barrel clears, the ball clears.)
+// From the hip the ball goes anywhere within a cone of 4.6 degrees; aiming draws it together within 0.45 s until it is exact; Shooter's Focus is exact (user, 2026-12-31: "musket not aimed down impacts accuracy significantly")
+// Sure to hit only up to 7 feet; from there on it falls off as before (user, same day: "cut that down to 7 feet for 100 and keep the decay"): the cone is HIP_AT wide already where the ball starts
+const HIP = 0.08, HIP_AT = 0.2, STEADY = 0.45, gunSpread = (f) => { if (f.has('stance')) return 0.002; const u = f.aiming ? clamp((f.aimHeld || 0) / STEADY, 0, 1) : 0; const d = f.aimPoint ? Math.max(1.2, Math.hypot(f.aimPoint.x - f.pos.x, f.aimPoint.z - f.pos.z)) : 20; return lerp(HIP + HIP_AT / d, 0.002, u * u * (3 - 2 * u)); };
+const GUN_H = [1.42, 1.22, 0.40]; // (how high the barrel is: standing, crouched, lying)
 function gunRay(f) {
   const c = f.chest(); if (f.wid !== 'musket') return handRay(f) || { o: c, dir: f.aimDir.clone(), far: 60 };
-  const y = f.aimYaw != null && f.isPlayer ? f.aimYaw : f.faceYaw ?? f.yaw, o = new V3(f.pos.x - Math.cos(y) * 0.11, f.pos.y + (f.has('stance') ? 1.07 : 1.42), f.pos.z + Math.sin(y) * 0.11);
+  const y = f.aimYaw != null && f.isPlayer ? f.aimYaw : f.faceYaw ?? f.yaw, o = new V3(f.pos.x - Math.cos(y) * 0.11, f.pos.y + (f.has('stance') ? 1.07 : lowAt(f, GUN_H)), f.pos.z + Math.sin(y) * 0.11);
   if (!Phys.clear(c, o)) o.copy(c); const far = Math.max(2, f.aimPoint ? f.aimPoint.distanceTo(c) : 20), dir = c.addScaledVector(f.aimDir, far).sub(o); return { o, far: dir.length(), dir: dir.normalize() };
 }
 // Something solid close in front of the barrel, nearer than what the crosshair is on (or right at the muzzle)

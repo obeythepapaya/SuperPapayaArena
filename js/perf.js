@@ -25,6 +25,7 @@ const Perf = (() => {
   function detail() { // (by layer: who shows and hides these pieces for other reasons does not notice)
     const L = LEVELS[level], zoom = camera.fov / 70;
     for (const f of G.fighters) {
+      if (f.bear) continue;
       const s = f._small || (f._small = (() => { const pots = [], line = []; for (const p of f.beltPots) p.traverse(o => { if (o.isMesh) pots.push(o); }); f.group.traverse(o => { if (o.userData.isOutline) line.push(o); }); return { pots, line, p: true, l: true }; })());
       const d = camera.position.distanceTo(f.pos) * zoom; const low = level === 1 || level === 2; Human.near(f, d < (G.war ? (low ? 6 : 10) : low ? 9 : 16)); const sh = !G.war || d < (low ? 14 : 30), p = d < L.pots, l = d < L.line;
       if (p !== s.p) { s.p = p; for (const o of s.pots) o.layers.mask = p ? 1 : 0; } if (l !== s.l) { s.l = l; for (const o of s.line) o.layers.mask = l ? 1 : 0; }

@@ -9,7 +9,7 @@ const Guard = (() => {
   const G0 = { feet: [0.33, -0.41], low: 0.19, wide: 0.17, turn: -0.3, lean: 0.14, chest: 0.09, nod: 0 }; // (clearly on your feet: a guard is not a crouch)
   const LOOK = {
     sns: { feet: [0.3, -0.33], hold: [-0.44, 1.14, -0.04, 0.2, 0.5, 0, -0.18, 0.06], left: [0.1, 1.48, 0.52, 0.12, 0.06], low: 0.15, turn: -0.44 }, // (the shield is what you see; the sword waits at the hip)
-    gsword: { pace: 36, hold: [-0.34, 1.76, 0.42, 1.5, -0.14, 0, 0.1, 0.02], grip: [0.02, 0.68] },
+    gsword: { pace: 36, hold: [-0.34, 1.76, 0.42, 1.5, -0.14, 0, 0.1, 0.02], grip: [0.02, 0.68] }, // (user, 2026-12-31: "when she blocks, her left hand does grab the blade to block": out of the low guard the left hand, already the front one, slides on to the blade)
     gaxe: { pace: 29, hold: [0.02, 1.76, 0.48, -1.5, 0.1, 0, 0.08, 0.04], grip: [0.36, -0.36] },
     hammer: { pace: 27, hold: [0.02, 1.62, 0.5, -1.46, 0.3, 0, 0.08, 0.05], grip: [0.34, -0.32] },
     spear: { pace: 36, hold: [-0.02, 1.62, 0.5, 1.44, 0.24, 0, 0.06, 0.04], grip: [-0.34, 0.36] },
@@ -33,12 +33,12 @@ const Guard = (() => {
   // crouched or behind a guard the back is bent, but the eyes stay on the enemy: the head sits upright on the neck, not pushed forward with the chin on the ground (user, 2026-12-24)
   const E = { b: new THREE.Quaternion(), h: new THREE.Quaternion(), e: new THREE.Euler() };
   function eyes(f, k, turn) {
-    if (k < 0.004) return; const dip = 0.09 + 0.16 * (f.blockHit || 0); E.b.copy(f.body.quaternion).multiply(f.upper.quaternion).invert();
+    if (k < 0.004) return; const dip = lerp(0.09, 0.02, f._proud || 0) + 0.16 * (f.blockHit || 0) + (window.NOD ?? 0.36) * (f._crouch || 0) * (1 - (f._lowA || 0)); /* (crouched the head sinks forward with the round back and looks up from under the brow; held level the neck was bent back by 45 degrees: user, 2026-12-31, "too upright") */ E.b.copy(f.body.quaternion).multiply(f.upper.quaternion).invert();
     E.h.setFromEuler(E.e.set(dip, turn, 0)); E.b.multiply(E.h); f.head.quaternion.slerp(E.b, Math.min(1, k));
   }
   // the head turns on the neck, not about its own middle: bent back or down it swings around the top of the spine and the throat stays whole
-  const NK = [0, 1.71, 0.005], HD = [0, 1.86 - NK[1], -NK[2]];
-  function neck(f) { if (!f.skel) return; const h = f.head; h.position.set(HD[0], HD[1], HD[2]).applyQuaternion(h.quaternion); h.position.x += NK[0]; h.position.y += NK[1]; h.position.z += NK[2]; }
+  const NK = [0, 1.71, 0.005], HD = [0, Human.P.headY - NK[1], -NK[2]];
+  function neck(f) { if (!f.skel) return; const h = f.head; h.position.set(HD[0], HD[1] - Human.sink(f), HD[2]).applyQuaternion(h.quaternion); h.position.x += NK[0]; h.position.y += NK[1]; h.position.z += NK[2] + Human.BACK; }
   // bare hands: the glove up before the face, the other hand behind it
   const hv = new THREE.Vector3();
   function hands(f, dt) {
