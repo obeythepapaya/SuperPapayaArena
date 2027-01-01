@@ -3,7 +3,7 @@
 // One woman and one man, everything else (armor, skins, capes, straps, potions on the belt, the weapon on the back) is switched off while `on` is true. Nothing of it is deleted: with `on: false` all of it is back.
 // Every armor made from now on is fitted to exactly these two. Their underwear is in the team's color, so the sides can still be told apart.
 const BaseBody = {
-  on: true, tpose: false, yaw: 0, show: Object.keys(SKINS).filter(k => k !== 'std') /* (every set sits on these two bodies: looked at one by one, 2026-12-31, dev/allskins.code. Only who wears nothing shows the bare base body) */,
+  on: true, tpose: false, yaw: 0, show: Object.keys(SKINS).filter(k => k !== 'std' && (!SHOP || SHOP.includes(k) || /^(127\.0\.0\.1|localhost)$/.test(location.hostname))) /* (every set sits on these two bodies: looked at one by one, 2026-12-31, dev/allskins.code. Only who wears nothing shows the bare base body) */,
   // man = 2 (the lean, athletic build), woman = 1
   wear(f) {
     const fem = f.look.body === 1 ? 1 : 2, she = fem === 1, hd = (v) => v.part.hand || 0, arm = (v) => (v.part.uarm || 0) + (v.part.farm || 0) + hd(v), up = (v) => Human.rise(v, she), P = (n, fld, off) => Human.piece('base_' + n + fem, [[fld, off, Human.flat(1)]], fem);
