@@ -65,12 +65,12 @@ const Moves = (() => {
     // a free left arm swings as recorded, elbow bent: the hand's place goes into f._lh, the elbow's way into f._fe (armTo in fighter.js)
     arm(f, speed) {
       const melee = MELEE[f.wid], free = melee && !f.twohand ? (f.shield ? 0 : 1) : f._one || 0, k = f._fk = (f._mvk || 0) * free * f._mvw; if (k < 0.003 || !f._lh) { f._fk = 0; return; }
-      const D = M.read(f.walk, speed, f._mvs, f._mvw), A = f.armLen || [0.325, 0.272], miss = clamp(D[7], -1, 1) * 1.05, e = f._fe || (f._fe = new V3());
+      const D = AVG.fill(0); for (const [o, w] of SOFT) { const q = M.read(f.walk + o, speed, f._mvs, f._mvw); for (let j = 22; j < 29; j++) D[j] += q[j] * w; D[7] += q[7] * w; } /* (the recorded arm whips through in three pictures at a run: the middle of a short stretch of the swing, nothing comes late) */ const A = f.armLen || [0.325, 0.272], miss = clamp(D[7], -1, 1) * 1.05, e = f._fe || (f._fe = new V3());
       e.set(0, -1, 0).applyQuaternion(q.set(D[25], D[26], D[27], D[28]).normalize()); e.x *= 0.55; e.applyAxisAngle(AYY, miss).normalize();
       h.set(D[22] * 0.45, D[23], D[24] * 0.9).applyAxisAngle(AYY, miss).multiplyScalar(A[0] + A[1]).add(f.armL.position); h.y -= WAIST; h.applyQuaternion(f.upper.quaternion); h.y += WAIST;
       const L = f._lh; L[0] = lerp(L[0], h.x, k); L[1] = lerp(L[1], h.y, k); L[2] = lerp(L[2], h.z, k);
     }
   };
-  const LEGQ = new THREE.Quaternion(), AXX = new V3(1, 0, 0), AYY = new V3(0, 1, 0);
+  const AVG = new Array(38).fill(0), SOFT = [[-0.66, 0.11], [-0.33, 0.23], [0, 0.32], [0.33, 0.23], [0.66, 0.11]], LEGQ = new THREE.Quaternion(), AXX = new V3(1, 0, 0), AYY = new V3(0, 1, 0);
   return M;
 })();

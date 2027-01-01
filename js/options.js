@@ -77,7 +77,7 @@ const Opt = {
     box.addEventListener('click', (e) => {
       const b = e.target.closest('button'); if (!b) { if (e.target === box) this.close(); return; } if (b.closest('#optSnd')) return; const d = b.dataset;
       if (b.id === 'optDone') return this.close(); if (d.tab) { this.tab = d.tab; this.wait = null; } else if (d.key) { this.wait = this.wait === d.key ? null : d.key; b.blur(); } else if (d.reset) { Keys.map = {}; this.save(); }
-      else if (d.o === 'pic_look') Picture.pick(d.v); else if (d.o) { this.v[d.o] = d.v === 'true' ? true : d.v === 'false' ? false : d.v; this.save(); }
+      else if (d.o === 'pic_look') Picture.pick(d.v); else if (d.o === 'pic_soft') Picture.setSoft(d.v === 'true'); else if (d.o) { this.v[d.o] = d.v === 'true' ? true : d.v === 'false' ? false : d.v; this.save(); }
       this.draw();
     });
     // while the window is open the keys belong to it
